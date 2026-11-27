@@ -1,0 +1,45 @@
+const mongoose = require('mongoose');
+
+const jobSchema = new mongoose.Schema(
+  {
+    title: {
+      type: String,
+      required: true,
+      trim: true
+    },
+    company: {
+      type: String,
+      required: true,
+      trim: true
+    },
+    location: {
+      type: String,
+      default: 'India / Remote',
+      trim: true
+    },
+    content: {
+      type: String,
+      required: true
+    },
+    applyLink: {
+      type: String,
+      required: true,
+      trim: true
+    },
+    companyImage: {
+      type: String,
+      default: ''
+    },
+    views: {
+      type: Number,
+      default: 0
+    },
+    applyClicks: {
+      type: Number,
+      default: 0
+    }
+  },
+  { timestamps: true }
+);
+
+module.exports = mongoose.model('Job', jobSchema);

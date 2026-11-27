@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Portal | TechUpdates Jobs</title>
+  <link rel="icon" type="image/png" href="/images/avatar.png" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/" class="brand">
+        <img src="/images/logo1.png" alt="TechUpdates" />
+        
+      </a>
+      <div class="nav-links">
+        <a href="/" target="_blank">View Live Site</a>
+        <button id="logoutBtn" class="btn-danger" style="display:none;">Logout</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section id="loginSection" class="admin-card" style="max-width: 420px; margin-top: 60px;">
+      <h2 style="margin-bottom: 16px;">Admin Login</h2>
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="adminPassword">Admin Password</label>
+          <input type="password" id="adminPassword" required />
+        </div>
+        <button type="submit" class="btn-primary">Login</button>
+        <p id="loginError" style="color: #dc2626; margin-top: 10px; font-size: 0.9rem;"></p>
+      </form>
+    </section>
+
+    <section id="dashboardSection" style="display: none;">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-value" id="statTotalJobs">0</div>
+          <div class="stat-label">Total Jobs Posted</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statTotalViews">0</div>
+          <div class="stat-label">Total Job Page Views</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statTotalClicks">0</div>
+          <div class="stat-label">Total Apply Clicks</div>
+        </div>
+      </div>
+
+      <div class="admin-card">
+        <h2 style="margin-bottom: 16px;">Post a New Job</h2>
+
+        <form id="jobForm">
+          <div class="form-group">
+            <label for="content">Job Content / Matter</label>
+            <textarea id="content" required></textarea>
+          </div>
+
+          <div class="form-group">
+            <label for="applyLink">Apply Link (Auto-detected)</label>
+            <input type="url" id="applyLink" required />
+          </div>
+
+          <div class="form-group">
+            <label for="company">Company Name</label>
+            <input type="text" id="company" required />
+          </div>
+
+          <div class="form-group">
+            <label for="title">Job Title / Role</label>
+            <input type="text" id="title" required />
+          </div>
+
+          <div class="form-group">
+            <label for="location">Location</label>
+            <input type="text" id="location" />
+          </div>
+
+          <div class="form-group">
+            <label for="image">Company Logo / Banner Image</label>
+            <input type="file" id="image" accept="image/*" />
+          </div>
+
+          <button type="submit" id="submitBtn" class="btn-primary">Publish Job</button>
+          <p id="postStatus" style="margin-top: 12px; font-weight: 600;"></p>
+        </form>
+
+        <div id="shareLinkBox" class="share-link-box">
+          <strong style="color: #166534;">Direct Link for Your WhatsApp Channel:</strong>
+          <p style="font-size: 0.85rem; color: #15803d;">Paste this link in your WhatsApp post. Users will land directly on this job's details & Apply page.</p>
+          <div class="share-link-row">
+            <input type="text" id="directJobLink" readonly />
+            <button type="button" id="copyDirectLinkBtn" class="btn-whatsapp" style="border:none; cursor:pointer;">Copy Link</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="admin-card">
+        <h2 style="margin-bottom: 14px;">Posted Jobs & Statistics</h2>
+        <div id="adminJobsList">
+          <p>Loading jobs...</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/js/admin.js"></script>
+</body>
+</html>
