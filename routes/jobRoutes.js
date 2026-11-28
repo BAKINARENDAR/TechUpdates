@@ -8,10 +8,23 @@ const upload = multer({ storage: multer.memoryStorage() });
 const checkAdmin = (req, res, next) => {
   const pw = req.headers['x-admin-password'];
   if (!process.env.ADMIN_PASSWORD || pw !== process.env.ADMIN_PASSWORD) {
-    return res.status(401).json({ message: 'Unauthorized' });
+    return res.status(401).json({ message: 'Invalid admin password.' });
   }
   next();
 };
+
+router.post('/verify-admin', checkAdmin, (req, res) => {
+  res.json({ ok: true });
+});
+
+router.get('/', async (req, res) => {
+  try {
+    const jobs = await Job.find().sort({ createdAt: -1 });
+    res.json(jobs);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to fetch jobs' });
+  }
+});
 
 router.get('/:id', async (req, res) => {
   try {
@@ -37,6 +50,28 @@ router.get('/:id', async (req, res) => {
     res.json(job);
   } catch (err) {
     res.status(500).json({ message: 'Failed to load job' });
+  }
+});
+
+router.post('/', checkAdmin, upload.single('image'), async (req, res) => {
+  try {
+    const companyImage = req.file
+      ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
+      : (req.body.companyImage || '');
+
+    const newJob = new Job({
+      title: req.body.title,
+      company: req.body.company,
+      location: req.body.location || 'India / Remote',
+      content: req.body.content,
+      applyLink: req.body.applyLink,
+      companyImage
+    });
+
+    const saved = await newJob.save();
+    res.status(201).json(saved);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to publish job' });
   }
 });
 
@@ -67,6 +102,18 @@ router.put('/:id', checkAdmin, upload.single('image'), async (req, res) => {
     res.json(updated);
   } catch (err) {
     res.status(500).json({ message: 'Failed to update job' });
+  }
+});
+
+router.delete('/:id', checkAdmin, async (req, res) => {
+  try {
+    const deleted = await Job.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+    res.json({ deleted: true });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to delete job' });
   }
 });
 
