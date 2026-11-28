@@ -1,12 +1,43 @@
-const todayKey = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Kolkata',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit'
-}).format(new Date());
+const express = require('express');
+const multer = require('multer');
+const Job = require('../models/Job');
 
-await Job.findByIdAndUpdate(req.params.id, {
-  $inc: { views: 1, [`dailyViews.${todayKey}`]: 1 }
+const router = express.Router();
+const upload = multer({ storage: multer.memoryStorage() });
+
+const checkAdmin = (req, res, next) => {
+  const pw = req.headers['x-admin-password'];
+  if (!process.env.ADMIN_PASSWORD || pw !== process.env.ADMIN_PASSWORD) {
+    return res.status(401).json({ message: 'Unauthorized' });
+  }
+  next();
+};
+
+router.get('/:id', async (req, res) => {
+  try {
+    const todayKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit'
+    }).format(new Date());
+
+    const job = await Job.findByIdAndUpdate(
+      req.params.id,
+      {
+        $inc: { views: 1, [`dailyViews.${todayKey}`]: 1 }
+      },
+      { new: true }
+    );
+
+    if (!job) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+
+    res.json(job);
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to load job' });
+  }
 });
 
 router.put('/:id', checkAdmin, upload.single('image'), async (req, res) => {
@@ -38,3 +69,5 @@ router.put('/:id', checkAdmin, upload.single('image'), async (req, res) => {
     res.status(500).json({ message: 'Failed to update job' });
   }
 });
+
+module.exports = router;
