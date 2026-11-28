@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Admin Portal | TechUpdates Jobs</title>
-  <link rel="icon" type="image/png" href="/images/logo1.png" />
+  <link rel="icon" type="image/png" href="/images/logo2.png" />
   <link rel="stylesheet" href="/css/style.css" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097"
      crossorigin="anonymous"></script>
@@ -43,8 +43,21 @@
           <div class="stat-label">Total Jobs Posted</div>
         </div>
         <div class="stat-card">
+          <div class="stat-value" id="statViewsToday">0</div>
+          <div class="stat-label">Views Today</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statViewsSelectedDate">0</div>
+          <div class="stat-label">Views on Selected Date</div>
+          <input type="date" id="viewDatePicker" style="margin-top: 8px; padding: 4px 8px; border: 1px solid #d4d4d8; border-radius: 6px; font-size: 0.85rem;" />
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statViewsMonthly">0</div>
+          <div class="stat-label">Views This Month</div>
+        </div>
+        <div class="stat-card">
           <div class="stat-value" id="statTotalViews">0</div>
-          <div class="stat-label">Total Job Page Views</div>
+          <div class="stat-label">Overall Job Page Views</div>
         </div>
         <div class="stat-card">
           <div class="stat-value" id="statTotalClicks">0</div>
@@ -53,7 +66,7 @@
       </div>
 
       <div class="admin-card">
-        <h2 style="margin-bottom: 16px;">Post a New Job</h2>
+        <h2 id="formHeading" style="margin-bottom: 16px;">Post a New Job</h2>
 
         <form id="jobForm">
           <div class="form-group">
@@ -86,7 +99,10 @@
             <input type="file" id="image" accept="image/*" />
           </div>
 
-          <button type="submit" id="submitBtn" class="btn-primary">Publish Job</button>
+          <div style="display:flex; gap:10px; align-items:center;">
+            <button type="submit" id="submitBtn" class="btn-primary">Publish Job</button>
+            <button type="button" id="cancelEditBtn" class="btn-danger" style="display:none;">Cancel Edit</button>
+          </div>
           <p id="postStatus" style="margin-top: 12px; font-weight: 600;"></p>
         </form>
 

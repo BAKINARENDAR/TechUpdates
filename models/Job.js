@@ -34,6 +34,11 @@ const jobSchema = new mongoose.Schema(
       type: Number,
       default: 0
     },
+    dailyViews: {
+      type: Map,
+      of: Number,
+      default: {}
+    },
     applyClicks: {
       type: Number,
       default: 0
