@@ -53,6 +53,24 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+router.post('/:id/click', async (req, res) => {
+  try {
+    const job = await Job.findByIdAndUpdate(
+      req.params.id,
+      { $inc: { applyClicks: 1 } },
+      { new: true }
+    );
+
+    if (!job) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+
+    res.json({ applyClicks: job.applyClicks });
+  } catch (err) {
+    res.status(500).json({ message: 'Failed to track apply click' });
+  }
+});
+
 router.post('/', checkAdmin, upload.single('image'), async (req, res) => {
   try {
     const companyImage = req.file
