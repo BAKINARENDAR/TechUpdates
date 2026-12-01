@@ -59,7 +59,7 @@ router.get('/:id', async (req, res) => {
       {
         $inc: { views: 1, [`dailyViews.${todayKey}`]: 1 }
       },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
 
     if (!job) {
@@ -78,7 +78,7 @@ router.post('/:id/click', async (req, res) => {
     const job = await Job.findByIdAndUpdate(
       req.params.id,
       { $inc: { applyClicks: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
 
     if (!job) {
@@ -132,7 +132,7 @@ router.put('/:id', checkAdmin, upload.single('image'), async (req, res) => {
     const updated = await Job.findByIdAndUpdate(
       req.params.id,
       { $set: updates },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
 
     if (!updated) {
