@@ -23,14 +23,42 @@ router.post('/verify-admin', checkAdmin, (req, res) => {
 router.get('/', async (req, res) => {
   try {
     const jobs = await Job.find()
-      .select('-companyImage')
+      .select('title company location applyLink views applyClicks dailyViews createdAt')
       .sort({ createdAt: -1 })
       .limit(50)
       .lean();
 
-    res.json(jobs);
+    const formatted = jobs.map((job) => ({
+      ...job,
+      companyImage: `/api/jobs/${job._id}/image`
+    }));
+
+    res.json(formatted);
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch jobs' });
+  }
+});
+
+router.get('/:id/image', async (req, res) => {
+  try {
+    const job = await Job.findById(req.params.id).select('companyImage').lean();
+    if (!job || !job.companyImage) {
+      return res.status(404).end();
+    }
+
+    const match = job.companyImage.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
+    if (!match) {
+      return res.redirect(job.companyImage);
+    }
+
+    const mimeType = match[1];
+    const imgBuffer = Buffer.from(match[2], 'base64');
+
+    res.set('Content-Type', mimeType);
+    res.set('Cache-Control', 'public, max-age=86400');
+    res.send(imgBuffer);
+  } catch (err) {
+    res.status(500).end();
   }
 });
 
