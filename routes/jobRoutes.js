@@ -8,15 +8,6 @@ const upload = multer({
   limits: { fileSize: 800 * 1024 }
 });
 
-let jobsCache = null;
-let jobsCacheTime = 0;
-const CACHE_TTL_MS = 30 * 1000;
-
-const clearJobsCache = () => {
-  jobsCache = null;
-  jobsCacheTime = 0;
-};
-
 const checkAdmin = (req, res, next) => {
   const pw = req.headers['x-admin-password'];
   if (!process.env.ADMIN_PASSWORD || pw !== process.env.ADMIN_PASSWORD) {
@@ -31,14 +22,12 @@ router.post('/verify-admin', checkAdmin, (req, res) => {
 
 router.get('/', async (req, res) => {
   try {
-    const now = Date.now();
-    if (jobsCache && now - jobsCacheTime < CACHE_TTL_MS) {
-      return res.json(jobsCache);
-    }
+    const jobs = await Job.find()
+      .select('-companyImage')
+      .sort({ createdAt: -1 })
+      .limit(50)
+      .lean();
 
-    const jobs = await Job.find().sort({ createdAt: -1 }).lean();
-    jobsCache = jobs;
-    jobsCacheTime = now;
     res.json(jobs);
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch jobs' });
@@ -66,7 +55,6 @@ router.get('/:id', async (req, res) => {
       return res.status(404).json({ message: 'Job not found' });
     }
 
-    clearJobsCache();
     res.json(job);
   } catch (err) {
     res.status(500).json({ message: 'Failed to load job' });
@@ -85,7 +73,6 @@ router.post('/:id/click', async (req, res) => {
       return res.status(404).json({ message: 'Job not found' });
     }
 
-    clearJobsCache();
     res.json({ applyClicks: job.applyClicks });
   } catch (err) {
     res.status(500).json({ message: 'Failed to track apply click' });
@@ -108,7 +95,6 @@ router.post('/', checkAdmin, upload.single('image'), async (req, res) => {
     });
 
     const saved = await newJob.save();
-    clearJobsCache();
     res.status(201).json(saved);
   } catch (err) {
     res.status(500).json({ message: 'Failed to publish job' });
@@ -139,7 +125,6 @@ router.put('/:id', checkAdmin, upload.single('image'), async (req, res) => {
       return res.status(404).json({ message: 'Job not found' });
     }
 
-    clearJobsCache();
     res.json(updated);
   } catch (err) {
     res.status(500).json({ message: 'Failed to update job' });
@@ -152,7 +137,6 @@ router.delete('/:id', checkAdmin, async (req, res) => {
     if (!deleted) {
       return res.status(404).json({ message: 'Job not found' });
     }
-    clearJobsCache();
     res.json({ deleted: true });
   } catch (err) {
     res.status(500).json({ message: 'Failed to delete job' });
