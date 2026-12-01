@@ -33,6 +33,7 @@ router.get('/', async (req, res) => {
       companyImage: `/api/jobs/${job._id}/image`
     }));
 
+    res.set('Cache-Control', 'public, max-age=30, s-maxage=60');
     res.json(formatted);
   } catch (err) {
     res.status(500).json({ message: 'Failed to fetch jobs' });
@@ -55,7 +56,7 @@ router.get('/:id/image', async (req, res) => {
     const imgBuffer = Buffer.from(match[2], 'base64');
 
     res.set('Content-Type', mimeType);
-    res.set('Cache-Control', 'public, max-age=86400');
+    res.set('Cache-Control', 'public, max-age=86400, s-maxage=86400');
     res.send(imgBuffer);
   } catch (err) {
     res.status(500).end();
@@ -77,12 +78,15 @@ router.get('/:id', async (req, res) => {
         $inc: { views: 1, [`dailyViews.${todayKey}`]: 1 }
       },
       { returnDocument: 'after' }
-    ).lean();
+    )
+      .select('-companyImage')
+      .lean();
 
     if (!job) {
       return res.status(404).json({ message: 'Job not found' });
     }
 
+    job.companyImage = `/api/jobs/${job._id}/image`;
     res.json(job);
   } catch (err) {
     res.status(500).json({ message: 'Failed to load job' });
@@ -95,7 +99,9 @@ router.post('/:id/click', async (req, res) => {
       req.params.id,
       { $inc: { applyClicks: 1 } },
       { returnDocument: 'after' }
-    ).lean();
+    )
+      .select('applyClicks')
+      .lean();
 
     if (!job) {
       return res.status(404).json({ message: 'Job not found' });
