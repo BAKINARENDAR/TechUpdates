@@ -278,7 +278,14 @@ jobForm.addEventListener('submit', async (e) => {
       body: formData
     });
 
-    const data = await res.json();
+    const rawText = await res.text();
+    let data = {};
+    try {
+      data = JSON.parse(rawText);
+    } catch {
+      throw new Error(`Non-JSON response (${res.status}): ${rawText.slice(0, 140)}`);
+    }
+
     if (!res.ok) {
       throw new Error(data.message || (isEditing ? 'Failed to update job' : 'Failed to publish job'));
     }
