@@ -8,6 +8,16 @@ const upload = multer({
   limits: { fileSize: 800 * 1024 }
 });
 
+const handleImageUpload = (req, res, next) => {
+  upload.single('image')(req, res, (err) => {
+    if (err) {
+      console.error('Multer upload error:', err);
+      return res.status(400).json({ message: err.message || 'Image upload failed' });
+    }
+    next();
+  });
+};
+
 const checkAdmin = (req, res, next) => {
   const pw = req.headers['x-admin-password'];
   if (!process.env.ADMIN_PASSWORD || pw !== process.env.ADMIN_PASSWORD) {
@@ -36,6 +46,7 @@ router.get('/', async (req, res) => {
     res.set('Cache-Control', 'public, max-age=30, s-maxage=60');
     res.json(formatted);
   } catch (err) {
+    console.error('GET /api/jobs error:', err);
     res.status(500).json({ message: 'Failed to fetch jobs' });
   }
 });
@@ -59,6 +70,7 @@ router.get('/:id/image', async (req, res) => {
     res.set('Cache-Control', 'public, max-age=86400, s-maxage=86400');
     res.send(imgBuffer);
   } catch (err) {
+    console.error('GET /api/jobs/:id/image error:', err);
     res.status(500).end();
   }
 });
@@ -89,6 +101,7 @@ router.get('/:id', async (req, res) => {
     job.companyImage = `/api/jobs/${job._id}/image`;
     res.json(job);
   } catch (err) {
+    console.error('GET /api/jobs/:id error:', err);
     res.status(500).json({ message: 'Failed to load job' });
   }
 });
@@ -109,11 +122,12 @@ router.post('/:id/click', async (req, res) => {
 
     res.json({ applyClicks: job.applyClicks });
   } catch (err) {
+    console.error('POST /api/jobs/:id/click error:', err);
     res.status(500).json({ message: 'Failed to track apply click' });
   }
 });
 
-router.post('/', checkAdmin, upload.single('image'), async (req, res) => {
+router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
   try {
     const companyImage = req.file
       ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
@@ -131,11 +145,12 @@ router.post('/', checkAdmin, upload.single('image'), async (req, res) => {
     const saved = await newJob.save();
     res.status(201).json(saved);
   } catch (err) {
-    res.status(500).json({ message: 'Failed to publish job' });
+    console.error('POST /api/jobs error:', err);
+    res.status(500).json({ message: err.message || 'Failed to publish job' });
   }
 });
 
-router.put('/:id', checkAdmin, upload.single('image'), async (req, res) => {
+router.put('/:id', checkAdmin, handleImageUpload, async (req, res) => {
   try {
     const updates = {
       title: req.body.title,
@@ -161,7 +176,8 @@ router.put('/:id', checkAdmin, upload.single('image'), async (req, res) => {
 
     res.json(updated);
   } catch (err) {
-    res.status(500).json({ message: 'Failed to update job' });
+    console.error('PUT /api/jobs/:id error:', err);
+    res.status(500).json({ message: err.message || 'Failed to update job' });
   }
 });
 
@@ -173,6 +189,7 @@ router.delete('/:id', checkAdmin, async (req, res) => {
     }
     res.json({ deleted: true });
   } catch (err) {
+    console.error('DELETE /api/jobs/:id error:', err);
     res.status(500).json({ message: 'Failed to delete job' });
   }
 });
