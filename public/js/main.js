@@ -22,26 +22,30 @@ const loadJobs = async (query = '') => {
     jobsContainer.innerHTML = jobs
       .map((job) => {
         const logoHtml = job.companyImage
-          ? `<img src="${job.companyImage}" alt="${job.company}" />`
+          ? `<img src="${job.companyImage}" alt="${job.company}" loading="lazy" style="width:100%; height:100%; object-fit:contain; padding:4px;" />`
           : `<div class="card-logo-placeholder">${job.company.charAt(0).toUpperCase()}</div>`;
+
+        const snippetHtml = job.content
+          ? `<p class="job-snippet">${job.content}</p>`
+          : '';
 
         return `
           <article class="job-card">
-            <div class="card-logo-banner">
-              ${logoHtml}
-            </div>
-            <div class="card-body">
-              <div>
-                <h2 class="job-title">${job.title}</h2>
-                <p class="job-company">${job.company}</p>
-                <div class="job-meta">
-                  <span class="badge">${job.location}</span>
-                  <span class="badge">${formatDate(job.createdAt)}</span>
+            <div>
+              <div class="card-top">
+                <div class="card-logo-thumb">${logoHtml}</div>
+                <div>
+                  <h2 class="job-title">${job.title}</h2>
+                  <p class="job-company">${job.company}</p>
                 </div>
-                <p class="job-snippet">${job.content}</p>
               </div>
-              <a href="/job?id=${job._id}" class="btn-primary">View Details & Apply</a>
+              <div class="job-meta">
+                <span class="badge">${job.location}</span>
+                <span class="badge">${formatDate(job.createdAt)}</span>
+              </div>
+              ${snippetHtml}
             </div>
+            <a href="/job?id=${job._id}" class="btn-primary">View Details &amp; Apply &rarr;</a>
           </article>
         `;
       })

@@ -4,15 +4,13 @@ document.addEventListener('DOMContentLoaded', async () => {
   const jobId = params.get('id');
 
   if (!jobId) {
-    container.innerHTML = '<p>Invalid job link. <a href="/" style="color:#48b800; text-decoration:underline;">Go to Home</a></p>';
+    container.innerHTML = '<p>Invalid job link. <a href="/jobs.html" style="color:#1d5ba7; text-decoration:underline;">View all jobs</a></p>';
     return;
   }
 
   try {
     const res = await fetch(`/api/jobs/${encodeURIComponent(jobId)}`);
-    if (!res.ok) {
-      throw new Error('Job not found');
-    }
+    if (!res.ok) throw new Error('Job not found');
     const job = await res.json();
 
     document.title = `${job.company} - ${job.title} | TechUpdates`;
@@ -30,9 +28,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     container.innerHTML = `
       ${logoBlock}
       <div class="detail-header">
-        <h1 style="font-size: 1.55rem; margin-bottom: 6px;">${job.title}</h1>
-        <p style="color: #52525b; font-weight: 600;">${job.company} &bull; ${job.location}</p>
-        <p style="font-size: 0.85rem; color: #71717a; margin-top: 4px;">Posted on ${postedDate}</p>
+        <h1 style="font-size: 1.65rem; margin-bottom: 6px;">${job.title}</h1>
+        <p style="color: #1d5ba7; font-weight: 700;">${job.company} &bull; ${job.location}</p>
+        <p style="font-size: 0.85rem; color: #6b7280; margin-top: 4px;">Posted on ${postedDate}</p>
       </div>
 
       <div class="detail-content">${job.content}</div>
@@ -55,6 +53,6 @@ document.addEventListener('DOMContentLoaded', async () => {
       });
     }
   } catch (err) {
-    container.innerHTML = '<p>Job not found or has been removed. <a href="/" style="color:#48b800; text-decoration:underline;">View all jobs</a></p>';
+    container.innerHTML = '<p>Job not found or has been removed. <a href="/jobs.html" style="color:#1d5ba7; text-decoration:underline;">View all jobs</a></p>';
   }
 });

@@ -6,11 +6,16 @@ const logoutBtn = document.getElementById('logoutBtn');
 
 const statTotalJobs = document.getElementById('statTotalJobs');
 const statViewsToday = document.getElementById('statViewsToday');
-const statViewsSelectedDate = document.getElementById('statViewsSelectedDate');
+const statClicksToday = document.getElementById('statClicksToday');
+const viewsTrendBadge = document.getElementById('viewsTrendBadge');
+const clicksTrendBadge = document.getElementById('clicksTrendBadge');
+const statSelectedViews = document.getElementById('statSelectedViews');
+const statSelectedClicks = document.getElementById('statSelectedClicks');
+const statMonthlyViews = document.getElementById('statMonthlyViews');
+const statMonthlyClicks = document.getElementById('statMonthlyClicks');
+const statOverallViews = document.getElementById('statOverallViews');
+const statOverallClicks = document.getElementById('statOverallClicks');
 const viewDatePicker = document.getElementById('viewDatePicker');
-const statViewsMonthly = document.getElementById('statViewsMonthly');
-const statTotalViews = document.getElementById('statTotalViews');
-const statTotalClicks = document.getElementById('statTotalClicks');
 
 const formHeading = document.getElementById('formHeading');
 const jobForm = document.getElementById('jobForm');
@@ -31,6 +36,7 @@ const adminJobsList = document.getElementById('adminJobsList');
 let adminPassword = sessionStorage.getItem('techupdates_admin_pw') || '';
 let editingJobId = null;
 let cachedJobs = [];
+let trafficChart = null;
 
 const getISTDateKey = (offsetDays = 0) => {
   const now = new Date(Date.now() + offsetDays * 86400000);
@@ -46,85 +52,131 @@ if (viewDatePicker && !viewDatePicker.value) {
   viewDatePicker.value = getISTDateKey(0);
 }
 
-const getDailyMap = (job) => {
-  if (!job || !job.dailyViews) return {};
-  if (job.dailyViews instanceof Map) {
-    return Object.fromEntries(job.dailyViews.entries());
+const renderTrendBadge = (el, todayVal, yesterdayVal) => {
+  const diff = todayVal - yesterdayVal;
+  if (diff > 0) {
+    const pct = yesterdayVal > 0 ? Math.round((diff / yesterdayVal) * 100) : 100;
+    el.className = 'trend-badge trend-up';
+    el.textContent = `▲ +${diff} (+${pct}%) vs Yesterday`;
+  } else if (diff < 0) {
+    const pct = yesterdayVal > 0 ? Math.round((Math.abs(diff) / yesterdayVal) * 100) : 0;
+    el.className = 'trend-badge trend-down';
+    el.textContent = `▼ ${diff} (-${pct}%) vs Yesterday`;
+  } else {
+    el.className = 'trend-badge trend-flat';
+    el.textContent = `— Same as Yesterday (${yesterdayVal})`;
   }
-  if (typeof job.dailyViews === 'object') {
-    return job.dailyViews;
-  }
-  return {};
 };
 
-const getJobViewBreakdown = (job, selectedDateKey) => {
-  const todayKey = getISTDateKey(0);
-  const monthPrefix = todayKey.slice(0, 7);
-  const daily = getDailyMap(job);
+const renderTradingChart = (history, todayViews, yesterdayViews) => {
+  const canvas = document.getElementById('trafficChart');
+  if (!canvas || typeof Chart === 'undefined') return;
 
-  let today = 0;
-  let selectedDate = 0;
-  let monthly = 0;
+  const isUp = todayViews >= yesterdayViews;
+  const lineColor = isUp ? '#16a34a' : '#dc2626';
+  const fillColor = isUp ? 'rgba(22, 163, 74, 0.14)' : 'rgba(220, 38, 38, 0.14)';
 
-  for (const [dateKey, count] of Object.entries(daily)) {
-    const n = Number(count) || 0;
-    if (dateKey === todayKey) today += n;
-    if (selectedDateKey && dateKey === selectedDateKey) selectedDate += n;
-    if (dateKey.startsWith(monthPrefix)) monthly += n;
+  const labels = history.map((d) => d.date.slice(5));
+  const viewsData = history.map((d) => d.views);
+  const clicksData = history.map((d) => d.clicks);
+
+  if (trafficChart) {
+    trafficChart.destroy();
   }
 
-  return {
-    today,
-    selectedDate,
-    monthly,
-    overall: Number(job.views) || 0
-  };
+  trafficChart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'Page Views',
+          data: viewsData,
+          borderColor: lineColor,
+          backgroundColor: fillColor,
+          borderWidth: 2.5,
+          tension: 0.3,
+          fill: true,
+          pointRadius: 4,
+          pointBackgroundColor: lineColor
+        },
+        {
+          label: 'Apply Clicks',
+          data: clicksData,
+          borderColor: '#f5921d',
+          backgroundColor: 'rgba(245, 146, 29, 0.12)',
+          borderWidth: 2,
+          tension: 0.3,
+          fill: false,
+          pointRadius: 3,
+          pointBackgroundColor: '#f5921d'
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'top' }
+      },
+      scales: {
+        y: { beginAtZero: true, ticks: { precision: 0 } }
+      }
+    }
+  });
 };
 
-const renderStatsAndJobs = () => {
-  const selectedDateKey = viewDatePicker ? viewDatePicker.value : getISTDateKey(0);
+const loadPersistentStats = async () => {
+  const selectedDate = viewDatePicker ? viewDatePicker.value : getISTDateKey(0);
+  try {
+    const res = await fetch(`/api/jobs/stats?date=${encodeURIComponent(selectedDate)}`, {
+      headers: { 'x-admin-password': adminPassword }
+    });
+    if (!res.ok) return;
+    const data = await res.json();
 
-  let viewsToday = 0;
-  let viewsSelectedDate = 0;
-  let viewsMonthly = 0;
-  const totalViews = cachedJobs.reduce((sum, j) => sum + (j.views || 0), 0);
-  const totalClicks = cachedJobs.reduce((sum, j) => sum + (j.applyClicks || 0), 0);
+    statViewsToday.textContent = data.today.views;
+    statClicksToday.textContent = data.today.clicks;
+    renderTrendBadge(viewsTrendBadge, data.today.views, data.yesterday.views);
+    renderTrendBadge(clicksTrendBadge, data.today.clicks, data.yesterday.clicks);
 
-  for (const job of cachedJobs) {
-    const v = getJobViewBreakdown(job, selectedDateKey);
-    viewsToday += v.today;
-    viewsSelectedDate += v.selectedDate;
-    viewsMonthly += v.monthly;
+    statSelectedViews.textContent = data.selected.views;
+    statSelectedClicks.textContent = data.selected.clicks;
+    statMonthlyViews.textContent = data.monthly.views;
+    statMonthlyClicks.textContent = data.monthly.clicks;
+    statOverallViews.textContent = data.overall.views;
+    statOverallClicks.textContent = data.overall.clicks;
+
+    renderTradingChart(data.history, data.today.views, data.yesterday.views);
+  } catch (err) {
+    console.error('Failed to load persistent stats:', err);
   }
+};
 
+const renderJobsList = () => {
   statTotalJobs.textContent = cachedJobs.length;
-  statViewsToday.textContent = viewsToday;
-  statViewsSelectedDate.textContent = viewsSelectedDate;
-  statViewsMonthly.textContent = viewsMonthly;
-  statTotalViews.textContent = totalViews;
-  statTotalClicks.textContent = totalClicks;
 
   if (!cachedJobs.length) {
-    adminJobsList.innerHTML = '<p style="color:#52525b;">No jobs posted yet.</p>';
+    adminJobsList.innerHTML = '<p style="color:#6b7280;">No jobs posted yet.</p>';
     return;
   }
 
   adminJobsList.innerHTML = cachedJobs
     .map((job) => {
       const shareUrl = `${window.location.origin}/job?id=${job._id}`;
-      const v = getJobViewBreakdown(job, selectedDateKey);
       return `
         <div class="admin-job-item">
           <div>
             <strong>${job.company}</strong> &mdash; ${job.title}
-            <div style="font-size: 0.82rem; color: #71717a; margin-top: 2px;">
-              ${job.location} &bull; Today: <strong>${v.today}</strong> &bull; ${selectedDateKey}: <strong>${v.selectedDate}</strong> &bull; Month: <strong>${v.monthly}</strong> &bull; <strong>${job.views || 0}</strong> Views &bull; <strong>${job.applyClicks || 0}</strong> Apply Clicks
+            <div style="font-size: 0.82rem; color: #6b7280; margin-top: 3px;">
+              ${job.location} &bull; <strong>${job.views || 0}</strong> Views &bull; <strong>${job.applyClicks || 0}</strong> Apply Clicks
             </div>
           </div>
-          <div style="display:flex; gap:8px;">
-            <button class="btn-whatsapp" style="border:none; cursor:pointer; padding:6px 10px; font-size:0.82rem;" onclick="copyJobLink('${shareUrl}', this)">Copy Direct Link</button>
-            <button class="btn-primary" style="padding:6px 10px; font-size:0.82rem;" onclick="startEditJob('${job._id}')">Edit</button>
-            <button class="btn-danger" onclick="deleteJob('${job._id}')">Delete</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn-sm btn-copy" onclick="copyJobLink('${shareUrl}', this)">Copy Link</button>
+            <button class="btn-sm btn-edit" onclick="startEditJob('${job._id}')">Edit</button>
+            <button class="btn-sm btn-danger" onclick="deleteJob('${job._id}')">Delete</button>
           </div>
         </div>
       `;
@@ -133,7 +185,7 @@ const renderStatsAndJobs = () => {
 };
 
 if (viewDatePicker) {
-  viewDatePicker.addEventListener('change', renderStatsAndJobs);
+  viewDatePicker.addEventListener('change', loadPersistentStats);
 }
 
 const resetFormMode = () => {
@@ -148,6 +200,7 @@ const showDashboard = () => {
   loginSection.style.display = 'none';
   dashboardSection.style.display = 'block';
   logoutBtn.style.display = 'inline-block';
+  loadPersistentStats();
   loadAdminJobs();
 };
 
@@ -167,11 +220,8 @@ const verifyStoredPassword = async () => {
       method: 'POST',
       headers: { 'x-admin-password': adminPassword }
     });
-    if (res.ok) {
-      showDashboard();
-    } else {
-      showLogin();
-    }
+    if (res.ok) showDashboard();
+    else showLogin();
   } catch {
     showLogin();
   }
@@ -187,7 +237,6 @@ loginForm.addEventListener('submit', async (e) => {
       method: 'POST',
       headers: { 'x-admin-password': pw }
     });
-
     if (res.ok) {
       adminPassword = pw;
       sessionStorage.setItem('techupdates_admin_pw', pw);
@@ -209,6 +258,7 @@ if (cancelEditBtn) {
   });
 }
 
+// Paste-to-autofill
 contentInput.addEventListener('input', () => {
   if (editingJobId) return;
   const text = contentInput.value;
@@ -253,9 +303,7 @@ jobForm.addEventListener('submit', async (e) => {
   submitBtn.disabled = true;
   submitBtn.textContent = isEditing ? 'Updating...' : 'Publishing...';
   postStatus.textContent = '';
-  if (!isEditing) {
-    shareLinkBox.style.display = 'none';
-  }
+  if (!isEditing) shareLinkBox.style.display = 'none';
 
   const formData = new FormData();
   formData.append('title', titleInput.value.trim());
@@ -278,14 +326,7 @@ jobForm.addEventListener('submit', async (e) => {
       body: formData
     });
 
-    const rawText = await res.text();
-    let data = {};
-    try {
-      data = JSON.parse(rawText);
-    } catch {
-      throw new Error(`Non-JSON response (${res.status}): ${rawText.slice(0, 140)}`);
-    }
-
+    const data = await res.json();
     if (!res.ok) {
       throw new Error(data.message || (isEditing ? 'Failed to update job' : 'Failed to publish job'));
     }
@@ -312,30 +353,35 @@ const loadAdminJobs = async () => {
     const res = await fetch('/api/jobs');
     const jobs = await res.json();
     cachedJobs = Array.isArray(jobs) ? jobs : [];
-    renderStatsAndJobs();
+    renderJobsList();
   } catch {
     adminJobsList.innerHTML = '<p>Failed to load jobs.</p>';
   }
 };
 
-window.startEditJob = (id) => {
-  const job = cachedJobs.find((j) => String(j._id) === String(id));
-  if (!job) return;
+window.startEditJob = async (id) => {
+  try {
+    const res = await fetch(`/api/jobs/${encodeURIComponent(id)}?noTrack=1`);
+    if (!res.ok) return alert('Failed to load job details for editing.');
+    const job = await res.json();
 
-  editingJobId = job._id;
-  companyInput.value = job.company || '';
-  titleInput.value = job.title || '';
-  locationInput.value = job.location || '';
-  applyLinkInput.value = job.applyLink || '';
-  contentInput.value = job.content || '';
-  imageInput.value = '';
+    editingJobId = job._id;
+    companyInput.value = job.company || '';
+    titleInput.value = job.title || '';
+    locationInput.value = job.location || '';
+    applyLinkInput.value = job.applyLink || '';
+    contentInput.value = job.content || '';
+    imageInput.value = '';
 
-  if (formHeading) formHeading.textContent = `Edit Job: ${job.company} — ${job.title}`;
-  submitBtn.textContent = 'Update Job';
-  if (cancelEditBtn) cancelEditBtn.style.display = 'inline-block';
-  postStatus.textContent = '';
+    if (formHeading) formHeading.textContent = `Edit Job: ${job.company} — ${job.title}`;
+    submitBtn.textContent = 'Update Job';
+    if (cancelEditBtn) cancelEditBtn.style.display = 'inline-block';
+    postStatus.textContent = '';
 
-  jobForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    jobForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } catch {
+    alert('Error loading job for edit.');
+  }
 };
 
 window.copyJobLink = (url, btn) => {
@@ -348,17 +394,16 @@ window.copyJobLink = (url, btn) => {
 };
 
 window.deleteJob = async (id) => {
-  if (!confirm('Delete this job post?')) return;
+  if (!confirm('Delete this job post? (Your daily & total analytics will be preserved.)')) return;
   try {
     const res = await fetch(`/api/jobs/${id}`, {
       method: 'DELETE',
       headers: { 'x-admin-password': adminPassword }
     });
     if (res.ok) {
-      if (String(editingJobId) === String(id)) {
-        resetFormMode();
-      }
+      if (String(editingJobId) === String(id)) resetFormMode();
       loadAdminJobs();
+      loadPersistentStats();
     } else {
       alert('Failed to delete job.');
     }

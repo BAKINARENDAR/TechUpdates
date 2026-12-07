@@ -3,123 +3,310 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Portal | TechUpdates Jobs</title>
-  <link rel="icon" type="image/png" href="/images/logo2.png" />
-  <link rel="stylesheet" href="/css/style.css" />
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097"
-     crossorigin="anonymous"></script>
+  <title>Admin Portal | TechUpdates</title>
+  <link rel="icon" type="image/png" href="/images/logo3.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=4" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    body { background: #f4f6f9; }
+    .admin-wrap { max-width: 1140px; margin: 28px auto 64px; padding: 0 20px; }
+    .admin-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      margin-bottom: 24px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+    }
+    .login-box { max-width: 420px; margin: 72px auto; text-align: center; }
+    .login-box h1 { font-size: 1.6rem; margin-bottom: 8px; }
+    .login-box p { color: var(--muted); font-size: 0.92rem; margin-bottom: 20px; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .stat-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.03);
+    }
+    .stat-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--muted);
+      letter-spacing: 0.4px;
+    }
+    .stat-value {
+      font-size: 1.9rem;
+      font-weight: 900;
+      color: var(--blue);
+      margin-top: 6px;
+      line-height: 1.1;
+    }
+    .stat-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .trend-badge {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-top: 6px;
+    }
+    .trend-up { background: #dcfce7; color: #15803d; }
+    .trend-down { background: #fee2e2; color: #b91c1c; }
+    .trend-flat { background: #f3f4f6; color: #4b5563; }
+
+    .chart-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .date-picker-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+    .date-picker-wrap input[type="date"] {
+      padding: 7px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      font-family: 'Roboto', sans-serif;
+      font-size: 0.9rem;
+    }
+    .chart-box { position: relative; height: 290px; width: 100%; }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+    .form-group { margin-bottom: 14px; text-align: left; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 6px;
+    }
+    .form-group input,
+    .form-group textarea {
+      width: 100%;
+      padding: 11px 14px;
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      font-family: 'Roboto', sans-serif;
+      font-size: 0.94rem;
+      outline: none;
+    }
+    .form-group input:focus,
+    .form-group textarea:focus { border-color: var(--blue); }
+
+    .share-box {
+      margin-top: 16px;
+      padding: 14px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+    }
+    .share-row { display: flex; gap: 10px; margin-top: 8px; }
+    .share-row input {
+      flex: 1;
+      padding: 9px 12px;
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      background: #ffffff;
+      font-size: 0.9rem;
+    }
+
+    .admin-job-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .admin-job-item:last-child { border-bottom: none; }
+    .btn-sm {
+      border: none;
+      border-radius: 7px;
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      color: #ffffff;
+    }
+    .btn-copy { background: #16a34a; }
+    .btn-edit { background: var(--blue); }
+    .btn-danger { background: #dc2626; }
+    .btn-cancel { background: #6b7280; }
+
+    @media (max-width: 720px) {
+      .form-grid { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
   <nav class="navbar">
     <div class="nav-container">
       <a href="/" class="brand">
         <img src="/images/logo1.png" alt="TechUpdates" />
-        
       </a>
       <div class="nav-links">
-        <a href="/" target="_blank">View Live Site</a>
-        <button id="logoutBtn" class="btn-danger" style="display:none;">Logout</button>
+        <a href="/">Home</a>
+        <a href="/jobs.html">Jobs</a>
+        <button id="logoutBtn" class="btn-orange" style="display:none; border:none; cursor:pointer;">Logout</button>
       </div>
     </div>
   </nav>
 
-  <main class="container">
-    <section id="loginSection" class="admin-card" style="max-width: 420px; margin-top: 60px;">
-      <h2 style="margin-bottom: 16px;">Admin Login</h2>
+  <main class="admin-wrap">
+    <!-- Login Section -->
+    <section id="loginSection" class="admin-card login-box">
+      <h1>Admin <span style="color: var(--orange);">Portal</span></h1>
+      <p>Enter your admin password to manage TechUpdates jobs and view live analytics.</p>
       <form id="loginForm">
         <div class="form-group">
           <label for="adminPassword">Admin Password</label>
-          <input type="password" id="adminPassword" required />
+          <input type="password" id="adminPassword" placeholder="Enter password..." required />
         </div>
-        <button type="submit" class="btn-primary">Login</button>
-        <p id="loginError" style="color: #dc2626; margin-top: 10px; font-size: 0.9rem;"></p>
+        <button type="submit" class="btn-orange" style="width:100%; border:none; cursor:pointer;">Sign In &rarr;</button>
+        <p id="loginError" style="color:#dc2626; font-size:0.88rem; margin-top:10px;"></p>
       </form>
     </section>
 
-    <section id="dashboardSection" style="display: none;">
+    <!-- Dashboard Section -->
+    <section id="dashboardSection" style="display:none;">
+      <!-- Persistent KPI Cards -->
       <div class="stats-grid">
         <div class="stat-card">
+          <div class="stat-label">Active Jobs</div>
           <div class="stat-value" id="statTotalJobs">0</div>
-          <div class="stat-label">Total Jobs Posted</div>
+          <div class="stat-sub">Currently live</div>
         </div>
+
         <div class="stat-card">
+          <div class="stat-label">Views Today (IST)</div>
           <div class="stat-value" id="statViewsToday">0</div>
-          <div class="stat-label">Views Today</div>
+          <div id="viewsTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
         </div>
+
         <div class="stat-card">
-          <div class="stat-value" id="statViewsSelectedDate">0</div>
-          <div class="stat-label">Views on Selected Date</div>
-          <input type="date" id="viewDatePicker" style="margin-top: 8px; padding: 4px 8px; border: 1px solid #d4d4d8; border-radius: 6px; font-size: 0.85rem;" />
+          <div class="stat-label">Clicks Today (IST)</div>
+          <div class="stat-value" id="statClicksToday">0</div>
+          <div id="clicksTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
         </div>
+
         <div class="stat-card">
-          <div class="stat-value" id="statViewsMonthly">0</div>
-          <div class="stat-label">Views This Month</div>
+          <div class="stat-label">Selected Date</div>
+          <div class="stat-value" id="statSelectedViews">0</div>
+          <div class="stat-sub">Clicks: <strong id="statSelectedClicks">0</strong></div>
         </div>
+
         <div class="stat-card">
-          <div class="stat-value" id="statTotalViews">0</div>
-          <div class="stat-label">Overall Job Page Views</div>
+          <div class="stat-label">This Month</div>
+          <div class="stat-value" id="statMonthlyViews">0</div>
+          <div class="stat-sub">Clicks: <strong id="statMonthlyClicks">0</strong></div>
         </div>
+
         <div class="stat-card">
-          <div class="stat-value" id="statTotalClicks">0</div>
-          <div class="stat-label">Total Apply Clicks</div>
+          <div class="stat-label">All-Time Total</div>
+          <div class="stat-value" id="statOverallViews">0</div>
+          <div class="stat-sub">Clicks: <strong id="statOverallClicks">0</strong></div>
         </div>
       </div>
 
+      <!-- Trading-Style Analytics Graph + Calendar Picker -->
       <div class="admin-card">
-        <h2 id="formHeading" style="margin-bottom: 16px;">Post a New Job</h2>
+        <div class="chart-header">
+          <div>
+            <h2 style="font-size:1.2rem;">Daily Traffic &amp; Clicks Trend (Last 14 Days)</h2>
+            <p style="font-size:0.84rem; color:var(--muted);">Persistent metrics &mdash; deleting job cards never subtracts from these totals.</p>
+          </div>
+          <div class="date-picker-wrap">
+            <label for="viewDatePicker">Inspect Date:</label>
+            <input type="date" id="viewDatePicker" />
+          </div>
+        </div>
+        <div class="chart-box">
+          <canvas id="trafficChart"></canvas>
+        </div>
+      </div>
 
+      <!-- Post / Edit Job Form -->
+      <div class="admin-card">
+        <h2 id="formHeading" style="font-size:1.25rem; margin-bottom:16px;">Post a New Job</h2>
         <form id="jobForm">
-          <div class="form-group">
-            <label for="content">Job Content / Matter</label>
-            <textarea id="content" required></textarea>
+          <div class="form-group full">
+            <label for="content">Paste Job Matter (Auto-fills Company, Title, Location &amp; Apply Link)</label>
+            <textarea id="content" rows="6" placeholder="Company | Job Title&#10;Location: Hyderabad&#10;Full job description + https://company.com/apply..." required></textarea>
           </div>
 
-          <div class="form-group">
-            <label for="applyLink">Apply Link (Auto-detected)</label>
-            <input type="url" id="applyLink" required />
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="company">Company Name</label>
+              <input type="text" id="company" required />
+            </div>
+            <div class="form-group">
+              <label for="title">Job Title</label>
+              <input type="text" id="title" required />
+            </div>
+            <div class="form-group">
+              <label for="location">Location</label>
+              <input type="text" id="location" placeholder="India / Remote" />
+            </div>
+            <div class="form-group">
+              <label for="applyLink">Official Apply Link</label>
+              <input type="url" id="applyLink" required />
+            </div>
+            <div class="form-group full">
+              <label for="image">Company Logo (Keep under 200 KB)</label>
+              <input type="file" id="image" accept="image/*" />
+            </div>
           </div>
 
-          <div class="form-group">
-            <label for="company">Company Name</label>
-            <input type="text" id="company" required />
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="submit" id="submitBtn" class="btn-orange" style="border:none; cursor:pointer;">Publish Job</button>
+            <button type="button" id="cancelEditBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Edit</button>
           </div>
-
-          <div class="form-group">
-            <label for="title">Job Title / Role</label>
-            <input type="text" id="title" required />
-          </div>
-
-          <div class="form-group">
-            <label for="location">Location</label>
-            <input type="text" id="location" />
-          </div>
-
-          <div class="form-group">
-            <label for="image">Company Logo / Banner Image</label>
-            <input type="file" id="image" accept="image/*" />
-          </div>
-
-          <div style="display:flex; gap:10px; align-items:center;">
-            <button type="submit" id="submitBtn" class="btn-primary">Publish Job</button>
-            <button type="button" id="cancelEditBtn" class="btn-danger" style="display:none;">Cancel Edit</button>
-          </div>
-          <p id="postStatus" style="margin-top: 12px; font-weight: 600;"></p>
+          <p id="postStatus" style="margin-top:10px; font-weight:600; font-size:0.9rem;"></p>
         </form>
 
-        <div id="shareLinkBox" class="share-link-box">
-          <strong style="color: #166534;">Direct Link for Your WhatsApp Channel:</strong>
-          <p style="font-size: 0.85rem; color: #15803d;">Paste this link in your WhatsApp post. Users will land directly on this job's details & Apply page.</p>
-          <div class="share-link-row">
+        <div id="shareLinkBox" class="share-box" style="display:none;">
+          <strong style="color:var(--blue); font-size:0.92rem;">WhatsApp Community Direct Link:</strong>
+          <div class="share-row">
             <input type="text" id="directJobLink" readonly />
-            <button type="button" id="copyDirectLinkBtn" class="btn-whatsapp" style="border:none; cursor:pointer;">Copy Link</button>
+            <button type="button" id="copyDirectLinkBtn" class="btn-sm btn-copy">Copy Link</button>
           </div>
         </div>
       </div>
 
+      <!-- Uploaded Jobs List -->
       <div class="admin-card">
-        <h2 style="margin-bottom: 14px;">Posted Jobs & Statistics</h2>
+        <h2 style="font-size:1.25rem; margin-bottom:12px;">Uploaded Jobs</h2>
         <div id="adminJobsList">
-          <p>Loading jobs...</p>
+          <p style="color:var(--muted);">Loading jobs...</p>
         </div>
       </div>
     </section>

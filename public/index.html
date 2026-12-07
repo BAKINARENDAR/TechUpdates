@@ -1,13 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
-  
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TechUpdates Jobs | Latest Tech Internships & Fresher Openings</title>
-  <meta name="description" content="Daily verified tech jobs, internships, and fresher openings curated by TechUpdates." />
- <link rel="icon" type="image/png" href="/images/logo2.png" />
-  <link rel="stylesheet" href="/css/style.css" />
+  <title>TechUpdates | Latest Tech Jobs, Internships & Off-Campus Drives</title>
+  <meta name="description" content="Daily verified tech jobs, internships, and off-campus drives for students and software engineers curated by TechUpdates." />
+  <link rel="icon" type="image/png" href="/images/logo3.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=4" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097"
      crossorigin="anonymous"></script>
 </head>
@@ -18,39 +20,190 @@
         <img src="/images/logo1.png" alt="TechUpdates" />
       </a>
       <div class="nav-links">
-        <a href="/">Jobs</a>
+        <a href="/" class="active">Home</a>
+        <a href="/jobs.html">Jobs</a>
         <a href="/about.html">About</a>
         <a href="/contact.html">Contact</a>
-        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" class="btn-whatsapp">Join WhatsApp</a>
+        <a href="/jobs.html" class="btn-orange">Browse Jobs &rarr;</a>
       </div>
     </div>
   </nav>
 
-  <header class="hero">
-    <h1>Latest <span>Tech Jobs</span> & Internships</h1>
-    <p>Verified off-campus drives, internships, and fresher roles updated daily.</p>
-    <div class="search-box">
-      <input type="text" id="searchInput" placeholder="Search company, role, location, or skill..." />
-      <button id="searchBtn">Search</button>
+  <header class="landing-hero">
+    <div class="hero-grid">
+      <div class="hero-visual">
+        <div class="floating-brands-cluster">
+          <div class="brand-row">
+            <img src="/images/c1.png" alt="Meta" />
+            <img src="/images/c2.png" alt="Apple" class="logo-sm" />
+          </div>
+          <div class="brand-row">
+            <img src="/images/c3.png" alt="Amazon" />
+            <img src="/images/c4.png" alt="Google" />
+          </div>
+          <div class="brand-row">
+            <img src="/images/c5.png" alt="Microsoft" />
+            <img src="/images/c6.png" alt="Juspay" />
+          </div>
+        </div>
+
+        <div class="tu-branch-wrap">
+          <svg class="tu-branch-svg" viewBox="0 0 180 430" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M150 0 V215 C150 250 124 272 86 272 H75" stroke="#1d5ba7" stroke-width="4" stroke-linecap="round" />
+            <path d="M75 235 V430" stroke="#1d5ba7" stroke-width="4" stroke-linecap="round" />
+          </svg>
+
+          <div class="hero-tu-logo">
+            TU
+            <span class="hero-badge-dot"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-text">
+        <h1>Verified Tech Jobs &amp; <span>Off-Campus Drives</span></h1>
+        <p>
+          <strong>TechUpdates</strong> curates real-time software engineering internships, fresher openings, and off-campus hiring drives directly from official company career portals&mdash;helping you apply early without spam or expired links.
+        </p>
+        <div class="hero-actions">
+          <a href="/jobs.html" class="btn-orange">Explore Latest Jobs &rarr;</a>
+          <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="btn-outline">Join WhatsApp Alerts</a>
+        </div>
+      </div>
     </div>
   </header>
 
-  <main class="container">
-    <div id="jobsContainer" class="jobs-grid">
-      <p>Loading latest jobs...</p>
-    </div>
-  </main>
+  <section class="chain-section">
+    <h2 class="serif-heading">Crack Your Dream Company.</h2>
+    <p class="chain-sub">With <span>TechUpdates</span> Daily Hiring Alerts</p>
 
-  <footer class="footer">
+    <div class="chain-wrapper">
+      <div class="chain-line"></div>
+      <div class="company-tile" data-company="Google">
+        <img src="/images/c4.png" alt="Google" class="tile-logo" />
+        <span class="tile-name">Google</span>
+      </div>
+      <div class="company-tile" data-company="Apple">
+        <img src="/images/c2.png" alt="Apple" class="tile-logo" />
+        <span class="tile-name">Apple</span>
+      </div>
+      <div class="company-tile" data-company="IBM">
+        <img src="/images/c7.png" alt="IBM" class="tile-logo" />
+        <span class="tile-name">IBM</span>
+      </div>
+      <div class="company-tile" data-company="Amazon">
+        <img src="/images/c3.png" alt="Amazon" class="tile-logo" />
+        <span class="tile-name">Amazon</span>
+      </div>
+      <div class="company-tile" data-company="Meta">
+        <img src="/images/c1.png" alt="Meta" class="tile-logo" />
+        <span class="tile-name">Meta</span>
+      </div>
+      <div class="company-tile" data-company="Microsoft">
+        <img src="/images/c5.png" alt="Microsoft" class="tile-logo" />
+        <span class="tile-name">Microsoft</span>
+      </div>
+    </div>
+    <p class="chain-hint" id="chainHint">Tap any company card above!</p>
+  </section>
+
+  <section class="feature-section">
+    <div class="feature-grid">
+      <div class="pipeline-box">
+        <div class="pipeline-step">
+          <div class="step-num">01</div>
+          <div class="step-body">
+            <strong>Official Portal Spotted</strong>
+            <span>We monitor top product &amp; MNC career pages daily for newly opened roles.</span>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="step-num">02</div>
+          <div class="step-body">
+            <strong>Batch &amp; Eligibility Verified</strong>
+            <span>Every listing is checked for graduation year, skills, and active status.</span>
+          </div>
+        </div>
+        <div class="pipeline-step highlight">
+          <div class="step-num">03</div>
+          <div class="step-body">
+            <strong>Verified Official Apply Link</strong>
+            <span>Review full role details on TechUpdates and proceed directly to the company's official career portal.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="feature-copy">
+        <h3>Zero Middlemen. <span>Straight to the Career Portal.</span></h3>
+        <p>
+          Many talented students and developers miss top off-campus drives simply because application links close within 24 to 48 hours of opening.
+        </p>
+        <p>
+          <strong>TechUpdates</strong> cuts through the noise and brings you clean eligibility details, batch requirements, and verified direct apply links in one place&mdash;so you spend less time hunting and more time preparing for interviews.
+        </p>
+        <a href="/jobs.html" class="btn-orange">View All Active Openings &rarr;</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <h2>Get Started With <span>TechUpdates</span></h2>
+    <p>Browse verified tech openings on TechUpdates and apply directly on official company portals.</p>
+    <a href="/jobs.html" class="btn-orange">Go to Job Board &rarr;</a>
+  </section>
+
+  <section class="faq-section">
+    <h2 class="serif-heading">Frequently Asked Questions</h2>
+
+    <div class="faq-item">
+      <button class="faq-question">What does TechUpdates do? <span class="faq-icon">+</span></button>
+      <div class="faq-answer">TechUpdates curates daily verified tech internships, fresher jobs, and off-campus recruitment drives from official company career portals.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question">Do I need to pay anything to apply? <span class="faq-icon">+</span></button>
+      <div class="faq-answer">No. TechUpdates is 100% free for job seekers. Every listing includes full role details and links directly to the company's official application page.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question">Which batches and roles are covered? <span class="faq-icon">+</span></button>
+      <div class="faq-answer">We cover software engineering, web development, data/AI, cloud, and QA roles across current and upcoming graduation batches, freshers, and early-career tech professionals.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question">How can I get instant alerts for new drives? <span class="faq-icon">+</span></button>
+      <div class="faq-answer">Join our official TechUpdates WhatsApp Channel using the button at the top of the page to get notified the moment a new hiring drive goes live.</div>
+    </div>
+
+    <div class="faq-item">
+      <button class="faq-question">Are the job links verified? <span class="faq-icon">+</span></button>
+      <div class="faq-answer">Yes, every listing is manually checked before publishing to ensure it points to an official employer portal or trusted recruitment platform.</div>
+    </div>
+  </section>
+
+  <footer class="footer-blue">
+    <img src="/images/logo2.png" alt="TechUpdates" class="footer-logo" />
+    <p class="footer-tagline">Daily Verified Tech Jobs, Internships &amp; Off-Campus Drives</p>
+
     <div class="footer-links">
       <a href="/">Home</a>
+      <a href="/jobs.html">Jobs</a>
       <a href="/about.html">About Us</a>
       <a href="/privacy.html">Privacy Policy</a>
       <a href="/contact.html">Contact</a>
     </div>
-    <p>&copy; 2026 TechUpdates. All rights reserved.</p>
+
+    <p class="footer-copy">Made with love by <span>TechUpdates</span> &copy; 2026</p>
+
+    <div class="footer-cards-strip">
+      <div class="mini-job-peek"><strong>Google</strong><span>SWE Intern</span><div class="mini-job-bar"></div></div>
+      <div class="mini-job-peek"><strong>Amazon</strong><span>SDE-1 Role</span><div class="mini-job-bar"></div></div>
+      <div class="mini-job-peek"><strong>Microsoft</strong><span>Off-Campus</span><div class="mini-job-bar"></div></div>
+      <div class="mini-job-peek"><strong>Meta</strong><span>Frontend Dev</span><div class="mini-job-bar"></div></div>
+      <div class="mini-job-peek"><strong>IBM</strong><span>Cloud Engineer</span><div class="mini-job-bar"></div></div>
+    </div>
   </footer>
 
-  <script src="/js/main.js"></script>
+  <script src="/js/landing.js"></script>
 </body>
 </html>

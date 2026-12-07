@@ -4,10 +4,66 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Contact Us | TechUpdates</title>
-  <link rel="icon" type="image/png" href="/images/logo2.png" />
-  <link rel="stylesheet" href="/css/style.css" />
+  <meta name="description" content="Connect with TechUpdates across WhatsApp, Telegram, YouTube, LinkedIn, and Topmate for daily tech jobs, internships, and off-campus placement updates." />
+  <link rel="icon" type="image/png" href="/images/logo3.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=4" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097"
      crossorigin="anonymous"></script>
+  <style>
+    .contact-list {
+      margin: 12px 0 24px 20px;
+      color: var(--text);
+    }
+    .contact-list li {
+      margin-bottom: 6px;
+    }
+    .community-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin: 18px 0 26px;
+    }
+    .community-link-card {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 14px 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--bg-soft);
+      transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s;
+    }
+    .community-link-card:hover {
+      border-color: var(--blue);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(29, 91, 167, 0.08);
+    }
+    .community-link-card strong {
+      color: var(--blue);
+      font-size: 0.98rem;
+    }
+    .community-link-card span {
+      color: var(--muted);
+      font-size: 0.84rem;
+      word-break: break-word;
+    }
+    .goal-banner {
+      background: #eff6ff;
+      border-left: 4px solid var(--orange);
+      padding: 16px 20px;
+      border-radius: 8px;
+      margin-top: 22px;
+    }
+    .goal-tagline {
+      margin-top: 18px;
+      font-weight: 700;
+      color: var(--blue);
+      font-size: 1.02rem;
+    }
+  </style>
 </head>
 <body>
   <nav class="navbar">
@@ -16,39 +72,85 @@
         <img src="/images/logo1.png" alt="TechUpdates" />
       </a>
       <div class="nav-links">
-        <a href="/">Jobs</a>
+        <a href="/">Home</a>
+        <a href="/jobs.html">Jobs</a>
         <a href="/about.html">About</a>
-        <a href="/contact.html">Contact</a>
-        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" class="btn-whatsapp">Join WhatsApp</a>
+        <a href="/contact.html" class="active">Contact</a>
+        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="btn-orange">Join WhatsApp</a>
       </div>
     </div>
   </nav>
 
   <main class="container">
     <div class="detail-card">
-      <h1 style="margin-bottom: 14px;">Contact Us</h1>
-      <p style="margin-bottom: 14px;">
-        Have a question, want to report an expired job link, or want to share a hiring opportunity with our community? Reach out to us:
+      <h1 style="margin-bottom: 12px;">Welcome to <span style="color: var(--orange);">TechUpdates</span>!</h1>
+      <p style="margin-bottom: 16px; color: var(--text);">
+        Our mission is to build a strong, nationwide community for college students across India by connecting them with the right career opportunities.
       </p>
-      <p style="margin-bottom: 10px;"><strong>Email:</strong> bakinarendar@gmail.com</p>
-      <p style="margin-bottom: 10px;">
-        <strong>WhatsApp Channel:</strong>
-        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" style="color:#48b800; text-decoration:underline;">Follow TechUpdates</a>
-      </p>
-      <p style="color:#52525b; font-size:0.9rem; margin-top:16px;">
-       
-      </p>
+
+      <h3 style="margin-top: 18px; font-size: 1.08rem;">We share regular updates on:</h3>
+      <ul class="contact-list">
+        <li>Internships and job openings</li>
+        <li>Campus and off-campus placements</li>
+        <li>Company hiring updates</li>
+        <li>Hackathons and competitions</li>
+        <li>Technology and career news</li>
+      </ul>
+
+      <h3 style="margin-top: 22px; font-size: 1.08rem;">Join Our Community &amp; Connect</h3>
+      <div class="community-grid">
+        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="community-link-card">
+          <strong>WhatsApp Channel &rarr;</strong>
+          <span>Instant daily job &amp; drive alerts</span>
+        </a>
+
+        <a href="https://t.me/TechUpdates949" target="_blank" rel="noopener noreferrer" class="community-link-card">
+          <strong>Telegram Channel &rarr;</strong>
+          <span>t.me/TechUpdates949</span>
+        </a>
+
+        <a href="https://www.youtube.com/@techupdates-x2t" target="_blank" rel="noopener noreferrer" class="community-link-card">
+          <strong>YouTube Channel &rarr;</strong>
+          <span>youtube.com/@techupdates-x2t</span>
+        </a>
+
+        <a href="https://www.linkedin.com/in/bakinarendar/" target="_blank" rel="noopener noreferrer" class="community-link-card">
+          <strong>Connect on LinkedIn &rarr;</strong>
+          <span>linkedin.com/in/bakinarendar</span>
+        </a>
+
+        <a href="https://topmate.io/bakinarendar" target="_blank" rel="noopener noreferrer" class="community-link-card">
+          <strong>Connect on Topmate &rarr;</strong>
+          <span>topmate.io/bakinarendar</span>
+        </a>
+
+        <a href="mailto:bakinarendar@gmail.com" class="community-link-card">
+          <strong>Email Us &rarr;</strong>
+          <span>bakinarendar@gmail.com</span>
+        </a>
+      </div>
+
+      <div class="goal-banner">
+        <p style="margin: 0; color: var(--text);">
+          <strong>Our Goal:</strong> To bring students from every corner of India together, ensure no opportunity goes unnoticed, and help students move closer to their career goals.
+        </p>
+      </div>
+
+      <p class="goal-tagline">TechUpdates &ndash; One Community. Opportunities Across India.</p>
     </div>
   </main>
 
-  <footer class="footer">
+  <footer class="footer-blue">
+    <img src="/images/logo2.png" alt="TechUpdates" class="footer-logo" />
+    <p class="footer-tagline">Daily Verified Tech Jobs, Internships &amp; Off-Campus Drives</p>
     <div class="footer-links">
       <a href="/">Home</a>
+      <a href="/jobs.html">Jobs</a>
       <a href="/about.html">About Us</a>
       <a href="/privacy.html">Privacy Policy</a>
       <a href="/contact.html">Contact</a>
     </div>
-    <p>&copy; 2026 TechUpdates. All rights reserved.</p>
+    <p class="footer-copy">Made with love by <span>TechUpdates</span> &copy; 2026</p>
   </footer>
 </body>
 </html>
