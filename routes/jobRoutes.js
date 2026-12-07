@@ -1,4 +1,5 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const multer = require('multer');
 const Job = require('../models/Job');
 const DailyStat = require('../models/DailyStat');
@@ -89,7 +90,6 @@ router.get('/stats', checkAdmin, async (req, res) => {
       }
     }
 
-    // Build last 14 days series for the trading-style trend graph
     const history = [];
     for (let i = 13; i >= 0; i--) {
       const key = getISTDateKey(-i);
@@ -97,6 +97,7 @@ router.get('/stats', checkAdmin, async (req, res) => {
       history.push({ date: key, views: entry.views, clicks: entry.clicks });
     }
 
+    res.set('Cache-Control', 'no-store');
     res.json({
       todayKey,
       yesterdayKey,
@@ -114,16 +115,17 @@ router.get('/stats', checkAdmin, async (req, res) => {
   }
 });
 
+// GET all jobs (never cached so new, edited, or deleted jobs appear immediately)
 router.get('/', async (req, res) => {
   try {
     const search = (req.query.search || '').trim();
     const filter = search
       ? {
           $or: [
-            { title: { $regex: search,$options: 'i' } },
-            { company: { $regex: search,$options: 'i' } },
-            { location: { $regex: search,$options: 'i' } },
-            { content: { $regex: search,$options: 'i' } }
+            { title: { $regex: search, $options: 'i' } },
+            { company: { $regex: search, $options: 'i' } },
+            { location: { $regex: search, $options: 'i' } },
+            { content: { $regex: search, $options: 'i' } }
           ]
         }
       : {};
@@ -131,7 +133,7 @@ router.get('/', async (req, res) => {
     const jobs = await Job.find(filter)
       .select('title company location applyLink views applyClicks dailyViews createdAt')
       .sort({ createdAt: -1 })
-      .limit(50)
+      .limit(100)
       .lean();
 
     const formatted = jobs.map((job) => ({
@@ -139,9 +141,9 @@ router.get('/', async (req, res) => {
       companyImage: `/api/jobs/${job._id}/image`
     }));
 
-    if (!search) {
-      res.set('Cache-Control', 'public, max-age=30, s-maxage=60');
-    }
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
     res.json(formatted);
   } catch (err) {
     console.error('GET /api/jobs error:', err);
@@ -149,8 +151,13 @@ router.get('/', async (req, res) => {
   }
 });
 
+// GET company logo image
 router.get('/:id/image', async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(404).end();
+    }
+
     const job = await Job.findById(req.params.id).select('companyImage').lean();
     if (!job || !job.companyImage) {
       return res.status(404).end();
@@ -173,41 +180,82 @@ router.get('/:id/image', async (req, res) => {
   }
 });
 
-// GET all jobs (never cached so newly posted, edited, or deleted jobs appear immediately)
-router.get('/', async (req, res) => {
+// GET single job details & increment persistent daily views
+router.get('/:id', async (req, res) => {
   try {
-    const search = (req.query.search || '').trim();
-    const filter = search
-      ? {
-          $or: [
-            { title: { $regex: search, $options: 'i' } },
-            { company: { $regex: search, $options: 'i' } },
-            { location: { $regex: search, $options: 'i' } },
-            { content: { $regex: search, $options: 'i' } }
-          ]
-        }
-      : {};
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid job ID' });
+    }
 
-    const jobs = await Job.find(filter)
-      .select('-image')
-      .sort({ createdAt: -1 })
+    const job = await Job.findByIdAndUpdate(
+      id,
+      { $inc: { views: 1 } },
+      { returnDocument: 'after' }
+    )
+      .select('-companyImage')
       .lean();
 
-    const formatted = jobs.map((job) => ({
-      ...job,
-      companyImage: `/api/jobs/${job._id}/image`
-    }));
+    if (!job) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+
+    const todayKey = getISTDateKey(0);
+    await DailyStat.findOneAndUpdate(
+      { date: todayKey },
+      { $inc: { views: 1 } },
+      { upsert: true }
+    );
 
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.set('Pragma', 'no-cache');
     res.set('Expires', '0');
-    res.json(formatted);
-  } catch (error) {
-    console.error('Error fetching jobs:', error);
-    res.status(500).json({ message: 'Server error fetching jobs' });
+    res.json({
+      ...job,
+      companyImage: `/api/jobs/${job._id}/image`
+    });
+  } catch (err) {
+    console.error('GET /api/jobs/:id error:', err);
+    res.status(500).json({ message: 'Failed to fetch job details' });
   }
 });
 
+// Track apply button clicks & increment persistent daily clicks
+const trackApplyClick = async (req, res) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: 'Invalid job ID' });
+    }
+
+    const job = await Job.findByIdAndUpdate(
+      id,
+      { $inc: { applyClicks: 1 } },
+      { returnDocument: 'after' }
+    ).lean();
+
+    if (!job) {
+      return res.status(404).json({ message: 'Job not found' });
+    }
+
+    const todayKey = getISTDateKey(0);
+    await DailyStat.findOneAndUpdate(
+      { date: todayKey },
+      { $inc: { clicks: 1 } },
+      { upsert: true }
+    );
+
+    res.json({ ok: true, applyClicks: job.applyClicks });
+  } catch (err) {
+    console.error('Apply click tracking error:', err);
+    res.status(500).json({ message: 'Failed to track apply click' });
+  }
+};
+
+router.post('/:id/click', trackApplyClick);
+router.patch('/:id/click', trackApplyClick);
+
+// Create new job
 router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
   try {
     const companyImage = req.file
@@ -224,13 +272,20 @@ router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
     });
 
     const saved = await newJob.save();
-    res.status(201).json(saved);
+    const jobObj = saved.toObject();
+    delete jobObj.companyImage;
+
+    res.status(201).json({
+      ...jobObj,
+      companyImage: `/api/jobs/${jobObj._id}/image`
+    });
   } catch (err) {
     console.error('POST /api/jobs error:', err);
     res.status(500).json({ message: err.message || 'Failed to publish job' });
   }
 });
 
+// Update existing job
 router.put('/:id', checkAdmin, handleImageUpload, async (req, res) => {
   try {
     const updates = {
@@ -249,19 +304,25 @@ router.put('/:id', checkAdmin, handleImageUpload, async (req, res) => {
       req.params.id,
       { $set: updates },
       { returnDocument: 'after' }
-    ).lean();
+    )
+      .select('-companyImage')
+      .lean();
 
     if (!updated) {
       return res.status(404).json({ message: 'Job not found' });
     }
 
-    res.json(updated);
+    res.json({
+      ...updated,
+      companyImage: `/api/jobs/${updated._id}/image`
+    });
   } catch (err) {
     console.error('PUT /api/jobs/:id error:', err);
     res.status(500).json({ message: err.message || 'Failed to update job' });
   }
 });
 
+// Delete job (DailyStat counters remain untouched)
 router.delete('/:id', checkAdmin, async (req, res) => {
   try {
     const deleted = await Job.findByIdAndDelete(req.params.id).lean();
