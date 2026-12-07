@@ -173,69 +173,38 @@ router.get('/:id/image', async (req, res) => {
   }
 });
 
-router.get('/:id', async (req, res) => {
+// GET all jobs (never cached so newly posted, edited, or deleted jobs appear immediately)
+router.get('/', async (req, res) => {
   try {
-    const noTrack = req.query.noTrack === '1';
-    let job;
+    const search = (req.query.search || '').trim();
+    const filter = search
+      ? {
+          $or: [
+            { title: { $regex: search, $options: 'i' } },
+            { company: { $regex: search, $options: 'i' } },
+            { location: { $regex: search, $options: 'i' } },
+            { content: { $regex: search, $options: 'i' } }
+          ]
+        }
+      : {};
 
-    if (noTrack) {
-      job = await Job.findById(req.params.id).select('-companyImage').lean();
-    } else {
-      const todayKey = getISTDateKey(0);
-      job = await Job.findByIdAndUpdate(
-        req.params.id,
-        { $inc: { views: 1, [`dailyViews.${todayKey}`]: 1 } },
-        { returnDocument: 'after' }
-      )
-        .select('-companyImage')
-        .lean();
-
-      if (job) {
-        await DailyStat.findOneAndUpdate(
-          { date: todayKey },
-          { $inc: { views: 1 } },
-          { upsert: true }
-        );
-      }
-    }
-
-    if (!job) {
-      return res.status(404).json({ message: 'Job not found' });
-    }
-
-    job.companyImage = `/api/jobs/${job._id}/image`;
-    res.json(job);
-  } catch (err) {
-    console.error('GET /api/jobs/:id error:', err);
-    res.status(500).json({ message: 'Failed to load job' });
-  }
-});
-
-router.post('/:id/click', async (req, res) => {
-  try {
-    const todayKey = getISTDateKey(0);
-    const job = await Job.findByIdAndUpdate(
-      req.params.id,
-      { $inc: { applyClicks: 1 } },
-      { returnDocument: 'after' }
-    )
-      .select('applyClicks')
+    const jobs = await Job.find(filter)
+      .select('-image')
+      .sort({ createdAt: -1 })
       .lean();
 
-    if (!job) {
-      return res.status(404).json({ message: 'Job not found' });
-    }
+    const formatted = jobs.map((job) => ({
+      ...job,
+      companyImage: `/api/jobs/${job._id}/image`
+    }));
 
-    await DailyStat.findOneAndUpdate(
-      { date: todayKey },
-      { $inc: { clicks: 1 } },
-      { upsert: true }
-    );
-
-    res.json({ applyClicks: job.applyClicks });
-  } catch (err) {
-    console.error('POST /api/jobs/:id/click error:', err);
-    res.status(500).json({ message: 'Failed to track apply click' });
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+    res.json(formatted);
+  } catch (error) {
+    console.error('Error fetching jobs:', error);
+    res.status(500).json({ message: 'Server error fetching jobs' });
   }
 });
 
