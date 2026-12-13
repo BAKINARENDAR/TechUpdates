@@ -37,82 +37,85 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (!prepForm || !tabJobsBtn || !tabPrepBtn) return;
 
-  // Inject Category SEO Settings UI dynamically right under the Category add row
   const catCard = categoriesListWrap ? categoriesListWrap.closest('.admin-card') : null;
   let editingCatId = null;
 
   if (catCard && !document.getElementById('catSeoDrawer')) {
     const seoPanel = document.createElement('div');
     seoPanel.id = 'catSeoDrawer';
-    seoPanel.style.cssText = 'margin-bottom:14px; padding:12px 14px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;';
+    seoPanel.style.cssText =
+      'margin:14px 0; padding:14px 16px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;';
     seoPanel.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
-        <button type="button" id="toggleCatSeoBtn" style="background:transparent; border:none; color:var(--blue); font-weight:700; font-size:0.86rem; cursor:pointer; padding:0;">
-          + Category SEO Fields (Optional — leave blank to set later) &#9662;
-        </button>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+        <strong id="catSeoModeLabel" style="font-size:0.9rem; color:var(--blue);">
+          Category Heading &amp; SEO &lt;head&gt; Metadata (Per Category)
+        </strong>
         <button type="button" id="cancelCatEditBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Category Edit</button>
       </div>
-      <div id="catSeoFields" style="display:none; margin-top:12px;">
-        <div class="form-grid">
-          <div class="form-group">
-            <label for="catSeoTitleInput">SEO Title</label>
-            <input type="text" id="catSeoTitleInput" placeholder="Custom <title> tag for this category" />
-          </div>
-          <div class="form-group">
-            <label for="catTargetKwInput">Target Keyword</label>
-            <input type="text" id="catTargetKwInput" placeholder="Primary keyword reference" />
-          </div>
-          <div class="form-group full">
-            <label for="catSeoDescInput">SEO Meta Description</label>
-            <input type="text" id="catSeoDescInput" placeholder="Custom meta description for this category" />
-          </div>
-          <div class="form-group">
-            <label for="catH1Input">Page H1 Heading</label>
-            <input type="text" id="catH1Input" placeholder="Custom H1 shown on the category page" />
-          </div>
-          <div class="form-group">
-            <label for="catSeoCanonicalInput">Canonical URL (Optional)</label>
-            <input type="text" id="catSeoCanonicalInput" placeholder="Leave blank for automatic category URL" />
-          </div>
-          <div class="form-group full">
-            <label for="catIntroInput">Intro Subtitle</label>
-            <input type="text" id="catIntroInput" placeholder="Custom intro paragraph shown below H1" />
-          </div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="catH1Input">Page H1 Heading (&lt;h1&gt;)</label>
+          <input type="text" id="catH1Input" placeholder="Main H1 heading displayed on this category page" />
+        </div>
+        <div class="form-group">
+          <label for="catTargetKwInput">Target Keyword (Internal Note)</label>
+          <input type="text" id="catTargetKwInput" placeholder="Target keyword for this category" />
+        </div>
+        <div class="form-group full">
+          <label for="catIntroInput">Page Intro Subtitle (Below &lt;h1&gt;)</label>
+          <input type="text" id="catIntroInput" placeholder="Introductory paragraph shown under the H1" />
+        </div>
+        <div class="form-group">
+          <label for="catSeoTitleInput">SEO Title (&lt;title&gt;)</label>
+          <input type="text" id="catSeoTitleInput" placeholder="Browser & Google search <title>" />
+        </div>
+        <div class="form-group">
+          <label for="catSeoCanonicalInput">Canonical URL (&lt;link rel="canonical"&gt;)</label>
+          <input type="text" id="catSeoCanonicalInput" placeholder="Leave blank for automatic category URL" />
+        </div>
+        <div class="form-group full">
+          <label for="catSeoDescInput">Meta Description (&lt;meta name="description"&gt;)</label>
+          <input type="text" id="catSeoDescInput" placeholder="Google search snippet description" />
+        </div>
+        <div class="form-group">
+          <label for="catOgTitleInput">Open Graph Title (og:title — defaults to SEO Title)</label>
+          <input type="text" id="catOgTitleInput" placeholder="Leave blank to mirror SEO Title" />
+        </div>
+        <div class="form-group">
+          <label for="catOgImageInput">Open Graph Image (og:image)</label>
+          <input type="text" id="catOgImageInput" placeholder="https://techupdates.me/images/logo2.png" />
+        </div>
+        <div class="form-group full">
+          <label for="catOgDescInput">Open Graph Description (og:description — defaults to Meta Description)</label>
+          <input type="text" id="catOgDescInput" placeholder="Leave blank to mirror Meta Description" />
         </div>
       </div>
+      <details style="margin-top:10px;">
+        <summary style="cursor:pointer; font-size:0.82rem; font-weight:700; color:#4b5563;">
+          Preview Generated &lt;head&gt; SEO Tags for This Category
+        </summary>
+        <pre id="catHeadPreview" style="margin-top:8px; padding:10px 12px; background:#0f172a; color:#e2e8f0; border-radius:8px; font-size:0.76rem; line-height:1.5; overflow-x:auto; white-space:pre-wrap;"></pre>
+      </details>
     `;
     catCard.insertBefore(seoPanel, catStatus);
-
-    document.getElementById('toggleCatSeoBtn').addEventListener('click', () => {
-      const box = document.getElementById('catSeoFields');
-      box.style.display = box.style.display === 'none' ? 'block' : 'none';
-    });
 
     document.getElementById('cancelCatEditBtn').addEventListener('click', () => {
       resetCategoryForm();
     });
   }
 
+  const catSeoModeLabel = document.getElementById('catSeoModeLabel');
   const catH1Input = document.getElementById('catH1Input');
   const catTargetKwInput = document.getElementById('catTargetKwInput');
   const catIntroInput = document.getElementById('catIntroInput');
   const catSeoTitleInput = document.getElementById('catSeoTitleInput');
   const catSeoDescInput = document.getElementById('catSeoDescInput');
   const catSeoCanonicalInput = document.getElementById('catSeoCanonicalInput');
+  const catOgTitleInput = document.getElementById('catOgTitleInput');
+  const catOgDescInput = document.getElementById('catOgDescInput');
+  const catOgImageInput = document.getElementById('catOgImageInput');
+  const catHeadPreview = document.getElementById('catHeadPreview');
   const cancelCatEditBtn = document.getElementById('cancelCatEditBtn');
-
-  const resetCategoryForm = () => {
-    editingCatId = null;
-    newCatNameInput.value = '';
-    if (catH1Input) catH1Input.value = '';
-    if (catTargetKwInput) catTargetKwInput.value = '';
-    if (catIntroInput) catIntroInput.value = '';
-    if (catSeoTitleInput) catSeoTitleInput.value = '';
-    if (catSeoDescInput) catSeoDescInput.value = '';
-    if (catSeoCanonicalInput) catSeoCanonicalInput.value = '';
-    addCatBtn.textContent = '+ Add Category';
-    if (cancelCatEditBtn) cancelCatEditBtn.style.display = 'none';
-  };
 
   let editingPrepId = null;
   let editingPrepSlug = '';
@@ -142,6 +145,69 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 90);
+
+  const updateCategoryHeadPreview = () => {
+    if (!catHeadPreview) return;
+    const rawName = (newCatNameInput.value || '').trim() || 'Category Name';
+    const existingCat = editingCatId
+      ? cachedCategories.find((c) => String(c._id) === String(editingCatId))
+      : null;
+    const slug = existingCat ? existingCat.slug : toSlug(rawName) || 'category-slug';
+    const autoCanonical =
+      slug === 'company-dsa'
+        ? 'https://techupdates.me/prep'
+        : `https://techupdates.me/prep?category=${slug}`;
+
+    const title = (catSeoTitleInput?.value || '').trim() || `${rawName} | TechUpdates`;
+    const desc = (catSeoDescInput?.value || '').trim() || `${rawName} | TechUpdates`;
+    const canonical = (catSeoCanonicalInput?.value || '').trim() || autoCanonical;
+    const ogTitle = (catOgTitleInput?.value || '').trim() || title;
+    const ogDesc = (catOgDescInput?.value || '').trim() || desc;
+    const ogImage = (catOgImageInput?.value || '').trim() || 'https://techupdates.me/images/logo2.png';
+
+    catHeadPreview.textContent = [
+      `<title>${title}</title>`,
+      `<meta name="description" content="${desc}" />`,
+      `<link rel="canonical" href="${canonical}" />`,
+      `<meta property="og:type" content="website" />`,
+      `<meta property="og:title" content="${ogTitle}" />`,
+      `<meta property="og:description" content="${ogDesc}" />`,
+      `<meta property="og:url" content="${canonical}" />`,
+      `<meta property="og:image" content="${ogImage}" />`
+    ].join('\n');
+  };
+
+  [
+    newCatNameInput,
+    catSeoTitleInput,
+    catSeoDescInput,
+    catSeoCanonicalInput,
+    catOgTitleInput,
+    catOgDescInput,
+    catOgImageInput
+  ].forEach((el) => {
+    if (el) el.addEventListener('input', updateCategoryHeadPreview);
+  });
+
+  const resetCategoryForm = () => {
+    editingCatId = null;
+    newCatNameInput.value = '';
+    if (catH1Input) catH1Input.value = '';
+    if (catTargetKwInput) catTargetKwInput.value = '';
+    if (catIntroInput) catIntroInput.value = '';
+    if (catSeoTitleInput) catSeoTitleInput.value = '';
+    if (catSeoDescInput) catSeoDescInput.value = '';
+    if (catSeoCanonicalInput) catSeoCanonicalInput.value = '';
+    if (catOgTitleInput) catOgTitleInput.value = '';
+    if (catOgDescInput) catOgDescInput.value = '';
+    if (catOgImageInput) catOgImageInput.value = '';
+    if (catSeoModeLabel) {
+      catSeoModeLabel.textContent = 'Category Heading & SEO <head> Metadata (Per Category)';
+    }
+    addCatBtn.textContent = '+ Add Category';
+    if (cancelCatEditBtn) cancelCatEditBtn.style.display = 'none';
+    updateCategoryHeadPreview();
+  };
 
   const updateLogoPreview = (placeholderText = 'Logo') => {
     const val = (prepLogoInput.value || '').trim();
@@ -236,7 +302,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <span>${escapeHtml(cat.name)} <small>(${escapeHtml(cat.group)})</small>${seoTag}</span>
             <button type="button" title="Move left / up" style="color:#1d5ba7; font-size:0.78rem;" ${idx === 0 ? 'disabled' : ''} onclick="movePrepCategory(${idx}, -1)">&#9664;</button>
             <button type="button" title="Move right / down" style="color:#1d5ba7; font-size:0.78rem;" ${idx === cachedCategories.length - 1 ? 'disabled' : ''} onclick="movePrepCategory(${idx}, 1)">&#9654;</button>
-            <button type="button" title="Edit Category & SEO" style="color:#0f766e; font-size:0.82rem;" onclick="startEditCategory('${cat._id}')">&#9998;</button>
+            <button type="button" title="Edit Category Heading & SEO" style="color:#0f766e; font-size:0.8rem; font-weight:700;" onclick="startEditCategory('${cat._id}')">&#9998; SEO</button>
             <button type="button" title="Remove category" onclick="deletePrepCategory('${cat._id}', '${escapeHtml(cat.name)}')">×</button>
           </span>
         `;
@@ -258,6 +324,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       cachedCategories = Array.isArray(data) ? data : [];
       renderCategoriesUI();
+      updateCategoryHeadPreview();
     } catch {
       categoriesListWrap.innerHTML = '<span style="color:#dc2626;">Failed to load categories.</span>';
     }
@@ -275,11 +342,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (catSeoTitleInput) catSeoTitleInput.value = cat.seoTitle || '';
     if (catSeoDescInput) catSeoDescInput.value = cat.seoDescription || '';
     if (catSeoCanonicalInput) catSeoCanonicalInput.value = cat.seoCanonical || '';
+    if (catOgTitleInput) catOgTitleInput.value = cat.ogTitle || '';
+    if (catOgDescInput) catOgDescInput.value = cat.ogDescription || '';
+    if (catOgImageInput) catOgImageInput.value = cat.ogImage || '';
 
-    const fieldsBox = document.getElementById('catSeoFields');
-    if (fieldsBox) fieldsBox.style.display = 'block';
+    if (catSeoModeLabel) {
+      catSeoModeLabel.textContent = `Editing Category SEO & Headings: ${cat.name} (/prep${cat.slug === 'company-dsa' ? '' : `?category=${cat.slug}`})`;
+    }
     addCatBtn.textContent = 'Save Category';
     if (cancelCatEditBtn) cancelCatEditBtn.style.display = 'inline-block';
+    updateCategoryHeadPreview();
+    if (catCard) catCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     newCatNameInput.focus();
   };
 
@@ -336,7 +409,10 @@ document.addEventListener('DOMContentLoaded', () => {
       intro: catIntroInput ? catIntroInput.value.trim() : '',
       seoTitle: catSeoTitleInput ? catSeoTitleInput.value.trim() : '',
       seoDescription: catSeoDescInput ? catSeoDescInput.value.trim() : '',
-      seoCanonical: catSeoCanonicalInput ? catSeoCanonicalInput.value.trim() : ''
+      seoCanonical: catSeoCanonicalInput ? catSeoCanonicalInput.value.trim() : '',
+      ogTitle: catOgTitleInput ? catOgTitleInput.value.trim() : '',
+      ogDescription: catOgDescInput ? catOgDescInput.value.trim() : '',
+      ogImage: catOgImageInput ? catOgImageInput.value.trim() : ''
     };
 
     try {
@@ -359,7 +435,8 @@ document.addEventListener('DOMContentLoaded', () => {
       await loadCategories();
       prepCategoryInput.value = data.slug;
 
-      const catHref = data.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(data.slug)}`;
+      const catHref =
+        data.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(data.slug)}`;
       catStatus.style.color = '#16a34a';
       catStatus.innerHTML = `
         Category "<strong>${escapeHtml(data.name)}</strong>" ${isEdit ? 'updated' : 'added'}!
@@ -697,6 +774,8 @@ document.addEventListener('DOMContentLoaded', () => {
       alert('Error deleting prep sheet.');
     }
   };
+
+  updateCategoryHeadPreview();
 
   const observer = new MutationObserver(() => {
     if (!loadedOnce && dashboardSection && dashboardSection.style.display !== 'none') {

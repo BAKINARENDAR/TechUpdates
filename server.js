@@ -532,6 +532,9 @@ app.get('/prep', async (req, res) => {
           ? `${BASE_URL}/prep`
           : `${BASE_URL}/prep?category=${encodeURIComponent(activeCatObj.slug)}`)
       : `${BASE_URL}/prep?category=all`;
+    const ssrOgTitle = (activeCatObj && activeCatObj.ogTitle) || ssrTitle;
+    const ssrOgDesc = (activeCatObj && activeCatObj.ogDescription) || ssrDesc;
+    const ssrOgImage = (activeCatObj && activeCatObj.ogImage) || `${BASE_URL}/images/logo2.png`;
 
     const normalizedActive = activeJobCompanies
       .map((c) => String(c || '').trim().toLowerCase())
@@ -585,13 +588,13 @@ app.get('/prep', async (req, res) => {
   <link rel="canonical" href="${escapeHtml(ssrCanonical)}" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="TechUpdates" />
-  <meta property="og:title" content="${escapeHtml(ssrTitle)}" />
-  <meta property="og:description" content="${escapeHtml(ssrDesc)}" />
+  <meta property="og:title" content="${escapeHtml(ssrOgTitle)}" />
+  <meta property="og:description" content="${escapeHtml(ssrOgDesc)}" />
   <meta property="og:url" content="${escapeHtml(ssrCanonical)}" />
-  <meta property="og:image" content="${BASE_URL}/images/logo2.png" />
+  <meta property="og:image" content="${escapeHtml(ssrOgImage)}" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="${escapeHtml(ssrTitle)}" />
-  <meta name="twitter:description" content="${escapeHtml(ssrDesc)}" />
+  <meta name="twitter:title" content="${escapeHtml(ssrOgTitle)}" />
+  <meta name="twitter:description" content="${escapeHtml(ssrOgDesc)}" />
 </head>`;
 
     let html = rawHtml

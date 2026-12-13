@@ -85,6 +85,9 @@
     const seoDescription = isAll
       ? 'TechUpdates Prep Hub'
       : catObj.seoDescription || `${catObj.name} | TechUpdates`;
+    const ogTitle = isAll ? seoTitle : catObj.ogTitle || seoTitle;
+    const ogDescription = isAll ? seoDescription : catObj.ogDescription || seoDescription;
+    const ogImage = (!isAll && catObj.ogImage) || `${SITE_ORIGIN}/images/logo2.png`;
 
     prepHeading.textContent = h1;
     prepSubtitle.textContent = intro;
@@ -95,12 +98,13 @@
     setCanonicalUrl(canonical);
     setMetaTag('property', 'og:type', 'website');
     setMetaTag('property', 'og:site_name', 'TechUpdates');
-    setMetaTag('property', 'og:title', seoTitle);
-    setMetaTag('property', 'og:description', seoDescription);
+    setMetaTag('property', 'og:title', ogTitle);
+    setMetaTag('property', 'og:description', ogDescription);
     setMetaTag('property', 'og:url', canonical);
+    setMetaTag('property', 'og:image', ogImage);
     setMetaTag('name', 'twitter:card', 'summary');
-    setMetaTag('name', 'twitter:title', seoTitle);
-    setMetaTag('name', 'twitter:description', seoDescription);
+    setMetaTag('name', 'twitter:title', ogTitle);
+    setMetaTag('name', 'twitter:description', ogDescription);
   };
 
   const getSolvedSet = () => {

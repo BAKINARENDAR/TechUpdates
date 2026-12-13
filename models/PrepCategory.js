@@ -10,11 +10,14 @@ const prepCategorySchema = new mongoose.Schema(
       default: 'Sheets'
     },
     order: { type: Number, default: 100 },
+    h1: { type: String, default: '', trim: true },
+    intro: { type: String, default: '', trim: true },
     seoTitle: { type: String, default: '', trim: true },
     seoDescription: { type: String, default: '', trim: true },
     seoCanonical: { type: String, default: '', trim: true },
-    h1: { type: String, default: '', trim: true },
-    intro: { type: String, default: '', trim: true },
+    ogTitle: { type: String, default: '', trim: true },
+    ogDescription: { type: String, default: '', trim: true },
+    ogImage: { type: String, default: '', trim: true },
     targetKeyword: { type: String, default: '', trim: true }
   },
   { timestamps: true }

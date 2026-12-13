@@ -49,11 +49,14 @@ const ensureDefaultCategories = async () => {
 };
 
 const extractCategorySeoFields = (body = {}) => ({
+  h1: String(body.h1 || '').trim(),
+  intro: String(body.intro || '').trim(),
   seoTitle: String(body.seoTitle || '').trim(),
   seoDescription: String(body.seoDescription || '').trim(),
   seoCanonical: String(body.seoCanonical || '').trim(),
-  h1: String(body.h1 || '').trim(),
-  intro: String(body.intro || '').trim(),
+  ogTitle: String(body.ogTitle || '').trim(),
+  ogDescription: String(body.ogDescription || '').trim(),
+  ogImage: String(body.ogImage || '').trim(),
   targetKeyword: String(body.targetKeyword || '').trim()
 });
 
