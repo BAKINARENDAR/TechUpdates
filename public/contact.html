@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css?v=4" />
+  <link rel="stylesheet" href="/css/style.css?v=6" />
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097"
      crossorigin="anonymous"></script>
   <style>
@@ -20,35 +20,17 @@
     .contact-list li {
       margin-bottom: 6px;
     }
-    .community-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-      margin: 18px 0 26px;
-    }
-    .community-link-card {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding: 14px 16px;
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      background: var(--bg-soft);
-      transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s;
-    }
-    .community-link-card:hover {
-      border-color: var(--blue);
-      transform: translateY(-2px);
-      box-shadow: 0 8px 18px rgba(29, 91, 167, 0.08);
-    }
-    .community-link-card strong {
-      color: var(--blue);
-      font-size: 0.98rem;
-    }
-    .community-link-card span {
+    .contact-email-note {
+      margin-top: 14px;
+      font-size: 0.88rem;
       color: var(--muted);
-      font-size: 0.84rem;
-      word-break: break-word;
+    }
+    .contact-email-note a {
+      color: var(--blue);
+      font-weight: 600;
+    }
+    .contact-email-note a:hover {
+      text-decoration: underline;
     }
     .goal-banner {
       background: #eff6ff;
@@ -97,37 +79,34 @@
         <li>Technology and career news</li>
       </ul>
 
-      <h3 style="margin-top: 22px; font-size: 1.08rem;">Join Our Community &amp; Connect</h3>
-      <div class="community-grid">
-        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="community-link-card">
-          <strong>WhatsApp Channel &rarr;</strong>
-          <span>Instant daily job &amp; drive alerts</span>
-        </a>
-
-        <a href="https://t.me/TechUpdates949" target="_blank" rel="noopener noreferrer" class="community-link-card">
-          <strong>Telegram Channel &rarr;</strong>
-          <span>t.me/TechUpdates949</span>
-        </a>
-
-        <a href="https://www.youtube.com/@techupdates-x2t" target="_blank" rel="noopener noreferrer" class="community-link-card">
-          <strong>YouTube Channel &rarr;</strong>
-          <span>youtube.com/@techupdates-x2t</span>
-        </a>
-
-        <a href="https://www.linkedin.com/in/bakinarendar/" target="_blank" rel="noopener noreferrer" class="community-link-card">
-          <strong>Connect on LinkedIn &rarr;</strong>
-          <span>linkedin.com/in/bakinarendar</span>
-        </a>
-
-        <a href="https://topmate.io/bakinarendar" target="_blank" rel="noopener noreferrer" class="community-link-card">
-          <strong>Connect on Topmate &rarr;</strong>
-          <span>topmate.io/bakinarendar</span>
-        </a>
-
-        <a href="mailto:bakinarendar@gmail.com" class="community-link-card">
-          <strong>Email Us &rarr;</strong>
-          <span>bakinarendar@gmail.com</span>
-        </a>
+      <div class="community-box">
+        <div class="community-header">
+          <h3>Join Our Community &amp; Connect</h3>
+          <p>Follow TechUpdates for daily hiring alerts or reach out directly via Topmate and Email.</p>
+        </div>
+        <div class="community-actions">
+          <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="WhatsApp Channel">
+            <img src="/images/whatsapp.png" alt="WhatsApp Channel" />
+          </a>
+          <a href="https://t.me/TechUpdates949" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="Telegram Channel">
+            <img src="/images/telegram.png" alt="Telegram Channel" />
+          </a>
+          <a href="https://www.youtube.com/@techupdates-x2t" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="YouTube Channel">
+            <img src="/images/youtube.png" alt="YouTube Channel" />
+          </a>
+          <a href="https://www.linkedin.com/in/bakinarendar/" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="LinkedIn">
+            <img src="/images/linkedin.png" alt="LinkedIn" />
+          </a>
+          <a href="https://topmate.io/bakinarendar" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="Topmate">
+            <img src="/images/topmate.png" alt="Topmate" />
+          </a>
+          <a href="mailto:bakinarendar@gmail.com" class="community-logo-link" title="Email Us">
+            <img src="/images/email.png" alt="Email Us" />
+          </a>
+        </div>
+        <p class="contact-email-note">
+          Direct Email: <a href="mailto:bakinarendar@gmail.com">bakinarendar@gmail.com</a>
+        </p>
       </div>
 
       <div class="goal-banner">
