@@ -6,6 +6,25 @@
   const dynamicSidebarNav = document.getElementById('dynamicSidebarNav');
   const main = document.getElementById('prepDetailMain');
 
+  if (!document.getElementById('qaGuideDynamicStyles')) {
+    const styleEl = document.createElement('style');
+    styleEl.id = 'qaGuideDynamicStyles';
+    styleEl.textContent = `
+      .guide-card { line-height: 1.75; color: #1f2937; }
+      .guide-card h2 { font-size: 1.32rem; font-weight: 800; color: #0f172a; margin: 28px 0 12px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
+      .guide-card h2:first-child { margin-top: 0; }
+      .guide-card h3.qa-question { font-size: 1.08rem; font-weight: 800; color: #0f172a; margin: 24px 0 10px; }
+      .guide-card h4.qa-subhead { font-size: 0.98rem; font-weight: 700; color: #1e293b; margin: 16px 0 6px; }
+      .guide-card p { margin: 0 0 14px; }
+      .guide-card ul, .guide-card ol { margin: 8px 0 16px 22px; }
+      .guide-card li { margin-bottom: 6px; }
+      .guide-card figure.qa-diagram { margin: 22px 0; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; text-align: center; }
+      .guide-card figure.qa-diagram img { max-width: 100%; height: auto; border-radius: 6px; display: inline-block; }
+      .guide-card .qa-example-box { margin: 12px 0 16px; padding: 12px 15px; background: #f8fafc; border-left: 3px solid #1d5ba7; border-radius: 0 8px 8px 0; }
+    `;
+    document.head.appendChild(styleEl);
+  }
+
   const SOLVED_KEY = 'techupdates_prep_solved_v1';
   const STREAK_KEY = 'techupdates_prep_streak_v1';
   const PAGE_SIZE = 20;
@@ -103,6 +122,28 @@
     }
   };
 
+  const isStructuralLine = (line) => {
+    if (!line) return true;
+    if (/^__(?:CODEBLOCK|IMGBLOCK)_\d+__$/.test(line)) return true;
+    if (/^#{1,4}\s+/.test(line)) return true;
+    if (/^\|.+\|$/.test(line)) return true;
+    if (/^(?:[-*•▪▸►➤]|&gt;)\s+/.test(line)) return true;
+    if (/^\d+\.\s+/.test(line)) return true;
+    if (/^(?:Q\d+[\.\):]|Question\s*\d*[:\.\)])\s+/i.test(line)) return true;
+    if (/^(?:Ans(?:wer)?|Example)\s*[:\.\-]?\s*/i.test(line)) return true;
+    if (line.endsWith('?') && line.length <= 150) return true;
+    if (line.endsWith(':') && line.length <= 85 && !/[.!?]/.test(line.slice(0, -1))) return true;
+    if (
+      line.length <= 65 &&
+      !/[.!?,;]$/.test(line) &&
+      /^[A-Z0-9]/.test(line) &&
+      line.split(/\s+/).length <= 8
+    ) {
+      return true;
+    }
+    return false;
+  };
+
   const renderMarkdown = (md) => {
     if (!md || !md.trim()) return '';
     const codeBlocks = [];
@@ -111,14 +152,14 @@
     let safe = escapeHtml(md).replace(/```([a-zA-Z0-9+#-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
       const idx = codeBlocks.length;
       codeBlocks.push(`<pre><code class="lang-${lang}">${code.trimEnd()}</code></pre>`);
-      return `__CODEBLOCK_${idx}__`;
+      return `\n__CODEBLOCK_${idx}__\n`;
     });
 
-    safe = safe.replace(/!\[([^\]]*)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g, (_, alt, src) => {
+    safe = safe.replace(/!\[([^\]]*)\]\(\s*((?:https?:\/\/|\/)[^)\s]+)\s*\)/g, (_, alt, src) => {
       const idx = imgBlocks.length;
       const cleanAlt = alt.trim() || 'Study Diagram';
       imgBlocks.push(
-        `<figure style="margin:14px 0; text-align:center;"><img src="${src}" alt="${cleanAlt}" loading="lazy" style="max-width:100%; height:auto; border-radius:8px; border:1px solid #e2e8f0; background:#fff;" /></figure>`
+        `<figure class="qa-diagram"><img src="${src}" alt="${cleanAlt}" loading="lazy" /></figure>`
       );
       return `\n__IMGBLOCK_${idx}__\n`;
     });
@@ -128,9 +169,34 @@
         .replace(/`([^`]+)`/g, '<code>$1</code>')
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-        .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:#1d5ba7; text-decoration:underline;">$1</a>');
+        .replace(
+          /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+          '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:#1d5ba7; text-decoration:underline;">$1</a>'
+        );
 
-    const lines = safe.split(/\r?\n/);
+    const rawLines = safe.split(/\r?\n/);
+    const lines = [];
+    for (let i = 0; i < rawLines.length; i++) {
+      const cur = rawLines[i].trim();
+      if (!cur) {
+        lines.push('');
+        continue;
+      }
+      if (isStructuralLine(cur)) {
+        lines.push(cur);
+        continue;
+      }
+      let merged = cur;
+      while (i + 1 < rawLines.length) {
+        const nxt = rawLines[i + 1].trim();
+        if (!nxt || isStructuralLine(nxt)) break;
+        if (/[.!?]$/.test(merged) && /^[A-Z]/.test(nxt) && merged.length > 90) break;
+        merged += merged.endsWith('-') ? nxt : ` ${nxt}`;
+        i += 1;
+      }
+      lines.push(merged);
+    }
+
     const out = [];
     let inUl = false;
     let inOl = false;
@@ -150,7 +216,7 @@
       const headCells = parsed[0];
       const bodyRows = hasDivider ? parsed.slice(2) : parsed.slice(1);
 
-      let tbl = '<div style="overflow-x:auto; margin:12px 0;"><table style="width:100%; border-collapse:collapse; font-size:0.9rem;">';
+      let tbl = '<div style="overflow-x:auto; margin:16px 0;"><table style="width:100%; border-collapse:collapse; font-size:0.9rem;">';
       tbl += '<thead><tr>' + headCells.map((c) => `<th style="text-align:left; padding:9px 12px; background:#f1f5f9; border:1px solid #e2e8f0; font-weight:700;">${formatInline(c)}</th>`).join('') + '</tr></thead>';
       if (bodyRows.length) {
         tbl += '<tbody>' + bodyRows.map((row) => '<tr>' + row.map((c) => `<td style="padding:8px 12px; border:1px solid #e2e8f0; vertical-align:top;">${formatInline(c)}</td>`).join('') + '</tr>').join('') + '</tbody>';
@@ -160,8 +226,8 @@
       tableRows = [];
     };
 
-    for (const rawLine of lines) {
-      const line = rawLine.trim();
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
       if (!line) {
         closeLists();
         flushTable();
@@ -179,34 +245,71 @@
         out.push(line);
       } else if (line.startsWith('#### ')) {
         closeLists();
-        out.push(`<h3>${formatInline(line.slice(5))}</h3>`);
+        out.push(`<h4 class="qa-subhead">${formatInline(line.slice(5))}</h4>`);
       } else if (line.startsWith('### ')) {
         closeLists();
-        out.push(`<h3>${formatInline(line.slice(4))}</h3>`);
+        out.push(`<h3 class="qa-question">${formatInline(line.slice(4))}</h3>`);
       } else if (line.startsWith('## ')) {
         closeLists();
         out.push(`<h2>${formatInline(line.slice(3))}</h2>`);
       } else if (line.startsWith('# ')) {
         closeLists();
         out.push(`<h2>${formatInline(line.slice(2))}</h2>`);
-      } else if (/^(?:Q\d+[\.\):]|Question\s*\d*[:\.\)])\s+/i.test(line)) {
+      } else if (
+        /^(?:Q\d+[\.\):]|Question\s*\d*[:\.\)])\s+/i.test(line) ||
+        (line.endsWith('?') && line.length <= 150)
+      ) {
         closeLists();
-        out.push(`<h3>${formatInline(line)}</h3>`);
+        out.push(`<h3 class="qa-question">${formatInline(line)}</h3>`);
       } else if (/^(?:Ans(?:wer)?)\s*[:\.\-]\s+/i.test(line)) {
         closeLists();
         const ansBody = line.replace(/^(?:Ans(?:wer)?)\s*[:\.\-]\s+/i, '');
         out.push(`<p><strong>Answer:</strong> ${formatInline(ansBody)}</p>`);
+      } else if (/^Example\s*[:\-]?\s*$/i.test(line)) {
+        closeLists();
+        const nextLine = i + 1 < lines.length ? lines[i + 1] : '';
+        if (nextLine && !isStructuralLine(nextLine)) {
+          out.push(`<div class="qa-example-box"><strong>Example:</strong> ${formatInline(nextLine)}</div>`);
+          i += 1;
+        } else {
+          out.push('<p><strong>Example:</strong></p>');
+        }
+      } else if (/^Example\s*[:\-]\s+/i.test(line)) {
+        closeLists();
+        const exBody = line.replace(/^Example\s*[:\-]\s+/i, '');
+        out.push(`<div class="qa-example-box"><strong>Example:</strong> ${formatInline(exBody)}</div>`);
+      } else if (/^Example\s+[A-Z]/.test(line)) {
+        closeLists();
+        const exBody = line.replace(/^Example\s+/, '');
+        out.push(`<div class="qa-example-box"><strong>Example:</strong> ${formatInline(exBody)}</div>`);
       } else if (line.startsWith('&gt; ')) {
         closeLists();
         out.push(`<blockquote>${formatInline(line.slice(5))}</blockquote>`);
-      } else if (/^[-*]\s+/.test(line)) {
+      } else if (/^[-*•▪▸►➤]\s+/.test(line)) {
         if (inOl) { out.push('</ol>'); inOl = false; }
         if (!inUl) { out.push('<ul>'); inUl = true; }
-        out.push(`<li>${formatInline(line.replace(/^[-*]\s+/, ''))}</li>`);
+        out.push(`<li>${formatInline(line.replace(/^[-*•▪▸►➤]\s+/, ''))}</li>`);
       } else if (/^\d+\.\s+/.test(line)) {
-        if (inUl) { out.push('</ul>'); inUl = false; }
-        if (!inOl) { out.push('<ol>'); inOl = true; }
-        out.push(`<li>${formatInline(line.replace(/^\d+\.\s+/, ''))}</li>`);
+        const rest = line.replace(/^\d+\.\s+/, '');
+        if (rest.length <= 65 && !/[.!?]$/.test(rest)) {
+          closeLists();
+          out.push(`<h4 class="qa-subhead">${formatInline(line)}</h4>`);
+        } else {
+          if (inUl) { out.push('</ul>'); inUl = false; }
+          if (!inOl) { out.push('<ol>'); inOl = true; }
+          out.push(`<li>${formatInline(rest)}</li>`);
+        }
+      } else if (line.endsWith(':') && line.length <= 85 && !/[.!?]/.test(line.slice(0, -1))) {
+        closeLists();
+        out.push(`<h4 class="qa-subhead">${formatInline(line)}</h4>`);
+      } else if (
+        line.length <= 65 &&
+        !/[.!?,;]$/.test(line) &&
+        /^[A-Z]/.test(line) &&
+        line.split(/\s+/).length <= 8
+      ) {
+        closeLists();
+        out.push(`<h2>${formatInline(line)}</h2>`);
       } else {
         closeLists();
         out.push(`<p>${formatInline(line)}</p>`);

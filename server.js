@@ -19,12 +19,12 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-// Cache static assets (images/CSS/JS) for 1 day, but always revalidate HTML files
+// Cache static images for 1 day, always revalidate HTML/JS/CSS so updates go live immediately
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: '1d',
   etag: true,
   setHeaders: (res, filePath) => {
-    if (filePath.endsWith('.html')) {
+    if (/\.(html|js|css)$/i.test(filePath)) {
       res.setHeader('Cache-Control', 'no-cache');
     }
   }
