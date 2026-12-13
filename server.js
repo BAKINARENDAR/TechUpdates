@@ -8,6 +8,7 @@ const jobRoutes = require('./routes/jobRoutes');
 const prepRoutes = require('./routes/prepRoutes');
 const Job = require('./models/Job');
 const PrepItem = require('./models/PrepItem');
+const { resolveCompanyFavicon } = require('./utils/companyLogo');
 
 const app = express();
 const BASE_URL = 'https://techupdates.me';
@@ -286,7 +287,7 @@ const renderJobPage = async (req, res, job) => {
   res.send(html);
 };
 
-// Server-Side SEO Renderer for /prep/:slug (Googlebot reads full sheet & guide immediately)
+// Server-Side SEO Renderer for /prep/:slug
 const renderPrepDetailPage = async (req, res, item) => {
   const templatePath = path.join(__dirname, 'public', 'prep-detail.html');
   let html = await fs.promises.readFile(templatePath, 'utf8');
@@ -348,8 +349,7 @@ const renderPrepDetailPage = async (req, res, item) => {
     <article class="prep-ssr-preview">
       <h1>${escapeHtml(item.title)}</h1>
       <p>${escapeHtml(item.summary || '')}</p>
-      ${ssrProblems}
-      ${ssrGuide}
+      ${ssrProblems}${ssrGuide}
     </article>`;
 
   html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`);
@@ -368,7 +368,7 @@ app.get('/favicon.ico', (req, res) => {
   res.redirect(301, '/images/logo2.png?v=3');
 });
 
-// Dynamic XML Sitemap (includes static pages, clean SEO job URLs, and all Prep Hub URLs)
+// Dynamic XML Sitemap
 app.get('/sitemap.xml', async (req, res) => {
   try {
     const staticPages = [
@@ -429,6 +429,20 @@ app.get('/sitemap.xml', async (req, res) => {
   }
 });
 
+// On-Demand Automatic Company Favicon Resolver Endpoint
+app.get('/api/logo/resolve', async (req, res) => {
+  try {
+    const company = String(req.query.company || '').trim();
+    const applyLink = String(req.query.applyLink || '').trim();
+    const result = await resolveCompanyFavicon(company, applyLink);
+    res.set('Cache-Control', 'public, max-age=3600');
+    res.json(result);
+  } catch (err) {
+    console.error('GET /api/logo/resolve error:', err);
+    res.json({ domain: '', logoUrl: '' });
+  }
+});
+
 // API Routes
 app.use('/api/jobs', jobRoutes);
 app.use('/api/prep', prepRoutes);
@@ -439,7 +453,7 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-// Prep Hub Main Page (with SSR crawlable links for Googlebot)
+// Prep Hub Main Page
 app.get('/prep', async (req, res) => {
   try {
     const templatePath = path.join(__dirname, 'public', 'prep.html');
@@ -470,7 +484,7 @@ app.get('/prep', async (req, res) => {
   }
 });
 
-// Prep Sheet / Study Guide Detail Route (SSR + JSON-LD)
+// Prep Sheet / Study Guide Detail Route
 app.get('/prep/:slug', async (req, res) => {
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
@@ -483,7 +497,7 @@ app.get('/prep/:slug', async (req, res) => {
   }
 });
 
-// Legacy /job?id=... URL -> 301 redirect to clean /job/company-role-id URL
+// Legacy /job?id=... URL -> 301 redirect
 app.get('/job', async (req, res) => {
   try {
     const id = String(req.query.id || '').trim();
@@ -502,7 +516,7 @@ app.get('/job', async (req, res) => {
   }
 });
 
-// Clean SEO Job Route with Server-Side Meta Tags & JobPosting Schema
+// Clean SEO Job Route
 app.get('/job/:slug', async (req, res) => {
   try {
     const id = extractIdFromSlug(req.params.slug);

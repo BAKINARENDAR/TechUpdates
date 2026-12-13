@@ -40,109 +40,17 @@ let editingJobId = null;
 let cachedJobs = [];
 let trafficChart = null;
 let userManuallyEditedJobLogo = false;
-
-const KNOWN_COMPANY_DOMAINS = {
-  juspay: 'juspay.in',
-  groww: 'groww.in',
-  cred: 'cred.club',
-  zerodha: 'zerodha.com',
-  zoho: 'zoho.com',
-  tcs: 'tcs.com',
-  'tata consultancy services': 'tcs.com',
-  hcl: 'hcltech.com',
-  hcltech: 'hcltech.com',
-  jpmorgan: 'jpmorganchase.com',
-  'jp morgan': 'jpmorganchase.com',
-  'j.p. morgan': 'jpmorganchase.com',
-  'jpmorgan chase': 'jpmorganchase.com',
-  'j.p. morgan chase': 'jpmorganchase.com',
-  'bank of america': 'bankofamerica.com',
-  'goldman sachs': 'goldmansachs.com',
-  'morgan stanley': 'morganstanley.com',
-  'de shaw': 'deshaw.com',
-  'd.e. shaw': 'deshaw.com',
-  'american express': 'americanexpress.com',
-  amex: 'americanexpress.com',
-  ey: 'ey.com',
-  pwc: 'pwc.com',
-  kpmg: 'kpmg.com',
-  ibm: 'ibm.com',
-  ltimindtree: 'ltimindtree.com',
-  'tech mahindra': 'techmahindra.com',
-  nxtwave: 'ccbp.in',
-  atlan: 'atlan.com',
-  agoda: 'agoda.com',
-  nasdaq: 'nasdaq.com',
-  virtusa: 'virtusa.com',
-  synchrony: 'synchrony.com',
-  walmart: 'walmart.com',
-  flipkart: 'flipkart.com',
-  amazon: 'amazon.com',
-  google: 'google.com',
-  microsoft: 'microsoft.com',
-  meta: 'meta.com',
-  apple: 'apple.com',
-  netflix: 'netflix.com',
-  nvidia: 'nvidia.com',
-  adobe: 'adobe.com',
-  oracle: 'oracle.com',
-  salesforce: 'salesforce.com',
-  atlassian: 'atlassian.com',
-  swiggy: 'swiggy.com',
-  zomato: 'zomato.com',
-  razorpay: 'razorpay.com',
-  phonepe: 'phonepe.com',
-  paytm: 'paytm.com',
-  meesho: 'meesho.com',
-  uber: 'uber.com',
-  paypal: 'paypal.com',
-  intuit: 'intuit.com',
-  cisco: 'cisco.com',
-  qualcomm: 'qualcomm.com',
-  samsung: 'samsung.com',
-  intel: 'intel.com',
-  deloitte: 'deloitte.com',
-  accenture: 'accenture.com',
-  cognizant: 'cognizant.com',
-  infosys: 'infosys.com',
-  wipro: 'wipro.com',
-  capgemini: 'capgemini.com'
-};
-
-const THIRD_PARTY_ATS_REGEX =
-  /(myworkdayjobs\.com|greenhouse\.io|lever\.co|ashbyhq\.com|icims\.com|smartrecruiters\.com|workable\.com|bamboohr\.com|taleo\.net|successfactors\.com|zohorecruit\.|keka\.com|darwinbox\.|rippling\.com|jobvite\.com|eightfold\.ai|oraclecloud\.com|recruitee\.com|breezy\.hr|applytojob\.com|naukri\.com|linkedin\.com|indeed\.com|unstop\.com|internshala\.com|wellfound\.com|instahyre\.com|hirist\.|superset\.|forms\.gle|docs\.google\.com|typeform\.com|airtable\.com|bit\.ly|tinyurl\.com|linktr\.ee)/i;
+let jobLogoDebounce = null;
+let jobLogoReqSeq = 0;
 
 const buildFaviconUrl = (domain) =>
   `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
 
-const resolveAutoJobFavicon = (company = '', applyLink = '') => {
-  const norm = String(company || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (norm && KNOWN_COMPANY_DOMAINS[norm]) {
-    return buildFaviconUrl(KNOWN_COMPANY_DOMAINS[norm]);
-  }
-  if (applyLink) {
-    try {
-      const host = new URL(applyLink).hostname.toLowerCase();
-      if (host && !THIRD_PARTY_ATS_REGEX.test(host)) {
-        const cleanedHost = host.replace(
-          /^(www|careers|career|jobs|job|apply|talent|recruiting|hire|hiring|work|join|india|in|us|global)\./i,
-          ''
-        );
-        if (cleanedHost.includes('.')) return buildFaviconUrl(cleanedHost);
-      }
-    } catch {
-      // Fall back to company name
-    }
-  }
-  const slug = norm.replace(/[^a-z0-9]/g, '');
-  return slug ? buildFaviconUrl(`${slug}.com`) : '';
-};
-
-const renderJobLogoPreview = (src) => {
+const renderJobLogoPreview = (src, placeholderText = 'Logo') => {
   if (!jobLogoPreview) return;
   const val = String(src || '').trim();
   if (!val) {
-    jobLogoPreview.innerHTML = '<span style="font-size:0.75rem; color:#94a3b8;">Logo</span>';
+    jobLogoPreview.innerHTML = `<span style="font-size:0.72rem; color:#94a3b8;">${placeholderText}</span>`;
     return;
   }
   const finalSrc = /^(https?:\/\/|\/)/i.test(val)
@@ -151,18 +59,47 @@ const renderJobLogoPreview = (src) => {
       ? buildFaviconUrl(val.replace(/^www\./i, '').split('/')[0])
       : '';
   if (!finalSrc) {
-    jobLogoPreview.innerHTML = '<span style="font-size:0.75rem; color:#94a3b8;">Logo</span>';
+    jobLogoPreview.innerHTML = `<span style="font-size:0.72rem; color:#94a3b8;">${placeholderText}</span>`;
     return;
   }
-  jobLogoPreview.innerHTML = `<img src="${finalSrc.replace(/"/g, '&quot;')}" alt="Logo preview" onerror="this.parentElement.innerHTML='<span style=\\'font-size:0.7rem;color:#dc2626\\'>Invalid</span>'" />`;
+  jobLogoPreview.innerHTML = `<img src="${finalSrc.replace(/"/g, '&quot;')}" alt="Logo preview" onerror="this.parentElement.innerHTML='<span style=\\'font-size:0.7rem;color:#dc2626\\'>None</span>'" />`;
 };
 
-const syncAutoJobLogo = (force = false) => {
+const fetchLiveJobLogo = async (force = false) => {
   if (!jobLogoUrlInput) return;
   if (!force && userManuallyEditedJobLogo) return;
-  const autoUrl = resolveAutoJobFavicon(companyInput.value, applyLinkInput.value);
-  jobLogoUrlInput.value = autoUrl;
-  renderJobLogoPreview(autoUrl);
+
+  const company = companyInput.value.trim();
+  const applyLink = applyLinkInput.value.trim();
+  if (!company && !applyLink) {
+    jobLogoUrlInput.value = '';
+    renderJobLogoPreview('');
+    return;
+  }
+
+  const reqId = ++jobLogoReqSeq;
+  renderJobLogoPreview('', '...');
+
+  try {
+    const params = new URLSearchParams();
+    if (company) params.set('company', company);
+    if (applyLink) params.set('applyLink', applyLink);
+    const res = await fetch(`/api/logo/resolve?${params.toString()}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    if (reqId !== jobLogoReqSeq) return;
+    if (!force && userManuallyEditedJobLogo) return;
+
+    jobLogoUrlInput.value = data.logoUrl || '';
+    renderJobLogoPreview(data.logoUrl || '', 'Auto');
+  } catch {
+    if (reqId === jobLogoReqSeq) renderJobLogoPreview('', 'Logo');
+  }
+};
+
+const scheduleJobLogoLookup = (delayMs = 450) => {
+  clearTimeout(jobLogoDebounce);
+  jobLogoDebounce = setTimeout(() => fetchLiveJobLogo(false), delayMs);
 };
 
 if (jobLogoUrlInput) {
@@ -182,15 +119,15 @@ if (jobAutoLogoBtn) {
       return;
     }
     userManuallyEditedJobLogo = false;
-    syncAutoJobLogo(true);
+    fetchLiveJobLogo(true);
   });
 }
 
-companyInput.addEventListener('input', () => syncAutoJobLogo(false));
-applyLinkInput.addEventListener('input', () => syncAutoJobLogo(false));
+companyInput.addEventListener('input', () => scheduleJobLogoLookup(450));
+applyLinkInput.addEventListener('input', () => scheduleJobLogoLookup(450));
 
 const createJobSlug = (job) => {
-  const raw = `${job.company || ''} ${job.title || ''}`
+  const raw = `${job.company || ''}${job.title || ''}`
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
@@ -351,6 +288,7 @@ if (viewDatePicker) {
 const resetFormMode = () => {
   editingJobId = null;
   userManuallyEditedJobLogo = false;
+  clearTimeout(jobLogoDebounce);
   jobForm.reset();
   renderJobLogoPreview('');
   if (formHeading) formHeading.textContent = 'Post a New Job';
@@ -420,7 +358,7 @@ if (cancelEditBtn) {
   });
 }
 
-// Smart Paste-to-Autofill (Company, Title, Location, Apply Link + Auto Favicon)
+// Smart Paste-to-Autofill (Company, Title, Location, Apply Link + Live On-Demand Google Favicon)
 const parsePastedJobMatter = (text) => {
   const isIgnoredUrl = (url) =>
     /(whatsapp\.com|wa\.me|t\.me|telegram\.(?:me|org|dog)|youtube\.com|youtu\.be|instagram\.com|techupdates\.me|techupdatesprep\.blogspot\.com|linkedin\.com\/in\/bakinarendar)/i.test(
@@ -531,7 +469,8 @@ contentInput.addEventListener('input', () => {
   titleInput.value = parsed.title;
   locationInput.value = parsed.location;
   applyLinkInput.value = parsed.applyLink;
-  syncAutoJobLogo(true);
+  userManuallyEditedJobLogo = false;
+  scheduleJobLogoLookup(200);
 });
 
 copyDirectLinkBtn.addEventListener('click', () => {
@@ -630,7 +569,7 @@ window.startEditJob = async (id) => {
       renderJobLogoPreview(job.logoUrl || job.companyImage || '');
     }
 
-    if (formHeading) formHeading.textContent = `Edit Job: ${job.company} — ${job.title}`;
+    if (formHeading) formHeading.textContent = `Edit Job: ${job.company} —${job.title}`;
     submitBtn.textContent = 'Update Job';
     if (cancelEditBtn) cancelEditBtn.style.display = 'inline-block';
     postStatus.textContent = '';

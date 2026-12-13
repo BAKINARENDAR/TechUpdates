@@ -3,125 +3,13 @@ const mongoose = require('mongoose');
 const multer = require('multer');
 const Job = require('../models/Job');
 const DailyStat = require('../models/DailyStat');
+const { resolveCompanyFavicon, resolveLogoInput } = require('../utils/companyLogo');
 
 const router = express.Router();
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 800 * 1024 }
 });
-
-const KNOWN_COMPANY_DOMAINS = {
-  juspay: 'juspay.in',
-  groww: 'groww.in',
-  cred: 'cred.club',
-  zerodha: 'zerodha.com',
-  zoho: 'zoho.com',
-  tcs: 'tcs.com',
-  'tata consultancy services': 'tcs.com',
-  hcl: 'hcltech.com',
-  hcltech: 'hcltech.com',
-  jpmorgan: 'jpmorganchase.com',
-  'jp morgan': 'jpmorganchase.com',
-  'j.p. morgan': 'jpmorganchase.com',
-  'jpmorgan chase': 'jpmorganchase.com',
-  'j.p. morgan chase': 'jpmorganchase.com',
-  'bank of america': 'bankofamerica.com',
-  'goldman sachs': 'goldmansachs.com',
-  'morgan stanley': 'morganstanley.com',
-  'de shaw': 'deshaw.com',
-  'd.e. shaw': 'deshaw.com',
-  'american express': 'americanexpress.com',
-  amex: 'americanexpress.com',
-  ey: 'ey.com',
-  'ernst & young': 'ey.com',
-  pwc: 'pwc.com',
-  kpmg: 'kpmg.com',
-  ibm: 'ibm.com',
-  ltimindtree: 'ltimindtree.com',
-  'tech mahindra': 'techmahindra.com',
-  nxtwave: 'ccbp.in',
-  atlan: 'atlan.com',
-  agoda: 'agoda.com',
-  nasdaq: 'nasdaq.com',
-  virtusa: 'virtusa.com',
-  synchrony: 'synchrony.com',
-  walmart: 'walmart.com',
-  flipkart: 'flipkart.com',
-  amazon: 'amazon.com',
-  google: 'google.com',
-  microsoft: 'microsoft.com',
-  meta: 'meta.com',
-  apple: 'apple.com',
-  netflix: 'netflix.com',
-  nvidia: 'nvidia.com',
-  adobe: 'adobe.com',
-  oracle: 'oracle.com',
-  salesforce: 'salesforce.com',
-  atlassian: 'atlassian.com',
-  swiggy: 'swiggy.com',
-  zomato: 'zomato.com',
-  razorpay: 'razorpay.com',
-  phonepe: 'phonepe.com',
-  paytm: 'paytm.com',
-  meesho: 'meesho.com',
-  uber: 'uber.com',
-  paypal: 'paypal.com',
-  intuit: 'intuit.com',
-  cisco: 'cisco.com',
-  qualcomm: 'qualcomm.com',
-  samsung: 'samsung.com',
-  intel: 'intel.com',
-  deloitte: 'deloitte.com',
-  accenture: 'accenture.com',
-  cognizant: 'cognizant.com',
-  infosys: 'infosys.com',
-  wipro: 'wipro.com',
-  capgemini: 'capgemini.com'
-};
-
-const THIRD_PARTY_ATS_REGEX =
-  /(myworkdayjobs\.com|greenhouse\.io|lever\.co|ashbyhq\.com|icims\.com|smartrecruiters\.com|workable\.com|bamboohr\.com|taleo\.net|successfactors\.com|zohorecruit\.|keka\.com|darwinbox\.|rippling\.com|jobvite\.com|eightfold\.ai|oraclecloud\.com|recruitee\.com|breezy\.hr|applytojob\.com|naukri\.com|linkedin\.com|indeed\.com|unstop\.com|internshala\.com|wellfound\.com|instahyre\.com|hirist\.|superset\.|forms\.gle|docs\.google\.com|typeform\.com|airtable\.com|bit\.ly|tinyurl\.com|linktr\.ee)/i;
-
-const buildFaviconUrl = (domain) =>
-  `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
-
-const normalizeLogoInput = (rawLogo, company, applyLink) => {
-  const trimmed = String(rawLogo || '').trim();
-  if (trimmed) {
-    if (/^(https?:\/\/|\/)/i.test(trimmed)) return trimmed;
-    const bareDomain = trimmed.replace(/^www\./i, '').split('/')[0].trim();
-    if (bareDomain.includes('.')) return buildFaviconUrl(bareDomain);
-  }
-  return resolveAutoFavicon(company, applyLink);
-};
-
-const resolveAutoFavicon = (company = '', applyLink = '') => {
-  const normCompany = String(company || '').trim().toLowerCase().replace(/\s+/g, ' ');
-
-  if (normCompany && KNOWN_COMPANY_DOMAINS[normCompany]) {
-    return buildFaviconUrl(KNOWN_COMPANY_DOMAINS[normCompany]);
-  }
-
-  if (applyLink) {
-    try {
-      const host = new URL(applyLink).hostname.toLowerCase();
-      if (host && !THIRD_PARTY_ATS_REGEX.test(host)) {
-        const cleanedHost = host.replace(
-          /^(www|careers|career|jobs|job|apply|talent|recruiting|hire|hiring|work|join|india|in|us|global)\./i,
-          ''
-        );
-        if (cleanedHost.includes('.')) {
-          return buildFaviconUrl(cleanedHost);
-        }
-      }
-    } catch {
-      // Ignore malformed URL and fall back to company name
-    }
-  }
-
-  const slug = normCompany.replace(/[^a-z0-9]/g, '');
-  return slug ? buildFaviconUrl(`${slug}.com`) : '';
-};
 
 const getISTDateKey = (offsetDays = 0) => {
   const now = new Date(Date.now() + offsetDays * 86400000);
@@ -228,7 +116,7 @@ router.get('/stats', checkAdmin, async (req, res) => {
   }
 });
 
-// GET all jobs (returns direct favicon CDN URL when available; zero base64 payload)
+// GET all jobs (direct Google Favicon CDN URL when saved)
 router.get('/', async (req, res) => {
   try {
     const search = (req.query.search || '').trim();
@@ -264,7 +152,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET company logo image (serves legacy base64 uploads or redirects to auto-favicon)
+// GET company logo image (serves legacy uploads OR auto-resolves & saves Google Favicon on demand)
 router.get('/:id/image', async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
@@ -283,8 +171,12 @@ router.get('/:id/image', async (req, res) => {
     }
 
     if (!job.companyImage) {
-      const autoFavicon = resolveAutoFavicon(job.company, job.applyLink);
-      return autoFavicon ? res.redirect(302, autoFavicon) : res.status(404).end();
+      const { logoUrl } = await resolveCompanyFavicon(job.company, job.applyLink);
+      if (logoUrl) {
+        Job.updateOne({ _id: job._id }, { $set: { logoUrl } }).catch(() => {});
+        return res.redirect(302, logoUrl);
+      }
+      return res.status(404).end();
     }
 
     const match = job.companyImage.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/);
@@ -349,7 +241,7 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// Track apply button clicks & increment persistent daily clicks
+// Track apply button clicks
 const trackApplyClick = async (req, res) => {
   try {
     const { id } = req.params;
@@ -384,7 +276,7 @@ const trackApplyClick = async (req, res) => {
 router.post('/:id/click', trackApplyClick);
 router.patch('/:id/click', trackApplyClick);
 
-// Create new job (auto-favicon by default; zero image upload needed)
+// Create new job (auto-collects verified Google Favicon for any company)
 router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
   try {
     let companyImage = '';
@@ -393,7 +285,7 @@ router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
     if (req.file) {
       companyImage = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
     } else {
-      logoUrl = normalizeLogoInput(req.body.logoUrl, req.body.company, req.body.applyLink);
+      logoUrl = await resolveLogoInput(req.body.logoUrl, req.body.company, req.body.applyLink);
     }
 
     const newJob = new Job({
@@ -434,9 +326,14 @@ router.put('/:id', checkAdmin, handleImageUpload, async (req, res) => {
     if (req.file) {
       updates.companyImage = `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`;
       updates.logoUrl = '';
-    } else if (req.body.logoUrl && String(req.body.logoUrl).trim()) {
-      updates.logoUrl = normalizeLogoInput(req.body.logoUrl, req.body.company, req.body.applyLink);
+    } else if (typeof req.body.logoUrl === 'string' && req.body.logoUrl.trim()) {
+      updates.logoUrl = await resolveLogoInput(req.body.logoUrl, req.body.company, req.body.applyLink);
       updates.companyImage = '';
+    } else {
+      const existing = await Job.findById(req.params.id).select('logoUrl companyImage').lean();
+      if (existing && !existing.logoUrl && !existing.companyImage) {
+        updates.logoUrl = await resolveLogoInput('', req.body.company, req.body.applyLink);
+      }
     }
 
     const updated = await Job.findByIdAndUpdate(

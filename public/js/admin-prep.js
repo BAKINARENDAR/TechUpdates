@@ -43,78 +43,11 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentProblems = [];
   let cachedCategories = [];
   let userManuallyEditedPrepLogo = false;
-
-  const KNOWN_DOMAINS = {
-    juspay: 'juspay.in',
-    groww: 'groww.in',
-    cred: 'cred.club',
-    zerodha: 'zerodha.com',
-    zoho: 'zoho.com',
-    tcs: 'tcs.com',
-    hcl: 'hcltech.com',
-    hcltech: 'hcltech.com',
-    jpmorgan: 'jpmorganchase.com',
-    'jp morgan': 'jpmorganchase.com',
-    'bank of america': 'bankofamerica.com',
-    'goldman sachs': 'goldmansachs.com',
-    'morgan stanley': 'morganstanley.com',
-    'de shaw': 'deshaw.com',
-    'american express': 'americanexpress.com',
-    ey: 'ey.com',
-    pwc: 'pwc.com',
-    kpmg: 'kpmg.com',
-    ibm: 'ibm.com',
-    ltimindtree: 'ltimindtree.com',
-    'tech mahindra': 'techmahindra.com',
-    atlan: 'atlan.com',
-    agoda: 'agoda.com',
-    nasdaq: 'nasdaq.com',
-    virtusa: 'virtusa.com',
-    synchrony: 'synchrony.com',
-    walmart: 'walmart.com',
-    flipkart: 'flipkart.com',
-    amazon: 'amazon.com',
-    google: 'google.com',
-    microsoft: 'microsoft.com',
-    meta: 'meta.com',
-    apple: 'apple.com',
-    netflix: 'netflix.com',
-    nvidia: 'nvidia.com',
-    adobe: 'adobe.com',
-    oracle: 'oracle.com',
-    salesforce: 'salesforce.com',
-    atlassian: 'atlassian.com',
-    swiggy: 'swiggy.com',
-    zomato: 'zomato.com',
-    razorpay: 'razorpay.com',
-    phonepe: 'phonepe.com',
-    paytm: 'paytm.com',
-    meesho: 'meesho.com',
-    uber: 'uber.com',
-    paypal: 'paypal.com',
-    intuit: 'intuit.com',
-    cisco: 'cisco.com',
-    qualcomm: 'qualcomm.com',
-    samsung: 'samsung.com',
-    intel: 'intel.com',
-    deloitte: 'deloitte.com',
-    accenture: 'accenture.com',
-    cognizant: 'cognizant.com',
-    infosys: 'infosys.com',
-    wipro: 'wipro.com',
-    capgemini: 'capgemini.com'
-  };
+  let prepLogoDebounce = null;
+  let prepLogoReqSeq = 0;
 
   const buildFaviconUrl = (domain) =>
     `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
-
-  const resolvePrepFavicon = (companyName) => {
-    const norm = String(companyName || '').trim().toLowerCase().replace(/\s+/g, ' ');
-    if (!norm) return '';
-    if (KNOWN_DOMAINS[norm]) return buildFaviconUrl(KNOWN_DOMAINS[norm]);
-    const slug = norm.replace(/[^a-z0-9]/g, '');
-    return slug ? buildFaviconUrl(`${slug}.com`) : '';
-  };
 
   const getAdminPw = () => sessionStorage.getItem('techupdates_admin_pw') || '';
 
@@ -133,10 +66,10 @@ document.addEventListener('DOMContentLoaded', () => {
       .replace(/^-+|-+$/g, '')
       .slice(0, 90);
 
-  const updateLogoPreview = () => {
+  const updateLogoPreview = (placeholderText = 'Logo') => {
     const val = (prepLogoInput.value || '').trim();
     if (!val) {
-      prepLogoPreview.innerHTML = '<span style="font-size:0.75rem; color:#94a3b8;">Logo</span>';
+      prepLogoPreview.innerHTML = `<span style="font-size:0.72rem; color:#94a3b8;">${placeholderText}</span>`;
       return;
     }
     const finalSrc = /^(https?:\/\/|\/)/i.test(val)
@@ -145,10 +78,36 @@ document.addEventListener('DOMContentLoaded', () => {
         ? buildFaviconUrl(val.replace(/^www\./i, '').split('/')[0])
         : '';
     if (!finalSrc) {
-      prepLogoPreview.innerHTML = '<span style="font-size:0.75rem; color:#94a3b8;">Logo</span>';
+      prepLogoPreview.innerHTML = `<span style="font-size:0.72rem; color:#94a3b8;">${placeholderText}</span>`;
       return;
     }
-    prepLogoPreview.innerHTML = `<img src="${escapeHtml(finalSrc)}" alt="Preview" onerror="this.parentElement.innerHTML='<span style=\\'font-size:0.7rem;color:#dc2626\\'>Invalid</span>'" />`;
+    prepLogoPreview.innerHTML = `<img src="${escapeHtml(finalSrc)}" alt="Preview" onerror="this.parentElement.innerHTML='<span style=\\'font-size:0.7rem;color:#dc2626\\'>None</span>'" />`;
+  };
+
+  const fetchLivePrepLogo = async (force = false) => {
+    if (!force && userManuallyEditedPrepLogo) return;
+    const company = (prepCompanyInput.value || '').trim();
+    if (!company) {
+      prepLogoInput.value = '';
+      updateLogoPreview('Logo');
+      return;
+    }
+
+    const reqId = ++prepLogoReqSeq;
+    prepLogoPreview.innerHTML = '<span style="font-size:0.72rem; color:#94a3b8;">...</span>';
+
+    try {
+      const res = await fetch(`/api/logo/resolve?company=${encodeURIComponent(company)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (reqId !== prepLogoReqSeq) return;
+      if (!force && userManuallyEditedPrepLogo) return;
+
+      prepLogoInput.value = data.logoUrl || '';
+      updateLogoPreview('Auto');
+    } catch {
+      if (reqId === prepLogoReqSeq) updateLogoPreview('Logo');
+    }
   };
 
   prepLogoInput.addEventListener('input', () => {
@@ -157,9 +116,8 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   prepCompanyInput.addEventListener('input', () => {
-    if (userManuallyEditedPrepLogo) return;
-    prepLogoInput.value = resolvePrepFavicon(prepCompanyInput.value);
-    updateLogoPreview();
+    clearTimeout(prepLogoDebounce);
+    prepLogoDebounce = setTimeout(() => fetchLivePrepLogo(false), 450);
   });
 
   autoLogoBtn.addEventListener('click', () => {
@@ -171,13 +129,10 @@ document.addEventListener('DOMContentLoaded', () => {
       return;
     }
     userManuallyEditedPrepLogo = false;
-    const company = (prepCompanyInput.value || '').trim() || (prepTitleInput.value || '').split(' ')[0];
-    if (!company) {
-      alert('Enter a Company Name or domain (like amazon.com or juspay.in) first.');
-      return;
+    if (!prepCompanyInput.value.trim() && prepTitleInput.value.trim()) {
+      prepCompanyInput.value = prepTitleInput.value.trim().split(' ')[0];
     }
-    prepLogoInput.value = resolvePrepFavicon(company);
-    updateLogoPreview();
+    fetchLivePrepLogo(true);
   });
 
   // ---------------- CATEGORIES ----------------
@@ -293,7 +248,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return `
           <div class="fetched-row">
             <div class="fetched-row-left">
-              <strong style="font-size:0.9rem;">${idx + 1}. ${escapeHtml(p.title)}</strong>
+              <strong style="font-size:0.9rem;">${idx + 1}.${escapeHtml(p.title)}</strong>
               <span style="font-size:0.78rem; color:#6b7280;">Topics: ${escapeHtml(topicsText)}</span>
             </div>
             <div class="fetched-row-right">
@@ -398,6 +353,7 @@ document.addEventListener('DOMContentLoaded', () => {
     editingPrepId = null;
     editingPrepSlug = '';
     userManuallyEditedPrepLogo = false;
+    clearTimeout(prepLogoDebounce);
     currentProblems = [];
     prepForm.reset();
     updateLogoPreview();

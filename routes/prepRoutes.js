@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const PrepItem = require('../models/PrepItem');
 const PrepCategory = require('../models/PrepCategory');
 const Job = require('../models/Job');
+const { resolveCompanyFavicon, resolveLogoInput } = require('../utils/companyLogo');
 
 const router = express.Router();
 
@@ -17,86 +18,6 @@ const DEFAULT_CATEGORIES = [
   { name: 'OOPS', slug: 'oops', group: 'Core CS & AI', order: 8 },
   { name: 'GenAI & ML', slug: 'genai-ml', group: 'Core CS & AI', order: 9 }
 ];
-
-const KNOWN_COMPANY_DOMAINS = {
-  juspay: 'juspay.in',
-  groww: 'groww.in',
-  cred: 'cred.club',
-  zerodha: 'zerodha.com',
-  zoho: 'zoho.com',
-  tcs: 'tcs.com',
-  hcl: 'hcltech.com',
-  hcltech: 'hcltech.com',
-  jpmorgan: 'jpmorganchase.com',
-  'jp morgan': 'jpmorganchase.com',
-  'bank of america': 'bankofamerica.com',
-  'goldman sachs': 'goldmansachs.com',
-  'morgan stanley': 'morganstanley.com',
-  'de shaw': 'deshaw.com',
-  'american express': 'americanexpress.com',
-  ey: 'ey.com',
-  pwc: 'pwc.com',
-  kpmg: 'kpmg.com',
-  ibm: 'ibm.com',
-  ltimindtree: 'ltimindtree.com',
-  'tech mahindra': 'techmahindra.com',
-  atlan: 'atlan.com',
-  agoda: 'agoda.com',
-  nasdaq: 'nasdaq.com',
-  virtusa: 'virtusa.com',
-  synchrony: 'synchrony.com',
-  walmart: 'walmart.com',
-  flipkart: 'flipkart.com',
-  amazon: 'amazon.com',
-  google: 'google.com',
-  microsoft: 'microsoft.com',
-  meta: 'meta.com',
-  apple: 'apple.com',
-  netflix: 'netflix.com',
-  nvidia: 'nvidia.com',
-  adobe: 'adobe.com',
-  oracle: 'oracle.com',
-  salesforce: 'salesforce.com',
-  atlassian: 'atlassian.com',
-  swiggy: 'swiggy.com',
-  zomato: 'zomato.com',
-  razorpay: 'razorpay.com',
-  phonepe: 'phonepe.com',
-  paytm: 'paytm.com',
-  meesho: 'meesho.com',
-  uber: 'uber.com',
-  paypal: 'paypal.com',
-  intuit: 'intuit.com',
-  cisco: 'cisco.com',
-  qualcomm: 'qualcomm.com',
-  samsung: 'samsung.com',
-  intel: 'intel.com',
-  deloitte: 'deloitte.com',
-  accenture: 'accenture.com',
-  cognizant: 'cognizant.com',
-  infosys: 'infosys.com',
-  wipro: 'wipro.com',
-  capgemini: 'capgemini.com'
-};
-
-const buildFaviconUrl = (domain) =>
-  `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
-
-const resolvePrepLogoUrl = (rawLogo, companyName) => {
-  const trimmed = String(rawLogo || '').trim();
-  if (trimmed) {
-    if (/^(https?:\/\/|\/)/i.test(trimmed)) return trimmed;
-    const bare = trimmed.replace(/^www\./i, '').split('/')[0].trim();
-    if (bare.includes('.')) return buildFaviconUrl(bare);
-  }
-  const norm = String(companyName || '').trim().toLowerCase().replace(/\s+/g, ' ');
-  if (!norm) return '';
-  if (KNOWN_COMPANY_DOMAINS[norm]) {
-    return buildFaviconUrl(KNOWN_COMPANY_DOMAINS[norm]);
-  }
-  const slug = norm.replace(/[^a-z0-9]/g, '');
-  return slug ? buildFaviconUrl(`${slug}.com`) : '';
-};
 
 const checkAdmin = (req, res, next) => {
   const pw = req.headers['x-admin-password'];
@@ -136,13 +57,13 @@ const ensureDefaultCategories = async () => {
 
 const buildAutoSummary = ({ title, companyName, problemCount }) => {
   if (companyName && problemCount > 0) {
-    return `Practice ${problemCount} real coding interview questions asked in ${companyName} interviews, organized by topic and difficulty.`;
+    return `Practice ${problemCount} real coding interview questions asked in${companyName} interviews, organized by topic and difficulty.`;
   }
   if (companyName) {
     return `Curated ${companyName} interview preparation sheet and top coding problems on TechUpdates.`;
   }
   if (problemCount > 0) {
-    return `Practice ${problemCount} curated ${title} questions with topic filters, difficulty tags, and progress tracking.`;
+    return `Practice ${problemCount} curated${title} questions with topic filters, difficulty tags, and progress tracking.`;
   }
   return `Curated ${title} interview preparation resource on TechUpdates.`;
 };
@@ -249,7 +170,7 @@ const fetchSingleLeetCodeProblem = async (rawUrl) => {
       }
     }
   } catch {
-    // Fallback below if LeetCode blocks or times out
+    // Fallback below
   } finally {
     clearTimeout(timer);
   }
@@ -398,31 +319,43 @@ router.get('/', async (req, res) => {
       .map((c) => String(c || '').trim().toLowerCase())
       .filter(Boolean);
 
-    const formatted = items.map((item) => {
-      const comp = String(item.companyName || '').trim().toLowerCase();
-      const isHiring =
-        Boolean(comp) &&
-        normalizedActive.some((jc) => jc === comp || jc.includes(comp) || comp.includes(jc));
-      const problems = Array.isArray(item.problems) ? item.problems : [];
-      const problemIds = problems.map((p) => p.pid);
-      return {
-        _id: item._id,
-        title: item.title,
-        slug: item.slug,
-        category: item.category,
-        itemType: item.itemType,
-        companyName: item.companyName,
-        logoUrl: resolvePrepLogoUrl(item.logoUrl, item.companyName),
-        summary: item.summary,
-        order: item.order,
-        views: item.views || 0,
-        problemCount: problemIds.length,
-        problemIds,
-        isHiring,
-        updatedAt: item.updatedAt,
-        createdAt: item.createdAt
-      };
-    });
+    const formatted = await Promise.all(
+      items.map(async (item) => {
+        let logoUrl = item.logoUrl || '';
+        if (!logoUrl && item.companyName) {
+          const resolved = await resolveCompanyFavicon(item.companyName);
+          if (resolved.logoUrl) {
+            logoUrl = resolved.logoUrl;
+            PrepItem.updateOne({ _id: item._id }, { $set: { logoUrl } }).catch(() => {});
+          }
+        }
+
+        const comp = String(item.companyName || '').trim().toLowerCase();
+        const isHiring =
+          Boolean(comp) &&
+          normalizedActive.some((jc) => jc === comp || jc.includes(comp) || comp.includes(jc));
+        const problems = Array.isArray(item.problems) ? item.problems : [];
+        const problemIds = problems.map((p) => p.pid);
+
+        return {
+          _id: item._id,
+          title: item.title,
+          slug: item.slug,
+          category: item.category,
+          itemType: item.itemType,
+          companyName: item.companyName,
+          logoUrl,
+          summary: item.summary,
+          order: item.order,
+          views: item.views || 0,
+          problemCount: problemIds.length,
+          problemIds,
+          isHiring,
+          updatedAt: item.updatedAt,
+          createdAt: item.createdAt
+        };
+      })
+    );
 
     res.set('Cache-Control', 'no-store');
     res.json(formatted);
@@ -450,6 +383,15 @@ router.get('/:slugOrId', async (req, res) => {
       return res.status(404).json({ message: 'Prep resource not found' });
     }
 
+    let logoUrl = item.logoUrl || '';
+    if (!logoUrl && item.companyName) {
+      const resolved = await resolveCompanyFavicon(item.companyName);
+      if (resolved.logoUrl) {
+        logoUrl = resolved.logoUrl;
+        PrepItem.updateOne({ _id: item._id }, { $set: { logoUrl } }).catch(() => {});
+      }
+    }
+
     let matchingJobs = [];
     if (item.companyName) {
       const rx = new RegExp(escapeRegex(item.companyName), 'i');
@@ -459,7 +401,7 @@ router.get('/:slugOrId', async (req, res) => {
         .limit(3)
         .lean();
       matchingJobs = jobs.map((j) => {
-        const raw = `${j.company || ''} ${j.title || ''}`
+        const raw = `${j.company || ''}${j.title || ''}`
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-+|-+$/g, '')
@@ -475,11 +417,7 @@ router.get('/:slugOrId', async (req, res) => {
     }
 
     res.set('Cache-Control', 'no-store');
-    res.json({
-      ...item,
-      logoUrl: resolvePrepLogoUrl(item.logoUrl, item.companyName),
-      matchingJobs
-    });
+    res.json({ ...item, logoUrl, matchingJobs });
   } catch (err) {
     console.error('GET /api/prep/:slugOrId error:', err);
     res.status(500).json({ message: 'Failed to load prep item' });
@@ -509,6 +447,9 @@ router.post('/', checkAdmin, async (req, res) => {
     const summary =
       String(req.body.summary || '').trim() ||
       buildAutoSummary({ title, companyName, problemCount: normalizedProblems.length });
+    const logoUrl = companyName
+      ? await resolveLogoInput(req.body.logoUrl, companyName, '')
+      : await resolveLogoInput(req.body.logoUrl, '', '');
 
     const doc = new PrepItem({
       title,
@@ -516,7 +457,7 @@ router.post('/', checkAdmin, async (req, res) => {
       category,
       itemType: 'sheet',
       companyName,
-      logoUrl: resolvePrepLogoUrl(req.body.logoUrl, companyName),
+      logoUrl,
       summary,
       content: String(req.body.content || ''),
       problems: normalizedProblems,
@@ -560,13 +501,16 @@ router.put('/:id', checkAdmin, async (req, res) => {
     const summary =
       String(req.body.summary || '').trim() ||
       buildAutoSummary({ title, companyName, problemCount: normalizedProblems.length });
+    const logoUrl = companyName
+      ? await resolveLogoInput(req.body.logoUrl, companyName, '')
+      : await resolveLogoInput(req.body.logoUrl, '', '');
 
     const updates = {
       title,
       slug,
       category,
       companyName,
-      logoUrl: resolvePrepLogoUrl(req.body.logoUrl, companyName),
+      logoUrl,
       summary,
       problems: normalizedProblems
     };
