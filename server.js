@@ -495,7 +495,7 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-// Prep Hub Main Page (Dynamic Per-Category SSR SEO + Instant Hydration)
+// Prep Hub Main Page (Dynamic Per-Category SSR SEO + Instant Direct Single-Sheet Hydration)
 app.get('/prep', async (req, res) => {
   try {
     const templatePath = path.join(__dirname, 'public', 'prep.html');
@@ -571,16 +571,33 @@ app.get('/prep', async (req, res) => {
         ? formattedItems
         : formattedItems.filter((item) => item.category === activeCatObj.slug);
 
-    const ssrLinks = visibleItems
+    // Preload full single-sheet doc when a category has exactly 1 sheet so it renders immediately without an extra click
+    let singleItem = null;
+    if (requestedCat !== 'all' && activeCatObj && visibleItems.length === 1) {
+      singleItem = await PrepItem.findOne({ slug: visibleItems[0].slug }).lean();
+    }
+
+    let ssrLinks = visibleItems
       .map(
         (item) =>
           `<a href="/prep/${escapeHtml(item.slug)}" class="prep-card prep-ssr-only"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary || '')}</p></a>`
       )
       .join('');
 
+    if (singleItem && Array.isArray(singleItem.problems) && singleItem.problems.length) {
+      const ssrList = singleItem.problems
+        .map(
+          (p) =>
+            `<li><strong>${escapeHtml(p.title)}</strong> (${escapeHtml(p.difficulty)} - ${escapeHtml(p.topic)})</li>`
+        )
+        .join('');
+      ssrLinks += `<div class="prep-ssr-only"><ul>${ssrList}</ul></div>`;
+    }
+
     const initialScript = `<script>window.__PREP_INITIAL_DATA__ = ${safeInlineJson({
       categories,
-      items: formattedItems
+      items: formattedItems,
+      singleItem
     })};</script>`;
 
     const seoHeadTags = `
