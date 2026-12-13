@@ -937,43 +937,36 @@ a {
 }
 
 .community-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 10px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
 }
 
-.btn-community {
-  color: #ffffff !important;
-  padding: 11px 16px;
-  border-radius: 9px;
-  font-weight: 700;
-  font-size: 0.9rem;
+.community-logo-link {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid var(--border);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  transition: opacity 0.2s, transform 0.15s;
+  padding: 8px;
+  transition: transform 0.15s, border-color 0.2s, box-shadow 0.2s;
 }
 
-.btn-community:hover {
-  opacity: 0.92;
-  transform: translateY(-1px);
+.community-logo-link:hover {
+  transform: translateY(-2px);
+  border-color: var(--blue);
+  box-shadow: 0 6px 14px rgba(29, 91, 167, 0.12);
 }
 
-.btn-whatsapp {
-  background: #16a34a;
-}
-
-.btn-telegram {
-  background: #0088cc;
-}
-
-.btn-youtube {
-  background: #dc2626;
-}
-
-.btn-linkedin {
-  background: #0a66c2;
+.community-logo-link img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
 }
 
 /* Responsive */
@@ -1124,9 +1117,6 @@ a {
   }
   .community-box {
     padding: 18px 16px;
-  }
-  .community-actions {
-    grid-template-columns: 1fr;
   }
   .jobs-grid {
     grid-template-columns: 1fr;

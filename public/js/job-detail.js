@@ -137,7 +137,7 @@ document.addEventListener('DOMContentLoaded', async () => {
           <h3>Join TechUpdates for Daily Hiring Alerts</h3>
           <p>Get instant off-campus drives, internship links, and placement updates directly on your favorite platform.</p>
         </div>
-                <div class="community-actions">
+        <div class="community-actions">
           <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="WhatsApp Channel">
             <img src="/images/whatsapp.png" alt="WhatsApp Channel" />
           </a>
@@ -151,7 +151,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             <img src="/images/linkedin.png" alt="LinkedIn" />
           </a>
         </div>
-
       </div>
     `;
 
