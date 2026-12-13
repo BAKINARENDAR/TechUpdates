@@ -1,75 +1,50 @@
 document.addEventListener('DOMContentLoaded', () => {
+  const prepApp = document.getElementById('prepApp');
+  const closeSidebarBtn = document.getElementById('closeSidebarBtn');
+  const openSidebarBtn = document.getElementById('openSidebarBtn');
+  const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+  const dynamicSidebarNav = document.getElementById('dynamicSidebarNav');
+
   const prepGrid = document.getElementById('prepGrid');
-  const coreGuidesStrip = document.getElementById('coreGuidesStrip');
-  const coreGuidesGrid = document.getElementById('coreGuidesGrid');
   const prepHeading = document.getElementById('prepHeading');
   const prepSubtitle = document.getElementById('prepSubtitle');
-  const breadcrumbCategory = document.getElementById('breadcrumbCategory');
+  const hubSheetCount = document.getElementById('hubSheetCount');
   const searchInput = document.getElementById('prepSearchInput');
   const overallProgressText = document.getElementById('overallProgressText');
   const overallProgressFill = document.getElementById('overallProgressFill');
-  const overallProgressPct = document.getElementById('overallProgressPct');
   const streakBadge = document.getElementById('streakBadge');
 
   const SOLVED_KEY = 'techupdates_prep_solved_v1';
   const STREAK_KEY = 'techupdates_prep_streak_v1';
 
-  const CATEGORY_META = {
-    'company-dsa': {
-      label: 'Company Wise DSA',
-      title: 'Company Wise DSA Sheet (2026-27)',
-      sub: 'Practice real DSA interview questions asked by top tech companies.'
-    },
-    'dsa-patterns': {
-      label: '20 DSA Patterns',
-      title: '20 Essential DSA Patterns (2026-27)',
-      sub: 'Master reusable coding patterns covering 90% of technical interviews.'
-    },
-    sql: {
-      label: 'SQL Sheet',
-      title: 'SQL Interview Sheet (2026-27)',
-      sub: 'Joins, window functions, CTEs, and query optimization asked in interviews.'
-    },
-    'system-design': {
-      label: 'System Design',
-      title: 'System Design Sheet (HLD & LLD)',
-      sub: 'Scalable architecture, caching, sharding, and machine coding questions.'
-    },
-    os: {
-      label: 'Operating Systems',
-      title: 'Operating Systems Interview Notes',
-      sub: 'Processes, threads, CPU scheduling, deadlocks, and virtual memory.'
-    },
-    dbms: {
-      label: 'DBMS',
-      title: 'DBMS Interview Notes & Concepts',
-      sub: 'Normalization, ACID transactions, indexing, B+ trees, and concurrency.'
-    },
-    cn: {
-      label: 'Computer Networks',
-      title: 'Computer Networks Interview Guide',
-      sub: 'OSI & TCP/IP, HTTP/HTTPS, DNS, TLS handshake, and load balancing.'
-    },
-    oops: {
-      label: 'OOPS',
-      title: 'Object-Oriented Programming & SOLID',
-      sub: 'Pillars of OOP, design principles, and language-agnostic interview Q&As.'
-    },
-    'genai-ml': {
-      label: 'GenAI & ML',
-      title: 'Generative AI, LLM & ML Interview Hub',
-      sub: 'Transformers, RAG pipelines, embeddings, fine-tuning, and ML fundamentals.'
-    },
-    all: {
-      label: 'All Prep Resources',
-      title: 'All DSA Sheets & CS Study Guides (2026-27)',
-      sub: 'Browse every company sheet, DSA pattern, CS core guide, and GenAI resource.'
+  let categories = [];
+  let allItems = [];
+  const params = new URLSearchParams(window.location.search);
+  let activeCategory = params.get('category') || 'company-dsa';
+
+  const isMobile = () => window.innerWidth <= 920;
+
+  const toggleSidebar = (forceOpen = null) => {
+    if (isMobile()) {
+      const open = forceOpen !== null ? forceOpen : !prepApp.classList.contains('mobile-open');
+      prepApp.classList.toggle('mobile-open', open);
+    } else {
+      const collapse = forceOpen !== null ? !forceOpen : !prepApp.classList.contains('sidebar-collapsed');
+      prepApp.classList.toggle('sidebar-collapsed', collapse);
     }
   };
 
-  let allItems = [];
-  const params = new URLSearchParams(window.location.search);
-  let activeCategory = CATEGORY_META[params.get('category')] ? params.get('category') : 'company-dsa';
+  if (closeSidebarBtn) closeSidebarBtn.addEventListener('click', () => toggleSidebar(false));
+  if (openSidebarBtn) openSidebarBtn.addEventListener('click', () => toggleSidebar(true));
+  if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', () => toggleSidebar(false));
+
+  const escapeHtml = (str) =>
+    String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
 
   const getSolvedSet = () => {
     try {
@@ -82,20 +57,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const getStreakCount = () => {
     try {
-      const data = JSON.parse(localStorage.getItem(STREAK_KEY) || '{}');
-      return Number(data.count) || 0;
+      return Number(JSON.parse(localStorage.getItem(STREAK_KEY) || '{}').count) || 0;
     } catch {
       return 0;
     }
   };
-
-  const escapeHtml = (str) =>
-    String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
 
   const updateOverallProgress = () => {
     const solvedSet = getSolvedSet();
@@ -111,12 +77,66 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     const pct = total > 0 ? Math.round((solved / total) * 100) : 0;
-    overallProgressText.textContent = `Overall Progress: ${solved} / ${total} Solved`;
+    overallProgressText.textContent = `${solved} / ${total} Solved (${pct}%)`;
     overallProgressFill.style.width = `${pct}%`;
-    overallProgressPct.textContent = `${pct}% Completed • Saved automatically in your browser`;
 
     const streak = getStreakCount();
     streakBadge.textContent = streak > 0 ? `${streak} Day Streak` : 'Start Streak';
+  };
+
+  const renderSidebar = () => {
+    const grouped = {};
+    categories.forEach((cat) => {
+      const g = cat.group || 'Sheets';
+      if (!grouped[g]) grouped[g] = [];
+      grouped[g].push(cat);
+    });
+
+    const groupOrder = ['Sheets', 'Core CS & AI', 'Other'];
+    const htmlParts = [];
+
+    groupOrder.forEach((gName) => {
+      const list = grouped[gName];
+      if (!list || !list.length) return;
+      htmlParts.push(`
+        <div class="sidebar-group">
+          <div class="sidebar-label">${escapeHtml(gName)}</div>
+          ${list
+            .map(
+              (c) => `
+              <button type="button" class="sidebar-link ${activeCategory === c.slug ? 'active' : ''}" data-cat="${escapeHtml(c.slug)}">
+                <span>${escapeHtml(c.name)}</span>
+              </button>
+            `
+            )
+            .join('')}
+        </div>
+      `);
+    });
+
+    htmlParts.push(`
+      <div class="sidebar-group">
+        <div class="sidebar-label">Explore</div>
+        <button type="button" class="sidebar-link ${activeCategory === 'all' ? 'active' : ''}" data-cat="all">
+          <span>All Prep Sheets</span>
+        </button>
+      </div>
+    `);
+
+    dynamicSidebarNav.innerHTML = htmlParts.join('');
+
+    dynamicSidebarNav.querySelectorAll('[data-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeCategory = btn.getAttribute('data-cat');
+        searchInput.value = '';
+        const nextUrl =
+          activeCategory === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(activeCategory)}`;
+        window.history.replaceState({}, '', nextUrl);
+        renderSidebar();
+        renderView();
+        if (isMobile()) toggleSidebar(false);
+      });
+    });
   };
 
   const buildCardHtml = (item, solvedSet) => {
@@ -125,11 +145,7 @@ document.addEventListener('DOMContentLoaded', () => {
       : escapeHtml((item.companyName || item.title).slice(0, 2).toUpperCase());
 
     const countText =
-      item.problemCount > 0
-        ? `${item.problemCount} Questions`
-        : item.itemType === 'guide'
-          ? 'Interview Study Guide'
-          : 'Curated Sheet';
+      item.problemCount > 0 ? `${item.problemCount} Questions` : 'Study Resource';
 
     const hiringBadge = item.isHiring
       ? '<span class="sidebar-pill-hiring">Hiring</span>'
@@ -147,8 +163,6 @@ document.addEventListener('DOMContentLoaded', () => {
         ? `<span class="prep-card-mini-prog">${solvedCount}/${item.problemCount} Done</span>`
         : '';
 
-    const ctaText = item.itemType === 'guide' ? 'Read Guide &rarr;' : 'View Sheet &rarr;';
-
     return `
       <a href="/prep/${escapeHtml(item.slug)}" class="prep-card">
         <div>
@@ -165,25 +179,23 @@ document.addEventListener('DOMContentLoaded', () => {
           <p class="prep-card-summary" style="margin-top:10px;">${escapeHtml(item.summary || item.title)}</p>
         </div>
         <div class="prep-card-foot">
-          <span class="prep-card-cta">${ctaText}</span>
+          <span class="prep-card-cta">View Sheet</span>
           ${progressLabel}
         </div>
       </a>
     `;
   };
 
-  const setActiveNav = (cat) => {
-    document.querySelectorAll('[data-cat]').forEach((el) => {
-      el.classList.toggle('active', el.getAttribute('data-cat') === cat);
-    });
-    const meta = CATEGORY_META[cat] || CATEGORY_META.all;
-    breadcrumbCategory.textContent = meta.label;
-    prepHeading.textContent = meta.title;
-    prepSubtitle.textContent = meta.sub;
-  };
-
   const renderView = () => {
-    setActiveNav(activeCategory);
+    const catObj = categories.find((c) => c.slug === activeCategory);
+    if (activeCategory === 'all') {
+      prepHeading.textContent = 'All Prep Resources (2026-27)';
+      prepSubtitle.textContent = 'Browse every company sheet, DSA pattern, and CS subject on TechUpdates.';
+    } else if (catObj) {
+      prepHeading.textContent = `${catObj.name} (2026-27)`;
+      prepSubtitle.textContent = `Practice curated ${catObj.name} questions and track your progress.`;
+    }
+
     const solvedSet = getSolvedSet();
     const q = (searchInput.value || '').trim().toLowerCase();
 
@@ -193,51 +205,40 @@ document.addEventListener('DOMContentLoaded', () => {
         !q ||
         (item.title || '').toLowerCase().includes(q) ||
         (item.companyName || '').toLowerCase().includes(q) ||
-        (item.summary || '').toLowerCase().includes(q) ||
-        (item.category || '').toLowerCase().includes(q);
+        (item.summary || '').toLowerCase().includes(q);
       return catMatch && searchMatch;
     });
 
+    hubSheetCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'Sheet' : 'Sheets'} Available`;
+
     if (!filtered.length) {
       prepGrid.innerHTML =
-        '<p style="color:#6b7280; grid-column:1/-1;">No sheets or guides found for this selection yet.</p>';
-    } else {
-      prepGrid.innerHTML = filtered.map((item) => buildCardHtml(item, solvedSet)).join('');
+        '<p style="color:#6b7280; grid-column:1/-1;">No sheets published in this category yet.</p>';
+      return;
     }
 
-    // Show Core CS & GenAI strip below Company Wise DSA when not searching
-    if (activeCategory === 'company-dsa' && !q) {
-      const coreCats = new Set(['os', 'dbms', 'cn', 'oops', 'system-design', 'genai-ml']);
-      const coreItems = allItems.filter((i) => coreCats.has(i.category)).slice(0, 8);
-      if (coreItems.length) {
-        coreGuidesStrip.style.display = 'block';
-        coreGuidesGrid.innerHTML = coreItems.map((item) => buildCardHtml(item, solvedSet)).join('');
-      } else {
-        coreGuidesStrip.style.display = 'none';
-      }
-    } else {
-      coreGuidesStrip.style.display = 'none';
-    }
+    prepGrid.innerHTML = filtered.map((item) => buildCardHtml(item, solvedSet)).join('');
   };
-
-  document.querySelectorAll('[data-cat]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeCategory = btn.getAttribute('data-cat');
-      searchInput.value = '';
-      const nextUrl =
-        activeCategory === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(activeCategory)}`;
-      window.history.replaceState({}, '', nextUrl);
-      renderView();
-    });
-  });
 
   searchInput.addEventListener('input', renderView);
 
-  const loadAllPrep = async () => {
+  const init = async () => {
     try {
-      const res = await fetch('/api/prep');
-      const data = await res.json();
-      allItems = Array.isArray(data) ? data : [];
+      const [catRes, itemsRes] = await Promise.all([
+        fetch('/api/prep/categories'),
+        fetch('/api/prep')
+      ]);
+      categories = await catRes.json();
+      allItems = await itemsRes.json();
+
+      if (!Array.isArray(categories)) categories = [];
+      if (!Array.isArray(allItems)) allItems = [];
+
+      if (activeCategory !== 'all' && !categories.some((c) => c.slug === activeCategory) && categories.length) {
+        activeCategory = categories[0].slug;
+      }
+
+      renderSidebar();
       updateOverallProgress();
       renderView();
     } catch {
@@ -245,5 +246,5 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  loadAllPrep();
+  init();
 });

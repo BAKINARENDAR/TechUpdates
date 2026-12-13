@@ -188,6 +188,121 @@
     .btn-danger { background: #dc2626; }
     .btn-cancel { background: #6b7280; }
 
+    /* Category Manager & Auto-Logo Styles */
+    .cat-add-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .cat-add-row input,
+    .cat-add-row select {
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 9px;
+      font-family: 'Roboto', sans-serif;
+      font-size: 0.9rem;
+    }
+    .cat-add-row input { flex: 1; min-width: 200px; }
+    .cat-pills-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--blue);
+    }
+    .cat-chip small {
+      color: var(--muted);
+      font-weight: 500;
+    }
+    .cat-chip button {
+      background: transparent;
+      border: none;
+      color: #dc2626;
+      font-weight: 900;
+      font-size: 1rem;
+      cursor: pointer;
+      line-height: 1;
+      padding: 0 2px;
+    }
+
+    .logo-input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .logo-preview-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+    .logo-preview-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      padding: 4px;
+    }
+
+    .fetched-list {
+      margin-top: 12px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      max-height: 320px;
+      overflow-y: auto;
+      background: #ffffff;
+    }
+    .fetched-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      flex-wrap: wrap;
+    }
+    .fetched-row:last-child { border-bottom: none; }
+    .fetched-row-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 180px;
+      flex: 1;
+    }
+    .fetched-row-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .fetched-row select {
+      padding: 5px 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 0.82rem;
+    }
+    .helper-note {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
     @media (max-width: 720px) {
       .form-grid { grid-template-columns: 1fr; }
     }
@@ -230,7 +345,7 @@
         <button type="button" id="tabPrepBtn" class="admin-tab-btn">Prep &amp; DSA Hub</button>
       </div>
 
-      <!-- Existing Jobs Panel (100% intact) -->
+      <!-- Existing Jobs Panel (Auto-Favicon Upgraded) -->
       <div id="jobsAdminPanel">
         <div class="stats-grid">
           <div class="stat-card">
@@ -290,7 +405,7 @@
           <h2 id="formHeading" style="font-size:1.25rem; margin-bottom:16px;">Post a New Job</h2>
           <form id="jobForm">
             <div class="form-group full">
-              <label for="content">Paste Job Matter (Auto-fills Company, Title, Location &amp; Apply Link)</label>
+              <label for="content">Paste Job Matter (Auto-fills Company, Title, Location, Apply Link &amp; Logo)</label>
               <textarea id="content" rows="6" placeholder="Company | Job Title&#10;Location: Hyderabad&#10;Full job description + https://company.com/apply..." required></textarea>
             </div>
 
@@ -312,8 +427,15 @@
                 <input type="url" id="applyLink" required />
               </div>
               <div class="form-group full">
-                <label for="image">Company Logo (Keep under 200 KB)</label>
-                <input type="file" id="image" accept="image/*" />
+                <label for="jobLogoUrl">Company Logo (Auto-Favicon &mdash; zero upload needed)</label>
+                <div class="logo-input-row">
+                  <div class="logo-preview-box" id="jobLogoPreview">
+                    <span style="font-size:0.75rem; color:#94a3b8;">Logo</span>
+                  </div>
+                  <input type="text" id="jobLogoUrl" placeholder="Auto-filled automatically from Company / Apply Link (or type domain like juspay.in)" />
+                  <button type="button" id="jobAutoLogoBtn" class="btn-sm btn-edit" style="white-space:nowrap; padding:10px 12px;">Refresh</button>
+                </div>
+                <p class="helper-note">Loads directly from Google Favicon CDN &mdash; saves MongoDB storage and loads faster.</p>
               </div>
             </div>
 
@@ -341,86 +463,94 @@
         </div>
       </div>
 
-      <!-- New Prep & DSA Panel -->
+      <!-- Prep & DSA Panel -->
       <div id="prepAdminPanel" style="display:none;">
+        <!-- Dynamic Categories Manager -->
         <div class="admin-card">
-          <h2 id="prepFormHeading" style="font-size:1.25rem; margin-bottom:16px;">Add New Prep Sheet / Study Guide</h2>
+          <h2 style="font-size:1.15rem; margin-bottom:12px;">Manage Prep Categories</h2>
+          <div class="cat-add-row">
+            <input type="text" id="newCatName" placeholder="New category name (e.g., Blind 75, Aptitude, Company Wise DSA)" />
+            <select id="newCatGroup">
+              <option value="Sheets">Group: Sheets</option>
+              <option value="Core CS & AI">Group: Core CS &amp; AI</option>
+              <option value="Other">Group: Other</option>
+            </select>
+            <button type="button" id="addCatBtn" class="btn-sm btn-edit" style="padding:10px 16px;">+ Add Category</button>
+          </div>
+          <p id="catStatus" style="font-size:0.84rem; margin-bottom:10px; font-weight:600;"></p>
+          <div id="categoriesListWrap" class="cat-pills-wrap">
+            <span style="color:var(--muted); font-size:0.86rem;">Loading categories...</span>
+          </div>
+        </div>
+
+        <!-- Add / Edit Prep Sheet Form -->
+        <div class="admin-card">
+          <h2 id="prepFormHeading" style="font-size:1.25rem; margin-bottom:16px;">Add New Prep Sheet</h2>
           <form id="prepForm">
             <div class="form-grid">
               <div class="form-group">
-                <label for="prepTitle">Title (Include 2026-27 for SEO)</label>
+                <label for="prepTitle">Title (Auto-creates URL &amp; SEO Summary)</label>
                 <input type="text" id="prepTitle" placeholder="Amazon DSA Interview Questions (2026-27)" required />
               </div>
-              <div class="form-group">
-                <label for="prepSlug">URL Slug (/prep/...)</label>
-                <input type="text" id="prepSlug" placeholder="amazon-dsa-interview-questions" required />
-              </div>
+
               <div class="form-group">
                 <label for="prepCategory">Category</label>
-                <select id="prepCategory" required>
-                  <option value="company-dsa">Company Wise DSA</option>
-                  <option value="dsa-patterns">20 DSA Patterns</option>
-                  <option value="sql">SQL Sheet</option>
-                  <option value="system-design">System Design</option>
-                  <option value="os">Operating Systems</option>
-                  <option value="dbms">DBMS</option>
-                  <option value="cn">Computer Networks</option>
-                  <option value="oops">OOPS</option>
-                  <option value="genai-ml">GenAI &amp; ML</option>
-                </select>
+                <select id="prepCategory" required></select>
               </div>
+
               <div class="form-group">
-                <label for="prepType">Display Format</label>
-                <select id="prepType">
-                  <option value="sheet">Interactive Question Sheet</option>
-                  <option value="guide">Structured Study Guide</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="prepCompany">Company Name (Optional - enables live Hiring badge)</label>
+                <label for="prepCompany">Company Name (Optional &mdash; auto-fills logo &amp; Hiring badge)</label>
                 <input type="text" id="prepCompany" placeholder="Amazon" />
               </div>
+
               <div class="form-group">
-                <label for="prepLogo">Logo Path / URL (Optional)</label>
-                <input type="text" id="prepLogo" placeholder="/images/c3.png" />
+                <label for="prepLogo">Company Logo (Auto-Favicon &mdash; zero upload needed)</label>
+                <div class="logo-input-row">
+                  <div class="logo-preview-box" id="prepLogoPreview">
+                    <span style="font-size:0.75rem; color:#94a3b8;">Logo</span>
+                  </div>
+                  <input type="text" id="prepLogo" placeholder="Auto-filled from Company Name (or type domain like juspay.in)" />
+                  <button type="button" id="autoLogoBtn" class="btn-sm btn-edit" style="white-space:nowrap; padding:10px 12px;">Refresh</button>
+                </div>
+                <p class="helper-note">Automatically loads the company favicon as you type.</p>
               </div>
-              <div class="form-group">
-                <label for="prepOrder">Display Order (Lower shows first)</label>
-                <input type="number" id="prepOrder" value="100" />
-              </div>
-              <div class="form-group">
-                <label for="prepSummary">Short SEO Summary</label>
-                <input type="text" id="prepSummary" placeholder="Most asked Amazon DSA questions with patterns and difficulty." />
-              </div>
+
               <div class="form-group full">
-                <label for="prepBulkProblems">Bulk Paste Questions (1 per line: Title | Topic | Easy/Medium/Hard | Link | Short Hint)</label>
-                <textarea id="prepBulkProblems" rows="7" placeholder="Two Sum | Hashing | Easy | https://leetcode.com/problems/two-sum/ | HashMap O(n)&#10;LRU Cache | Design | Medium | https://leetcode.com/problems/lru-cache/ | Doubly Linked List + HashMap"></textarea>
+                <label for="prepLinkPaste">Paste LeetCode Question Links (1 link per line &mdash; auto-detects Title, Difficulty &amp; Topics)</label>
+                <textarea id="prepLinkPaste" rows="6" placeholder="https://leetcode.com/problems/two-sum/&#10;https://leetcode.com/problems/lru-cache/&#10;https://leetcode.com/problems/trapping-rain-water/"></textarea>
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px;">
+                  <button type="button" id="fetchLeetCodeBtn" class="btn-sm btn-edit" style="padding:9px 16px;">Auto-Fetch Details from Links</button>
+                  <button type="button" id="clearProblemsBtn" class="btn-sm btn-cancel" style="padding:9px 14px; display:none;">Clear Question List</button>
+                  <span id="fetchStatus" style="font-size:0.86rem; font-weight:600; color:var(--blue);"></span>
+                </div>
               </div>
-              <div class="form-group full">
-                <label for="prepContent">Study Guide / Interview Notes (Supports Markdown: ## Headings, **Bold**, Lists, ```Code Blocks```)</label>
-                <textarea id="prepContent" rows="8" placeholder="## Core Concepts&#10;- Write notes, explanations, or interview Q&As here..."></textarea>
+
+              <div class="form-group full" id="fetchedPreviewWrap" style="display:none;">
+                <label>Questions Ready to Publish (<span id="fetchedCount">0</span>)</label>
+                <div id="fetchedProblemsList" class="fetched-list"></div>
               </div>
             </div>
 
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <button type="submit" id="prepSubmitBtn" class="btn-orange" style="border:none; cursor:pointer;">Publish Prep Resource</button>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:6px;">
+              <button type="submit" id="prepSubmitBtn" class="btn-orange" style="border:none; cursor:pointer;">Publish Prep Sheet</button>
               <button type="button" id="prepCancelEditBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Edit</button>
             </div>
             <p id="prepPostStatus" style="margin-top:10px; font-weight:600; font-size:0.9rem;"></p>
           </form>
         </div>
 
+        <!-- Published Sheets List -->
         <div class="admin-card">
-          <h2 style="font-size:1.25rem; margin-bottom:12px;">Published Prep Sheets &amp; Guides</h2>
+          <h2 style="font-size:1.25rem; margin-bottom:12px;">Published Prep Sheets</h2>
           <div id="adminPrepList">
-            <p style="color:var(--muted);">Loading prep resources...</p>
+            <p style="color:var(--muted);">Loading prep sheets...</p>
           </div>
         </div>
       </div>
     </section>
   </main>
 
-  <script src="/js/admin.js?v=5"></script>
-  <script src="/js/admin-prep.js?v=1"></script>
+  <script src="/js/admin.js?v=6"></script>
+  <script src="/js/admin-prep.js?v=3"></script>
 </body>
 </html>

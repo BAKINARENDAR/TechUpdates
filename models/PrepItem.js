@@ -5,6 +5,7 @@ const problemSchema = new mongoose.Schema(
     pid: { type: String, required: true, trim: true },
     title: { type: String, required: true, trim: true },
     topic: { type: String, default: 'General', trim: true },
+    topics: { type: [String], default: [] },
     difficulty: {
       type: String,
       enum: ['Easy', 'Medium', 'Hard'],
@@ -23,17 +24,8 @@ const prepItemSchema = new mongoose.Schema(
     category: {
       type: String,
       required: true,
-      enum: [
-        'company-dsa',
-        'dsa-patterns',
-        'sql',
-        'system-design',
-        'os',
-        'dbms',
-        'cn',
-        'oops',
-        'genai-ml'
-      ]
+      lowercase: true,
+      trim: true
     },
     itemType: {
       type: String,

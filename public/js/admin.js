@@ -24,7 +24,9 @@ const applyLinkInput = document.getElementById('applyLink');
 const companyInput = document.getElementById('company');
 const titleInput = document.getElementById('title');
 const locationInput = document.getElementById('location');
-const imageInput = document.getElementById('image');
+const jobLogoUrlInput = document.getElementById('jobLogoUrl');
+const jobLogoPreview = document.getElementById('jobLogoPreview');
+const jobAutoLogoBtn = document.getElementById('jobAutoLogoBtn');
 const submitBtn = document.getElementById('submitBtn');
 const cancelEditBtn = document.getElementById('cancelEditBtn');
 const postStatus = document.getElementById('postStatus');
@@ -37,6 +39,155 @@ let adminPassword = sessionStorage.getItem('techupdates_admin_pw') || '';
 let editingJobId = null;
 let cachedJobs = [];
 let trafficChart = null;
+let userManuallyEditedJobLogo = false;
+
+const KNOWN_COMPANY_DOMAINS = {
+  juspay: 'juspay.in',
+  groww: 'groww.in',
+  cred: 'cred.club',
+  zerodha: 'zerodha.com',
+  zoho: 'zoho.com',
+  tcs: 'tcs.com',
+  'tata consultancy services': 'tcs.com',
+  hcl: 'hcltech.com',
+  hcltech: 'hcltech.com',
+  jpmorgan: 'jpmorganchase.com',
+  'jp morgan': 'jpmorganchase.com',
+  'j.p. morgan': 'jpmorganchase.com',
+  'jpmorgan chase': 'jpmorganchase.com',
+  'j.p. morgan chase': 'jpmorganchase.com',
+  'bank of america': 'bankofamerica.com',
+  'goldman sachs': 'goldmansachs.com',
+  'morgan stanley': 'morganstanley.com',
+  'de shaw': 'deshaw.com',
+  'd.e. shaw': 'deshaw.com',
+  'american express': 'americanexpress.com',
+  amex: 'americanexpress.com',
+  ey: 'ey.com',
+  pwc: 'pwc.com',
+  kpmg: 'kpmg.com',
+  ibm: 'ibm.com',
+  ltimindtree: 'ltimindtree.com',
+  'tech mahindra': 'techmahindra.com',
+  nxtwave: 'ccbp.in',
+  atlan: 'atlan.com',
+  agoda: 'agoda.com',
+  nasdaq: 'nasdaq.com',
+  virtusa: 'virtusa.com',
+  synchrony: 'synchrony.com',
+  walmart: 'walmart.com',
+  flipkart: 'flipkart.com',
+  amazon: 'amazon.com',
+  google: 'google.com',
+  microsoft: 'microsoft.com',
+  meta: 'meta.com',
+  apple: 'apple.com',
+  netflix: 'netflix.com',
+  nvidia: 'nvidia.com',
+  adobe: 'adobe.com',
+  oracle: 'oracle.com',
+  salesforce: 'salesforce.com',
+  atlassian: 'atlassian.com',
+  swiggy: 'swiggy.com',
+  zomato: 'zomato.com',
+  razorpay: 'razorpay.com',
+  phonepe: 'phonepe.com',
+  paytm: 'paytm.com',
+  meesho: 'meesho.com',
+  uber: 'uber.com',
+  paypal: 'paypal.com',
+  intuit: 'intuit.com',
+  cisco: 'cisco.com',
+  qualcomm: 'qualcomm.com',
+  samsung: 'samsung.com',
+  intel: 'intel.com',
+  deloitte: 'deloitte.com',
+  accenture: 'accenture.com',
+  cognizant: 'cognizant.com',
+  infosys: 'infosys.com',
+  wipro: 'wipro.com',
+  capgemini: 'capgemini.com'
+};
+
+const THIRD_PARTY_ATS_REGEX =
+  /(myworkdayjobs\.com|greenhouse\.io|lever\.co|ashbyhq\.com|icims\.com|smartrecruiters\.com|workable\.com|bamboohr\.com|taleo\.net|successfactors\.com|zohorecruit\.|keka\.com|darwinbox\.|rippling\.com|jobvite\.com|eightfold\.ai|oraclecloud\.com|recruitee\.com|breezy\.hr|applytojob\.com|naukri\.com|linkedin\.com|indeed\.com|unstop\.com|internshala\.com|wellfound\.com|instahyre\.com|hirist\.|superset\.|forms\.gle|docs\.google\.com|typeform\.com|airtable\.com|bit\.ly|tinyurl\.com|linktr\.ee)/i;
+
+const buildFaviconUrl = (domain) =>
+  `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+
+const resolveAutoJobFavicon = (company = '', applyLink = '') => {
+  const norm = String(company || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (norm && KNOWN_COMPANY_DOMAINS[norm]) {
+    return buildFaviconUrl(KNOWN_COMPANY_DOMAINS[norm]);
+  }
+  if (applyLink) {
+    try {
+      const host = new URL(applyLink).hostname.toLowerCase();
+      if (host && !THIRD_PARTY_ATS_REGEX.test(host)) {
+        const cleanedHost = host.replace(
+          /^(www|careers|career|jobs|job|apply|talent|recruiting|hire|hiring|work|join|india|in|us|global)\./i,
+          ''
+        );
+        if (cleanedHost.includes('.')) return buildFaviconUrl(cleanedHost);
+      }
+    } catch {
+      // Fall back to company name
+    }
+  }
+  const slug = norm.replace(/[^a-z0-9]/g, '');
+  return slug ? buildFaviconUrl(`${slug}.com`) : '';
+};
+
+const renderJobLogoPreview = (src) => {
+  if (!jobLogoPreview) return;
+  const val = String(src || '').trim();
+  if (!val) {
+    jobLogoPreview.innerHTML = '<span style="font-size:0.75rem; color:#94a3b8;">Logo</span>';
+    return;
+  }
+  const finalSrc = /^(https?:\/\/|\/)/i.test(val)
+    ? val
+    : val.includes('.')
+      ? buildFaviconUrl(val.replace(/^www\./i, '').split('/')[0])
+      : '';
+  if (!finalSrc) {
+    jobLogoPreview.innerHTML = '<span style="font-size:0.75rem; color:#94a3b8;">Logo</span>';
+    return;
+  }
+  jobLogoPreview.innerHTML = `<img src="${finalSrc.replace(/"/g, '&quot;')}" alt="Logo preview" onerror="this.parentElement.innerHTML='<span style=\\'font-size:0.7rem;color:#dc2626\\'>Invalid</span>'" />`;
+};
+
+const syncAutoJobLogo = (force = false) => {
+  if (!jobLogoUrlInput) return;
+  if (!force && userManuallyEditedJobLogo) return;
+  const autoUrl = resolveAutoJobFavicon(companyInput.value, applyLinkInput.value);
+  jobLogoUrlInput.value = autoUrl;
+  renderJobLogoPreview(autoUrl);
+};
+
+if (jobLogoUrlInput) {
+  jobLogoUrlInput.addEventListener('input', () => {
+    userManuallyEditedJobLogo = Boolean(jobLogoUrlInput.value.trim());
+    renderJobLogoPreview(jobLogoUrlInput.value);
+  });
+}
+
+if (jobAutoLogoBtn) {
+  jobAutoLogoBtn.addEventListener('click', () => {
+    const raw = (jobLogoUrlInput.value || '').trim();
+    if (raw && !/^(https?:\/\/|\/)/i.test(raw) && raw.includes('.')) {
+      const domain = raw.replace(/^www\./i, '').split('/')[0];
+      jobLogoUrlInput.value = buildFaviconUrl(domain);
+      renderJobLogoPreview(jobLogoUrlInput.value);
+      return;
+    }
+    userManuallyEditedJobLogo = false;
+    syncAutoJobLogo(true);
+  });
+}
+
+companyInput.addEventListener('input', () => syncAutoJobLogo(false));
+applyLinkInput.addEventListener('input', () => syncAutoJobLogo(false));
 
 const createJobSlug = (job) => {
   const raw = `${job.company || ''} ${job.title || ''}`
@@ -199,7 +350,9 @@ if (viewDatePicker) {
 
 const resetFormMode = () => {
   editingJobId = null;
+  userManuallyEditedJobLogo = false;
   jobForm.reset();
+  renderJobLogoPreview('');
   if (formHeading) formHeading.textContent = 'Post a New Job';
   submitBtn.textContent = 'Publish Job';
   if (cancelEditBtn) cancelEditBtn.style.display = 'none';
@@ -267,7 +420,7 @@ if (cancelEditBtn) {
   });
 }
 
-// Smart Paste-to-Autofill (supports emojis, labeled lines, "Company | Role", and headlines)
+// Smart Paste-to-Autofill (Company, Title, Location, Apply Link + Auto Favicon)
 const parsePastedJobMatter = (text) => {
   const isIgnoredUrl = (url) =>
     /(whatsapp\.com|wa\.me|t\.me|telegram\.(?:me|org|dog)|youtube\.com|youtu\.be|instagram\.com|techupdates\.me|techupdatesprep\.blogspot\.com|linkedin\.com\/in\/bakinarendar)/i.test(
@@ -335,14 +488,12 @@ const parsePastedJobMatter = (text) => {
     }
   }
 
-  // Fallback 1: "Company | Job Title" on line 1
   if ((!company || !title) && lines.length > 0 && lines[0].includes('|')) {
     const [comp, role] = stripDecor(lines[0]).split('|').map((s) => s.trim());
     if (!company && comp) company = comp;
     if (!title && role) title = role;
   }
 
-  // Fallback 2: Headline like "Bank of America is Hiring New Grad Software Engineers"
   if ((!company || !title) && lines.length > 0) {
     const headline = stripDecor(lines[0]);
     const m = headline.match(/^(.+?)\s+(?:is\s+)?hiring\s+(?:for\s+)?(.+?)(?:\s*[!|].*)?$/i);
@@ -352,7 +503,6 @@ const parsePastedJobMatter = (text) => {
     }
   }
 
-  // Fallback 3: First non-social URL anywhere in the text
   if (!applyLink) {
     const allUrls = (text.match(/https?:\/\/[^\s<>"')]+/gi) || []).map(cleanUrl);
     applyLink = allUrls.find((u) => !isIgnoredUrl(u)) || '';
@@ -370,6 +520,9 @@ contentInput.addEventListener('input', () => {
     companyInput.value = '';
     titleInput.value = '';
     locationInput.value = '';
+    if (jobLogoUrlInput) jobLogoUrlInput.value = '';
+    userManuallyEditedJobLogo = false;
+    renderJobLogoPreview('');
     return;
   }
 
@@ -378,6 +531,7 @@ contentInput.addEventListener('input', () => {
   titleInput.value = parsed.title;
   locationInput.value = parsed.location;
   applyLinkInput.value = parsed.applyLink;
+  syncAutoJobLogo(true);
 });
 
 copyDirectLinkBtn.addEventListener('click', () => {
@@ -404,8 +558,9 @@ jobForm.addEventListener('submit', async (e) => {
   formData.append('content', contentInput.value.trim());
   formData.append('applyLink', applyLinkInput.value.trim());
 
-  if (imageInput.files[0]) {
-    formData.append('image', imageInput.files[0]);
+  const logoVal = jobLogoUrlInput ? jobLogoUrlInput.value.trim() : '';
+  if (logoVal) {
+    formData.append('logoUrl', logoVal);
   }
 
   const url = isEditing ? `/api/jobs/${editingJobId}` : '/api/jobs';
@@ -468,7 +623,12 @@ window.startEditJob = async (id) => {
     locationInput.value = job.location || '';
     applyLinkInput.value = job.applyLink || '';
     contentInput.value = job.content || '';
-    imageInput.value = '';
+
+    if (jobLogoUrlInput) {
+      jobLogoUrlInput.value = job.logoUrl || '';
+      userManuallyEditedJobLogo = Boolean(job.logoUrl);
+      renderJobLogoPreview(job.logoUrl || job.companyImage || '');
+    }
 
     if (formHeading) formHeading.textContent = `Edit Job: ${job.company} — ${job.title}`;
     submitBtn.textContent = 'Update Job';

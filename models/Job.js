@@ -26,6 +26,11 @@ const jobSchema = new mongoose.Schema(
       required: true,
       trim: true
     },
+    logoUrl: {
+      type: String,
+      default: '',
+      trim: true
+    },
     companyImage: {
       type: String,
       default: ''

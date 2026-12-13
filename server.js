@@ -131,6 +131,16 @@ const cleanJobContent = (rawContent, applyLink = '') => {
     .trim();
 };
 
+const getJobLogoAbsoluteUrl = (job) => {
+  if (job.logoUrl) {
+    return /^https?:\/\//i.test(job.logoUrl) ? job.logoUrl : `${BASE_URL}${job.logoUrl}`;
+  }
+  if (job.companyImage) {
+    return `${BASE_URL}/api/jobs/${job._id}/image`;
+  }
+  return '';
+};
+
 const buildJobPostingSchema = (job, canonicalUrl, cleanContent) => {
   const created =
     job.createdAt ||
@@ -156,6 +166,8 @@ const buildJobPostingSchema = (job, canonicalUrl, cleanContent) => {
     .map((s) => s.trim())
     .find((s) => s && !/^(remote|wfh|work from home|multiple locations?)$/i.test(s));
 
+  const absLogo = getJobLogoAbsoluteUrl(job);
+
   const schema = {
     '@context': 'https://schema.org/',
     '@type': 'JobPosting',
@@ -169,7 +181,7 @@ const buildJobPostingSchema = (job, canonicalUrl, cleanContent) => {
     hiringOrganization: {
       '@type': 'Organization',
       name: job.company,
-      ...(job.companyImage ? { logo: `${BASE_URL}/api/jobs/${job._id}/image` } : {})
+      ...(absLogo ? { logo: absLogo } : {})
     }
   };
 
@@ -214,9 +226,7 @@ const renderJobPage = async (req, res, job) => {
     plainSnippet ||
     `Apply for ${job.title} at ${job.company} (${job.location || 'India'}). Check eligibility, skills, and official apply link on TechUpdates.`
   ).slice(0, 158);
-  const ogImage = job.companyImage
-    ? `${BASE_URL}/api/jobs/${job._id}/image`
-    : `${BASE_URL}/images/logo2.png`;
+  const ogImage = getJobLogoAbsoluteUrl(job) || `${BASE_URL}/images/logo2.png`;
 
   const schemaJson = JSON.stringify(
     buildJobPostingSchema(job, canonicalUrl, cleanedContent)
@@ -244,8 +254,9 @@ const renderJobPage = async (req, res, job) => {
     year: 'numeric'
   });
 
-  const ssrLogo = job.companyImage
-    ? `<div class="detail-logo-wrap"><img src="/api/jobs/${job._id}/image" alt="${escapeHtml(job.company)}" /></div>`
+  const ssrLogoSrc = job.logoUrl || (job.companyImage ? `/api/jobs/${job._id}/image` : '');
+  const ssrLogo = ssrLogoSrc
+    ? `<div class="detail-logo-wrap"><img src="${escapeHtml(ssrLogoSrc)}" alt="${escapeHtml(job.company)}" /></div>`
     : '';
 
   const ssrDetailMarkup = `<div id="jobDetailContainer" class="detail-card">
@@ -324,7 +335,7 @@ const renderPrepDetailPage = async (req, res, item) => {
     ? `<ul>${item.problems
         .map(
           (p) =>
-            `<li><strong>${escapeHtml(p.title)}</strong> (${escapeHtml(p.difficulty)} - ${escapeHtml(p.topic)})${p.note ? `: ${escapeHtml(p.note)}` : ''}</li>`
+            `<li><strong>${escapeHtml(p.title)}</strong> (${escapeHtml(p.difficulty)} - ${escapeHtml(p.topic)})</li>`
         )
         .join('')}</ul>`
     : '';
@@ -500,7 +511,7 @@ app.get('/job/:slug', async (req, res) => {
     }
 
     const job = await Job.findById(id)
-      .select('title company location content applyLink companyImage createdAt updatedAt')
+      .select('title company location content applyLink logoUrl companyImage createdAt updatedAt')
       .lean();
 
     if (!job) {
