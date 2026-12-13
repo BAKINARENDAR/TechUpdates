@@ -495,7 +495,7 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-// Prep Hub Main Page (Dynamic Per-Category SSR SEO + Instant Direct Single-Sheet Hydration)
+// Prep Hub Main Page (Dynamic Per-Category SSR SEO + Instant Direct Single-Sheet/Q&A Hydration)
 app.get('/prep', async (req, res) => {
   try {
     const templatePath = path.join(__dirname, 'public', 'prep.html');
@@ -571,7 +571,7 @@ app.get('/prep', async (req, res) => {
         ? formattedItems
         : formattedItems.filter((item) => item.category === activeCatObj.slug);
 
-    // Preload full single-sheet doc when a category has exactly 1 sheet so it renders immediately without an extra click
+    // Preload full single-sheet/Q&A doc when a category has 1 item so it renders directly
     let singleItem = null;
     if (requestedCat !== 'all' && activeCatObj && visibleItems.length === 1) {
       singleItem = await PrepItem.findOne({ slug: visibleItems[0].slug }).lean();
@@ -584,14 +584,19 @@ app.get('/prep', async (req, res) => {
       )
       .join('');
 
-    if (singleItem && Array.isArray(singleItem.problems) && singleItem.problems.length) {
-      const ssrList = singleItem.problems
-        .map(
-          (p) =>
-            `<li><strong>${escapeHtml(p.title)}</strong> (${escapeHtml(p.difficulty)} - ${escapeHtml(p.topic)})</li>`
-        )
-        .join('');
-      ssrLinks += `<div class="prep-ssr-only"><ul>${ssrList}</ul></div>`;
+    if (singleItem) {
+      if (Array.isArray(singleItem.problems) && singleItem.problems.length) {
+        const ssrList = singleItem.problems
+          .map(
+            (p) =>
+              `<li><strong>${escapeHtml(p.title)}</strong> (${escapeHtml(p.difficulty)} - ${escapeHtml(p.topic)})</li>`
+          )
+          .join('');
+        ssrLinks += `<div class="prep-ssr-only"><ul>${ssrList}</ul></div>`;
+      }
+      if (singleItem.content) {
+        ssrLinks += `<div class="prep-ssr-only">${escapeHtml(singleItem.content).replace(/\n/g, '<br>')}</div>`;
+      }
     }
 
     const initialScript = `<script>window.__PREP_INITIAL_DATA__ = ${safeInlineJson({

@@ -37,6 +37,54 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (!prepForm || !tabJobsBtn || !tabPrepBtn) return;
 
+  // Inject GitHub Direct Fetch + Pure Q&A Markdown Editor into Prep Form
+  let prepContentInput = document.getElementById('prepContentInput');
+  if (!prepContentInput && prepLinkPasteInput) {
+    const linkGroup = prepLinkPasteInput.closest('.form-group') || prepLinkPasteInput.parentElement;
+    const qaGroup = document.createElement('div');
+    qaGroup.className = 'form-group full';
+    qaGroup.style.marginTop = '14px';
+    qaGroup.innerHTML = `
+      <div style="padding:12px 14px; background:#f8fafc; border:1px solid var(--border); border-radius:10px; margin-bottom:10px;">
+        <label for="prepGithubUrlInput" style="display:block; margin-bottom:6px; color:var(--blue); font-weight:700;">
+          Import Questions &amp; Answers Directly from GitHub (.md File or Repo Folder URL)
+        </label>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <input
+            type="text"
+            id="prepGithubUrlInput"
+            placeholder="https://github.com/owner/repo/blob/main/OS.md  or  https://github.com/owner/repo/tree/main/Operating-Systems"
+            style="flex:1; min-width:260px;"
+          />
+          <button type="button" id="fetchGithubBtn" class="btn-sm btn-edit" style="padding:9px 14px;">
+            Fetch Q&amp;A from GitHub
+          </button>
+          <button type="button" id="bulkPublishGithubBtn" class="btn-sm btn-copy" style="padding:9px 14px;" title="Publishes each .md file in a GitHub folder as its own separate SEO page in the selected category">
+            Bulk Publish Folder as Separate Pages
+          </button>
+        </div>
+        <div id="githubFetchStatus" style="font-size:0.84rem; font-weight:600; margin-top:6px;"></div>
+      </div>
+
+      <label for="prepContentInput">
+        Pure Questions &amp; Answers / Study Notes (Auto-filled from GitHub or editable Markdown/Text)
+      </label>
+      <textarea
+        id="prepContentInput"
+        rows="12"
+        placeholder="Fetched GitHub Markdown Q&A appears here (or paste raw text/Markdown directly)..."
+        style="width:100%; font-family:inherit; line-height:1.55;"
+      ></textarea>
+    `;
+    linkGroup.parentNode.insertBefore(qaGroup, linkGroup.nextSibling);
+    prepContentInput = document.getElementById('prepContentInput');
+  }
+
+  const prepGithubUrlInput = document.getElementById('prepGithubUrlInput');
+  const fetchGithubBtn = document.getElementById('fetchGithubBtn');
+  const bulkPublishGithubBtn = document.getElementById('bulkPublishGithubBtn');
+  const githubFetchStatus = document.getElementById('githubFetchStatus');
+
   const catCard = categoriesListWrap ? categoriesListWrap.closest('.admin-card') : null;
   let editingCatId = null;
 
@@ -278,6 +326,134 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchLivePrepLogo(true);
   });
 
+  // ---------------- GITHUB DIRECT FETCH ----------------
+
+  if (fetchGithubBtn) {
+    fetchGithubBtn.addEventListener('click', async () => {
+      const url = (prepGithubUrlInput?.value || '').trim();
+      if (!url) {
+        githubFetchStatus.style.color = '#dc2626';
+        githubFetchStatus.textContent = 'Paste a GitHub .md file or folder URL first.';
+        return;
+      }
+
+      fetchGithubBtn.disabled = true;
+      if (bulkPublishGithubBtn) bulkPublishGithubBtn.disabled = true;
+      githubFetchStatus.style.color = '#1d5ba7';
+      githubFetchStatus.textContent = 'Fetching Q&A Markdown directly from GitHub...';
+
+      try {
+        const res = await fetch('/api/prep/fetch-github', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-password': getAdminPw()
+          },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'GitHub fetch failed');
+
+        const files = Array.isArray(data.files) ? data.files : [];
+        if (!files.length) throw new Error('No content returned from GitHub.');
+
+        if (!prepTitleInput.value.trim()) {
+          prepTitleInput.value = files[0].title;
+        }
+
+        const combinedMd =
+          files.length === 1
+            ? files[0].content
+            : files.map((f) => `## ${f.title}\n\n${f.content}`).join('\n\n');
+
+        prepContentInput.value = prepContentInput.value.trim()
+          ? `${prepContentInput.value.trim()}\n\n${combinedMd}`
+          : combinedMd;
+
+        githubFetchStatus.style.color = '#16a34a';
+        githubFetchStatus.textContent =
+          files.length === 1
+            ? `Loaded "${files[0].title}" from GitHub! Review below and click Publish.`
+            : `Merged ${files.length} GitHub files into the Q&A editor! Review below and click Publish.`;
+      } catch (err) {
+        githubFetchStatus.style.color = '#dc2626';
+        githubFetchStatus.textContent = err.message;
+      } finally {
+        fetchGithubBtn.disabled = false;
+        if (bulkPublishGithubBtn) bulkPublishGithubBtn.disabled = false;
+      }
+    });
+  }
+
+  if (bulkPublishGithubBtn) {
+    bulkPublishGithubBtn.addEventListener('click', async () => {
+      const url = (prepGithubUrlInput?.value || '').trim();
+      const category = prepCategoryInput.value;
+      if (!url) {
+        githubFetchStatus.style.color = '#dc2626';
+        githubFetchStatus.textContent = 'Paste a GitHub folder/repo URL first.';
+        return;
+      }
+
+      bulkPublishGithubBtn.disabled = true;
+      if (fetchGithubBtn) fetchGithubBtn.disabled = true;
+      githubFetchStatus.style.color = '#1d5ba7';
+      githubFetchStatus.textContent = 'Fetching all .md files from GitHub folder...';
+
+      try {
+        const res = await fetch('/api/prep/fetch-github', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-admin-password': getAdminPw()
+          },
+          body: JSON.stringify({ url })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.message || 'GitHub fetch failed');
+
+        const files = Array.isArray(data.files) ? data.files : [];
+        if (!files.length) throw new Error('No .md files found in that GitHub URL.');
+
+        let published = 0;
+        let skipped = 0;
+        for (const f of files) {
+          githubFetchStatus.textContent = `Publishing ${published + skipped + 1} / ${files.length}: ${f.title}...`;
+          const saveRes = await fetch('/api/prep', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-admin-password': getAdminPw()
+            },
+            body: JSON.stringify({
+              title: f.title,
+              slug: f.slug,
+              category,
+              content: f.content,
+              problems: []
+            })
+          });
+          if (saveRes.ok) {
+            published += 1;
+          } else {
+            skipped += 1;
+          }
+        }
+
+        prepGithubUrlInput.value = '';
+        githubFetchStatus.style.color = '#16a34a';
+        githubFetchStatus.textContent = `Bulk import complete: ${published} page(s) published under "${category}"${skipped ? ` (${skipped} already existed)` : ''}.`;
+        loadAdminPrepItems();
+      } catch (err) {
+        githubFetchStatus.style.color = '#dc2626';
+        githubFetchStatus.textContent = err.message;
+      } finally {
+        bulkPublishGithubBtn.disabled = false;
+        if (fetchGithubBtn) fetchGithubBtn.disabled = false;
+      }
+    });
+  }
+
   // ---------------- CATEGORIES (ADD, EDIT SEO, REORDER, DELETE) ----------------
 
   const renderCategoriesUI = () => {
@@ -441,7 +617,7 @@ document.addEventListener('DOMContentLoaded', () => {
       catStatus.innerHTML = `
         Category "<strong>${escapeHtml(data.name)}</strong>" ${isEdit ? 'updated' : 'added'}!
         <button type="button" class="btn-sm btn-edit" style="margin-left:8px; padding:4px 10px;" onclick="jumpToCreateSheetInCategory('${escapeHtml(data.slug)}')">
-          + Add Sheet in "${escapeHtml(data.name)}"
+          + Add Content in "${escapeHtml(data.name)}"
         </button>
         <a href="${catHref}" target="_blank" style="margin-left:8px; color:#1d5ba7; text-decoration:underline;">View Page &rarr;</a>
       `;
@@ -600,11 +776,14 @@ document.addEventListener('DOMContentLoaded', () => {
     clearTimeout(prepLogoDebounce);
     currentProblems = [];
     prepForm.reset();
+    if (prepContentInput) prepContentInput.value = '';
+    if (prepGithubUrlInput) prepGithubUrlInput.value = '';
+    if (githubFetchStatus) githubFetchStatus.textContent = '';
     updateLogoPreview();
     renderFetchedList();
     fetchStatus.textContent = '';
-    prepFormHeading.textContent = 'Add New Prep Sheet';
-    prepSubmitBtn.textContent = 'Publish Prep Sheet';
+    prepFormHeading.textContent = 'Add New Prep Sheet / Q&A Guide';
+    prepSubmitBtn.textContent = 'Publish Prep Resource';
     prepCancelEditBtn.style.display = 'none';
   };
 
@@ -618,20 +797,24 @@ document.addEventListener('DOMContentLoaded', () => {
       const res = await fetch('/api/prep');
       const items = await res.json();
       if (!Array.isArray(items) || !items.length) {
-        adminPrepList.innerHTML = '<p style="color:#6b7280;">No prep sheets published yet.</p>';
+        adminPrepList.innerHTML = '<p style="color:#6b7280;">No prep sheets or Q&A guides published yet.</p>';
         return;
       }
 
       adminPrepList.innerHTML = items
         .map((item) => {
           const url = `${window.location.origin}/prep/${item.slug}`;
+          const countLabel =
+            (item.problemCount || 0) > 0
+              ? `<strong>${item.problemCount}</strong> Questions`
+              : '<strong>Q&amp;A Text Guide</strong>';
           return `
             <div class="admin-job-item">
               <div>
                 <strong>${escapeHtml(item.title)}</strong>
                 <div style="font-size:0.82rem; color:#6b7280; margin-top:3px;">
                   Category: <strong>${escapeHtml(item.category)}</strong> &bull;
-                  <strong>${item.problemCount || 0}</strong> Questions &bull;
+                  ${countLabel} &bull;
                   <strong>${item.views || 0}</strong> Views
                 </div>
               </div>
@@ -645,7 +828,7 @@ document.addEventListener('DOMContentLoaded', () => {
         })
         .join('');
     } catch {
-      adminPrepList.innerHTML = '<p style="color:#dc2626;">Failed to load prep sheets.</p>';
+      adminPrepList.innerHTML = '<p style="color:#dc2626;">Failed to load prep resources.</p>';
     }
   };
 
@@ -658,6 +841,13 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!ok) return;
     }
 
+    const contentVal = prepContentInput ? prepContentInput.value : '';
+    if (!currentProblems.length && !contentVal.trim()) {
+      prepPostStatus.style.color = '#dc2626';
+      prepPostStatus.textContent = 'Add LeetCode links, fetch from GitHub, or enter Q&A text before publishing.';
+      return;
+    }
+
     prepSubmitBtn.disabled = true;
     prepSubmitBtn.textContent = isEditing ? 'Updating...' : 'Publishing...';
     prepPostStatus.textContent = '';
@@ -668,6 +858,7 @@ document.addEventListener('DOMContentLoaded', () => {
       category: prepCategoryInput.value,
       companyName: prepCompanyInput.value.trim(),
       logoUrl: prepLogoInput.value.trim(),
+      content: contentVal,
       problems: currentProblems
     };
 
@@ -697,7 +888,7 @@ document.addEventListener('DOMContentLoaded', () => {
       prepPostStatus.textContent = err.message;
     } finally {
       prepSubmitBtn.disabled = false;
-      prepSubmitBtn.textContent = editingPrepId ? 'Update Prep Sheet' : 'Publish Prep Sheet';
+      prepSubmitBtn.textContent = editingPrepId ? 'Update Prep Resource' : 'Publish Prep Resource';
     }
   });
 
@@ -712,7 +903,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       await loadCategories();
       const res = await fetch(`/api/prep/${encodeURIComponent(id)}?byId=1&noTrack=1`);
-      if (!res.ok) return alert('Failed to load prep sheet.');
+      if (!res.ok) return alert('Failed to load prep resource.');
       const item = await res.json();
 
       editingPrepId = item._id;
@@ -730,6 +921,12 @@ document.addEventListener('DOMContentLoaded', () => {
       userManuallyEditedPrepLogo = Boolean(item.logoUrl);
       updateLogoPreview();
 
+      if (prepContentInput) {
+        prepContentInput.value = item.content || '';
+      }
+      if (prepGithubUrlInput) prepGithubUrlInput.value = '';
+      if (githubFetchStatus) githubFetchStatus.textContent = '';
+
       currentProblems = Array.isArray(item.problems)
         ? item.problems.map((p) => ({
             pid: p.pid,
@@ -746,19 +943,19 @@ document.addEventListener('DOMContentLoaded', () => {
       prepLinkPasteInput.value = '';
       renderFetchedList();
 
-      prepFormHeading.textContent = `Edit Prep Sheet: ${item.title}`;
-      prepSubmitBtn.textContent = 'Update Prep Sheet';
+      prepFormHeading.textContent = `Edit Prep Resource: ${item.title}`;
+      prepSubmitBtn.textContent = 'Update Prep Resource';
       prepCancelEditBtn.style.display = 'inline-block';
       prepPostStatus.textContent = '';
 
       prepForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
     } catch {
-      alert('Error loading prep sheet.');
+      alert('Error loading prep resource.');
     }
   };
 
   window.deletePrepItem = async (id) => {
-    if (!confirm('Delete this prep sheet permanently?')) return;
+    if (!confirm('Delete this prep resource permanently?')) return;
     try {
       const res = await fetch(`/api/prep/${id}`, {
         method: 'DELETE',
@@ -768,10 +965,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (String(editingPrepId) === String(id)) resetPrepForm();
         loadAdminPrepItems();
       } else {
-        alert('Failed to delete prep sheet.');
+        alert('Failed to delete prep resource.');
       }
     } catch {
-      alert('Error deleting prep sheet.');
+      alert('Error deleting prep resource.');
     }
   };
 

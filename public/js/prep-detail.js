@@ -106,36 +106,100 @@
   const renderMarkdown = (md) => {
     if (!md || !md.trim()) return '';
     const codeBlocks = [];
+    const imgBlocks = [];
+
     let safe = escapeHtml(md).replace(/```([a-zA-Z0-9+#-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
       const idx = codeBlocks.length;
       codeBlocks.push(`<pre><code class="lang-${lang}">${code.trimEnd()}</code></pre>`);
       return `__CODEBLOCK_${idx}__`;
     });
 
+    safe = safe.replace(/!\[([^\]]*)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g, (_, alt, src) => {
+      const idx = imgBlocks.length;
+      const cleanAlt = alt.trim() || 'Study Diagram';
+      imgBlocks.push(
+        `<figure style="margin:14px 0; text-align:center;"><img src="${src}" alt="${cleanAlt}" loading="lazy" style="max-width:100%; height:auto; border-radius:8px; border:1px solid #e2e8f0; background:#fff;" /></figure>`
+      );
+      return `\n__IMGBLOCK_${idx}__\n`;
+    });
+
     const formatInline = (text) =>
       text
         .replace(/`([^`]+)`/g, '<code>$1</code>')
         .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
         .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:#1d5ba7; text-decoration:underline;">$1</a>');
 
     const lines = safe.split(/\r?\n/);
     const out = [];
     let inUl = false;
     let inOl = false;
+    let tableRows = [];
 
     const closeLists = () => {
       if (inUl) { out.push('</ul>'); inUl = false; }
       if (inOl) { out.push('</ol>'); inOl = false; }
     };
 
+    const flushTable = () => {
+      if (!tableRows.length) return;
+      const parsed = tableRows.map((r) =>
+        r.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
+      );
+      const hasDivider = parsed.length > 1 && parsed[1].every((c) => /^:?-{3,}:?$/.test(c));
+      const headCells = parsed[0];
+      const bodyRows = hasDivider ? parsed.slice(2) : parsed.slice(1);
+
+      let tbl = '<div style="overflow-x:auto; margin:12px 0;"><table style="width:100%; border-collapse:collapse; font-size:0.9rem;">';
+      tbl += '<thead><tr>' + headCells.map((c) => `<th style="text-align:left; padding:9px 12px; background:#f1f5f9; border:1px solid #e2e8f0; font-weight:700;">${formatInline(c)}</th>`).join('') + '</tr></thead>';
+      if (bodyRows.length) {
+        tbl += '<tbody>' + bodyRows.map((row) => '<tr>' + row.map((c) => `<td style="padding:8px 12px; border:1px solid #e2e8f0; vertical-align:top;">${formatInline(c)}</td>`).join('') + '</tr>').join('') + '</tbody>';
+      }
+      tbl += '</table></div>';
+      out.push(tbl);
+      tableRows = [];
+    };
+
     for (const rawLine of lines) {
       const line = rawLine.trim();
-      if (!line) { closeLists(); continue; }
-      if (/^__CODEBLOCK_\d+__$/.test(line)) { closeLists(); out.push(line); }
-      else if (line.startsWith('### ')) { closeLists(); out.push(`<h3>${formatInline(line.slice(4))}</h3>`); }
-      else if (line.startsWith('## ')) { closeLists(); out.push(`<h2>${formatInline(line.slice(3))}</h2>`); }
-      else if (line.startsWith('&gt; ')) { closeLists(); out.push(`<blockquote>${formatInline(line.slice(5))}</blockquote>`); }
-      else if (/^[-*]\s+/.test(line)) {
+      if (!line) {
+        closeLists();
+        flushTable();
+        continue;
+      }
+      if (/^\|.+\|$/.test(line)) {
+        closeLists();
+        tableRows.push(line);
+        continue;
+      }
+      flushTable();
+
+      if (/^__(?:CODEBLOCK|IMGBLOCK)_\d+__$/.test(line)) {
+        closeLists();
+        out.push(line);
+      } else if (line.startsWith('#### ')) {
+        closeLists();
+        out.push(`<h3>${formatInline(line.slice(5))}</h3>`);
+      } else if (line.startsWith('### ')) {
+        closeLists();
+        out.push(`<h3>${formatInline(line.slice(4))}</h3>`);
+      } else if (line.startsWith('## ')) {
+        closeLists();
+        out.push(`<h2>${formatInline(line.slice(3))}</h2>`);
+      } else if (line.startsWith('# ')) {
+        closeLists();
+        out.push(`<h2>${formatInline(line.slice(2))}</h2>`);
+      } else if (/^(?:Q\d+[\.\):]|Question\s*\d*[:\.\)])\s+/i.test(line)) {
+        closeLists();
+        out.push(`<h3>${formatInline(line)}</h3>`);
+      } else if (/^(?:Ans(?:wer)?)\s*[:\.\-]\s+/i.test(line)) {
+        closeLists();
+        const ansBody = line.replace(/^(?:Ans(?:wer)?)\s*[:\.\-]\s+/i, '');
+        out.push(`<p><strong>Answer:</strong> ${formatInline(ansBody)}</p>`);
+      } else if (line.startsWith('&gt; ')) {
+        closeLists();
+        out.push(`<blockquote>${formatInline(line.slice(5))}</blockquote>`);
+      } else if (/^[-*]\s+/.test(line)) {
         if (inOl) { out.push('</ol>'); inOl = false; }
         if (!inUl) { out.push('<ul>'); inUl = true; }
         out.push(`<li>${formatInline(line.replace(/^[-*]\s+/, ''))}</li>`);
@@ -149,7 +213,11 @@
       }
     }
     closeLists();
-    return out.join('\n').replace(/__CODEBLOCK_(\d+)__/g, (_, i) => codeBlocks[Number(i)] || '');
+    flushTable();
+    return out
+      .join('\n')
+      .replace(/__CODEBLOCK_(\d+)__/g, (_, i) => codeBlocks[Number(i)] || '')
+      .replace(/__IMGBLOCK_(\d+)__/g, (_, i) => imgBlocks[Number(i)] || '');
   };
 
   const renderSidebar = (categories, activeCatSlug) => {
@@ -336,7 +404,7 @@
     const displaySub =
       hasProblems && item.companyName
         ? `${problems.length} coding questions asked in ${item.companyName} interviews.`
-        : item.summary || `${problems.length} curated interview questions.`;
+        : item.summary || (hasProblems ? `${problems.length} curated interview questions.` : '');
 
     const hiringBanner =
       Array.isArray(item.matchingJobs) && item.matchingJobs.length
@@ -445,7 +513,7 @@
     main.innerHTML = `
       <a href="${backHref}" class="back-to-all">&larr; ${escapeHtml(backLabel)}</a>
       <h1 class="prep-page-title">${escapeHtml(displayHeading)}</h1>
-      <p class="prep-page-subtitle">${escapeHtml(displaySub)}</p>
+      ${displaySub ? `<p class="prep-page-subtitle">${escapeHtml(displaySub)}</p>` : ''}
 
       ${hiringBanner}
       ${statsCardHtml}

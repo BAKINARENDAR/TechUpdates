@@ -32,7 +32,7 @@ const slugToReadableTitle = (slug) =>
     .split('-')
     .filter(Boolean)
     .map((w) => {
-      if (/^(ii|iii|iv|vi|vii|viii|ix|bst|dfs|bfs|dp|sql|lru|lfu)$/i.test(w)) {
+      if (/^(ii|iii|iv|vi|vii|viii|ix|bst|dfs|bfs|dp|sql|lru|lfu|os|dbms|cn|oops|ai|ml)$/i.test(w)) {
         return w.toUpperCase();
       }
       return w.charAt(0).toUpperCase() + w.slice(1);
@@ -60,7 +60,7 @@ const extractCategorySeoFields = (body = {}) => ({
   targetKeyword: String(body.targetKeyword || '').trim()
 });
 
-const buildAutoSummary = ({ title, companyName, problemCount }) => {
+const buildAutoSummary = ({ title, companyName, problemCount, hasContent }) => {
   if (companyName && problemCount > 0) {
     return `Practice ${problemCount} real coding interview questions asked in ${companyName} interviews, organized by topic and difficulty.`;
   }
@@ -69,6 +69,9 @@ const buildAutoSummary = ({ title, companyName, problemCount }) => {
   }
   if (problemCount > 0) {
     return `Practice ${problemCount} curated ${title} questions with topic filters, difficulty tags, and progress tracking.`;
+  }
+  if (hasContent) {
+    return `Curated ${title} interview questions and detailed answers on TechUpdates.`;
   }
   return `Curated ${title} interview preparation resource on TechUpdates.`;
 };
@@ -193,6 +196,188 @@ const fetchSingleLeetCodeProblem = async (rawUrl) => {
   };
 };
 
+// ---------------- GITHUB MARKDOWN Q&A FETCHER ----------------
+
+const resolveMarkdownImageUrl = (rawImgSrc, rawBaseUrl = '') => {
+  const src = String(rawImgSrc || '').trim();
+  if (!src) return '';
+
+  const blobImg = src.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/i);
+  if (blobImg) {
+    return `https://raw.githubusercontent.com/${blobImg[1]}/${blobImg[2]}/${blobImg[3]}/${blobImg[4]}`;
+  }
+
+  if (/^(https?:\/\/|\/)/i.test(src)) {
+    return src;
+  }
+
+  if (rawBaseUrl) {
+    const cleanRel = src.replace(/^\.\/+/, '').replace(/^\/+/, '');
+    return `${rawBaseUrl.replace(/\/+$/, '')}/${cleanRel}`;
+  }
+
+  return src;
+};
+
+const cleanGithubMarkdown = (rawMd, fallbackName = 'Study Guide', rawBaseUrl = '') => {
+  let text = String(rawMd || '').replace(/\r\n/g, '\n');
+
+  text = text
+    .replace(/<\/?(?:div|p|span|center|br|a|details|summary)[^>]*>/gi, '')
+    .replace(/\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)/g, '')
+    .replace(/^\s*[-*]?\s*\[(?:back to top|top|table of contents|contents)\]\(#[^)]*\)\s*$/gim, '');
+
+  text = text.replace(/<img\b[^>]*>/gi, (tag) => {
+    const srcMatch = tag.match(/\bsrc=["']([^"']+)["']/i);
+    if (!srcMatch) return '';
+    const altMatch = tag.match(/\balt=["']([^"']*)["']/i);
+    const resolved = resolveMarkdownImageUrl(srcMatch[1], rawBaseUrl);
+    return resolved ? `\n![${(altMatch ? altMatch[1] : 'Diagram').trim()}](${resolved})\n` : '';
+  });
+
+  text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_, alt, src) => {
+    const resolved = resolveMarkdownImageUrl(src, rawBaseUrl);
+    return resolved ? `![${alt.trim()}](${resolved})` : '';
+  });
+
+  let extractedTitle = '';
+  const lines = text.split('\n');
+  const cleanedLines = [];
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (!extractedTitle && /^#\s+(.+)$/.test(line.trim())) {
+      extractedTitle = line.trim().replace(/^#\s+/, '').replace(/[*_`]/g, '').trim();
+      continue;
+    }
+    cleanedLines.push(line);
+  }
+
+  const content = cleanedLines
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  const baseName = fallbackName.replace(/\.(md|markdown|txt)$/i, '');
+  const title = extractedTitle || slugToReadableTitle(toSlug(baseName) || 'Study Guide');
+
+  return {
+    title,
+    slug: toSlug(title),
+    content
+  };
+};
+
+const fetchRawText = async (url) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 9000);
+  try {
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'TechUpdates-PrepHub/1.0',
+        Accept: 'text/plain, text/markdown, */*'
+      }
+    });
+    if (!resp.ok) {
+      throw new Error(`GitHub returned HTTP ${resp.status} for ${url}`);
+    }
+    return await resp.text();
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const resolveGithubUrl = async (rawInputUrl) => {
+  const cleanUrl = String(rawInputUrl || '').trim().replace(/[?#].*$/, '');
+
+  if (/^https?:\/\/raw\.githubusercontent\.com\//i.test(cleanUrl)) {
+    const fileName = cleanUrl.split('/').pop() || 'guide.md';
+    const rawBaseUrl = cleanUrl.replace(/\/[^/]+$/, '');
+    const rawText = await fetchRawText(cleanUrl);
+    return [{ ...cleanGithubMarkdown(rawText, fileName, rawBaseUrl), sourceUrl: cleanUrl }];
+  }
+
+  const blobMatch = cleanUrl.match(/^https?:\/\/github\.com\/([^/]+)\/([^/]+)\/blob\/([^/]+)\/(.+)$/i);
+  if (blobMatch) {
+    const [, owner, repo, branch, filePath] = blobMatch;
+    const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${filePath}`;
+    const rawBaseUrl = rawUrl.replace(/\/[^/]+$/, '');
+    const fileName = filePath.split('/').pop() || 'guide.md';
+    const rawText = await fetchRawText(rawUrl);
+    return [{ ...cleanGithubMarkdown(rawText, fileName, rawBaseUrl), sourceUrl: cleanUrl }];
+  }
+
+  const treeMatch = cleanUrl.match(
+    /^https?:\/\/github\.com\/([^/]+)\/([^/]+)(?:\/tree\/([^/]+)(?:\/(.*))?)?\/?$/i
+  );
+  if (treeMatch) {
+    const [, owner, repo, branch, subPath = ''] = treeMatch;
+    const apiPath = subPath ? `/${subPath.replace(/^\/+|\/+$/g, '')}` : '';
+    const refQuery = branch ? `?ref=${encodeURIComponent(branch)}` : '';
+    const apiUrl = `https://api.github.com/repos/${owner}/${repo}/contents${apiPath}${refQuery}`;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    let entries;
+    try {
+      const apiResp = await fetch(apiUrl, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'TechUpdates-PrepHub/1.0',
+          Accept: 'application/vnd.github.v3+json'
+        }
+      });
+      if (!apiResp.ok) {
+        throw new Error(`GitHub API error (HTTP ${apiResp.status}). Check that the repo/folder is public.`);
+      }
+      entries = await apiResp.json();
+    } finally {
+      clearTimeout(timer);
+    }
+
+    const list = Array.isArray(entries) ? entries : [entries];
+    const mdFiles = list.filter(
+      (f) =>
+        f &&
+        f.type === 'file' &&
+        f.download_url &&
+        /\.(md|markdown|txt)$/i.test(f.name) &&
+        !/^(license|contributing|code_of_conduct|security)\.md$/i.test(f.name)
+    );
+
+    if (!mdFiles.length) {
+      throw new Error('No .md or .txt files found at that GitHub link.');
+    }
+
+    mdFiles.sort((a, b) => {
+      if (/^readme\.md$/i.test(a.name)) return -1;
+      if (/^readme\.md$/i.test(b.name)) return 1;
+      return a.name.localeCompare(b.name, undefined, { numeric: true });
+    });
+
+    const capped = mdFiles.slice(0, 25);
+    const results = [];
+    for (let i = 0; i < capped.length; i += 4) {
+      const batch = capped.slice(i, i + 4);
+      const fetched = await Promise.all(
+        batch.map(async (f) => {
+          const rawText = await fetchRawText(f.download_url);
+          const rawBaseUrl = f.download_url.replace(/\/[^/]+$/, '');
+          return {
+            ...cleanGithubMarkdown(rawText, f.name, rawBaseUrl),
+            sourceUrl: f.html_url || f.download_url
+          };
+        })
+      );
+      results.push(...fetched);
+    }
+    return results;
+  }
+
+  throw new Error('Enter a valid GitHub file or folder URL (e.g., https://github.com/user/repo/blob/main/OS.md).');
+};
+
 // ---------------- CATEGORIES ----------------
 
 router.get('/categories', async (req, res) => {
@@ -312,6 +497,36 @@ router.delete('/categories/:id', checkAdmin, async (req, res) => {
   }
 });
 
+// ---------------- GITHUB AUTO-FETCH ----------------
+
+router.post('/fetch-github', checkAdmin, async (req, res) => {
+  try {
+    const rawText = String(req.body.url || req.body.text || '').trim();
+    const urls = rawText
+      .split(/\r?\n/)
+      .map((line) => {
+        const m = line.match(/https?:\/\/[^\s"'<>]+/i);
+        return m ? m[0].replace(/[.,;)]+$/, '') : '';
+      })
+      .filter(Boolean);
+
+    if (!urls.length) {
+      return res.status(400).json({ message: 'Paste a valid GitHub file or folder URL.' });
+    }
+
+    const allFiles = [];
+    for (const u of urls) {
+      const resolved = await resolveGithubUrl(u);
+      allFiles.push(...resolved);
+    }
+
+    res.json({ files: allFiles });
+  } catch (err) {
+    console.error('POST /api/prep/fetch-github error:', err);
+    res.status(400).json({ message: err.message || 'Failed to fetch from GitHub' });
+  }
+});
+
 // ---------------- LEETCODE AUTO-FETCH ----------------
 
 router.post('/fetch-leetcode', checkAdmin, async (req, res) => {
@@ -371,6 +586,7 @@ router.get('/', async (req, res) => {
         { title: { $regex: search, $options: 'i' } },
         { companyName: { $regex: search, $options: 'i' } },
         { summary: { $regex: search, $options: 'i' } },
+        { content: { $regex: search, $options: 'i' } },
         { 'problems.title': { $regex: search, $options: 'i' } },
         { 'problems.topic': { $regex: search, $options: 'i' } }
       ];
@@ -513,9 +729,15 @@ router.post('/', checkAdmin, async (req, res) => {
 
     const companyName = String(req.body.companyName || '').trim();
     const normalizedProblems = normalizeProblems(req.body.problems, slug);
+    const content = String(req.body.content || '');
     const summary =
       String(req.body.summary || '').trim() ||
-      buildAutoSummary({ title, companyName, problemCount: normalizedProblems.length });
+      buildAutoSummary({
+        title,
+        companyName,
+        problemCount: normalizedProblems.length,
+        hasContent: Boolean(content.trim())
+      });
     const logoUrl = companyName
       ? await resolveLogoInput(req.body.logoUrl, companyName, '')
       : await resolveLogoInput(req.body.logoUrl, '', '');
@@ -524,11 +746,11 @@ router.post('/', checkAdmin, async (req, res) => {
       title,
       slug,
       category,
-      itemType: 'sheet',
+      itemType: normalizedProblems.length > 0 ? 'sheet' : 'guide',
       companyName,
       logoUrl,
       summary,
-      content: String(req.body.content || ''),
+      content,
       problems: normalizedProblems,
       order: 100
     });
@@ -567,9 +789,16 @@ router.put('/:id', checkAdmin, async (req, res) => {
 
     const companyName = String(req.body.companyName || '').trim();
     const normalizedProblems = normalizeProblems(req.body.problems, slug);
+    const nextContent =
+      typeof req.body.content === 'string' ? req.body.content : existingDoc.content || '';
     const summary =
       String(req.body.summary || '').trim() ||
-      buildAutoSummary({ title, companyName, problemCount: normalizedProblems.length });
+      buildAutoSummary({
+        title,
+        companyName,
+        problemCount: normalizedProblems.length,
+        hasContent: Boolean(nextContent.trim())
+      });
     const logoUrl = companyName
       ? await resolveLogoInput(req.body.logoUrl, companyName, '')
       : await resolveLogoInput(req.body.logoUrl, '', '');
@@ -578,6 +807,7 @@ router.put('/:id', checkAdmin, async (req, res) => {
       title,
       slug,
       category,
+      itemType: normalizedProblems.length > 0 ? 'sheet' : 'guide',
       companyName,
       logoUrl,
       summary,
