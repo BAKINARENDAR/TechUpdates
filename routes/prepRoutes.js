@@ -9,14 +9,7 @@ const router = express.Router();
 
 const DEFAULT_CATEGORIES = [
   { name: 'Company Wise DSA', slug: 'company-dsa', group: 'Sheets', order: 1 },
-  { name: '20 DSA Patterns', slug: 'dsa-patterns', group: 'Sheets', order: 2 },
-  { name: 'SQL Sheet', slug: 'sql', group: 'Sheets', order: 3 },
-  { name: 'System Design', slug: 'system-design', group: 'Sheets', order: 4 },
-  { name: 'Operating Systems', slug: 'os', group: 'Core CS & AI', order: 5 },
-  { name: 'DBMS', slug: 'dbms', group: 'Core CS & AI', order: 6 },
-  { name: 'Computer Networks', slug: 'cn', group: 'Core CS & AI', order: 7 },
-  { name: 'OOPS', slug: 'oops', group: 'Core CS & AI', order: 8 },
-  { name: 'GenAI & ML', slug: 'genai-ml', group: 'Core CS & AI', order: 9 }
+  { name: 'DSA Pattern Wise', slug: 'dsa-pattern-wise', group: 'Sheets', order: 2 }
 ];
 
 const checkAdmin = (req, res, next) => {
@@ -55,15 +48,24 @@ const ensureDefaultCategories = async () => {
   }
 };
 
+const extractCategorySeoFields = (body = {}) => ({
+  seoTitle: String(body.seoTitle || '').trim(),
+  seoDescription: String(body.seoDescription || '').trim(),
+  seoCanonical: String(body.seoCanonical || '').trim(),
+  h1: String(body.h1 || '').trim(),
+  intro: String(body.intro || '').trim(),
+  targetKeyword: String(body.targetKeyword || '').trim()
+});
+
 const buildAutoSummary = ({ title, companyName, problemCount }) => {
   if (companyName && problemCount > 0) {
-    return `Practice ${problemCount} real coding interview questions asked in${companyName} interviews, organized by topic and difficulty.`;
+    return `Practice ${problemCount} real coding interview questions asked in ${companyName} interviews, organized by topic and difficulty.`;
   }
   if (companyName) {
     return `Curated ${companyName} interview preparation sheet and top coding problems on TechUpdates.`;
   }
   if (problemCount > 0) {
-    return `Practice ${problemCount} curated${title} questions with topic filters, difficulty tags, and progress tracking.`;
+    return `Practice ${problemCount} curated ${title} questions with topic filters, difficulty tags, and progress tracking.`;
   }
   return `Curated ${title} interview preparation resource on TechUpdates.`;
 };
@@ -99,9 +101,11 @@ const normalizeProblems = (problems, slug) => {
         title,
         topic: topicsArr[0],
         topics: topicsArr,
+        family: String(p.family || '').trim(),
+        subtopic: String(p.subtopic || '').trim(),
         difficulty,
         link: String(p.link || '').trim(),
-        note: ''
+        note: String(p.note || '').trim()
       };
     });
 };
@@ -156,9 +160,10 @@ const fetchSingleLeetCodeProblem = async (rawUrl) => {
       const json = await resp.json();
       const q = json && json.data && json.data.question;
       if (q && q.title) {
-        const topics = Array.isArray(q.topicTags) && q.topicTags.length
-          ? q.topicTags.map((t) => t.name).filter(Boolean)
-          : ['General'];
+        const topics =
+          Array.isArray(q.topicTags) && q.topicTags.length
+            ? q.topicTags.map((t) => t.name).filter(Boolean)
+            : ['General'];
         return {
           title: q.title,
           difficulty: ['Easy', 'Medium', 'Hard'].includes(q.difficulty) ? q.difficulty : 'Medium',
@@ -222,11 +227,72 @@ router.post('/categories', checkAdmin, async (req, res) => {
     }
 
     const count = await PrepCategory.countDocuments();
-    const created = await PrepCategory.create({ name, slug, group, order: count + 1 });
+    const created = await PrepCategory.create({
+      name,
+      slug,
+      group,
+      order: count + 1,
+      ...extractCategorySeoFields(req.body)
+    });
     res.status(201).json(created);
   } catch (err) {
     console.error('POST /api/prep/categories error:', err);
     res.status(500).json({ message: err.message || 'Failed to add category' });
+  }
+});
+
+router.put('/categories/:id', checkAdmin, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid category ID.' });
+    }
+
+    const existing = await PrepCategory.findById(req.params.id).lean();
+    if (!existing) {
+      return res.status(404).json({ message: 'Category not found.' });
+    }
+
+    const name = String(req.body.name || existing.name).trim();
+    const group = ['Sheets', 'Core CS & AI', 'Other'].includes(req.body.group)
+      ? req.body.group
+      : existing.group;
+
+    if (!name) {
+      return res.status(400).json({ message: 'Category name is required.' });
+    }
+
+    const updated = await PrepCategory.findByIdAndUpdate(
+      req.params.id,
+      { $set: { name, group, ...extractCategorySeoFields(req.body) } },
+      { returnDocument: 'after' }
+    ).lean();
+
+    res.json(updated);
+  } catch (err) {
+    console.error('PUT /api/prep/categories/:id error:', err);
+    res.status(500).json({ message: err.message || 'Failed to update category' });
+  }
+});
+
+router.post('/categories/reorder', checkAdmin, async (req, res) => {
+  try {
+    const orderedIds = Array.isArray(req.body.orderedIds) ? req.body.orderedIds : [];
+    const validIds = orderedIds.filter((id) => mongoose.Types.ObjectId.isValid(id));
+    if (!validIds.length) {
+      return res.status(400).json({ message: 'Invalid category order list.' });
+    }
+
+    await Promise.all(
+      validIds.map((id, idx) =>
+        PrepCategory.updateOne({ _id: id }, { $set: { order: idx + 1 } })
+      )
+    );
+
+    const categories = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
+    res.json(categories);
+  } catch (err) {
+    console.error('POST /api/prep/categories/reorder error:', err);
+    res.status(500).json({ message: 'Failed to reorder categories' });
   }
 });
 
@@ -401,7 +467,7 @@ router.get('/:slugOrId', async (req, res) => {
         .limit(3)
         .lean();
       matchingJobs = jobs.map((j) => {
-        const raw = `${j.company || ''}${j.title || ''}`
+        const raw = `${j.company || ''} ${j.title || ''}`
           .toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
           .replace(/^-+|-+$/g, '')

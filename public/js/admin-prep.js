@@ -37,6 +37,83 @@ document.addEventListener('DOMContentLoaded', () => {
 
   if (!prepForm || !tabJobsBtn || !tabPrepBtn) return;
 
+  // Inject Category SEO Settings UI dynamically right under the Category add row
+  const catCard = categoriesListWrap ? categoriesListWrap.closest('.admin-card') : null;
+  let editingCatId = null;
+
+  if (catCard && !document.getElementById('catSeoDrawer')) {
+    const seoPanel = document.createElement('div');
+    seoPanel.id = 'catSeoDrawer';
+    seoPanel.style.cssText = 'margin-bottom:14px; padding:12px 14px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;';
+    seoPanel.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <button type="button" id="toggleCatSeoBtn" style="background:transparent; border:none; color:var(--blue); font-weight:700; font-size:0.86rem; cursor:pointer; padding:0;">
+          + Category SEO Fields (Optional — leave blank to set later) &#9662;
+        </button>
+        <button type="button" id="cancelCatEditBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Category Edit</button>
+      </div>
+      <div id="catSeoFields" style="display:none; margin-top:12px;">
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="catSeoTitleInput">SEO Title</label>
+            <input type="text" id="catSeoTitleInput" placeholder="Custom <title> tag for this category" />
+          </div>
+          <div class="form-group">
+            <label for="catTargetKwInput">Target Keyword</label>
+            <input type="text" id="catTargetKwInput" placeholder="Primary keyword reference" />
+          </div>
+          <div class="form-group full">
+            <label for="catSeoDescInput">SEO Meta Description</label>
+            <input type="text" id="catSeoDescInput" placeholder="Custom meta description for this category" />
+          </div>
+          <div class="form-group">
+            <label for="catH1Input">Page H1 Heading</label>
+            <input type="text" id="catH1Input" placeholder="Custom H1 shown on the category page" />
+          </div>
+          <div class="form-group">
+            <label for="catSeoCanonicalInput">Canonical URL (Optional)</label>
+            <input type="text" id="catSeoCanonicalInput" placeholder="Leave blank for automatic category URL" />
+          </div>
+          <div class="form-group full">
+            <label for="catIntroInput">Intro Subtitle</label>
+            <input type="text" id="catIntroInput" placeholder="Custom intro paragraph shown below H1" />
+          </div>
+        </div>
+      </div>
+    `;
+    catCard.insertBefore(seoPanel, catStatus);
+
+    document.getElementById('toggleCatSeoBtn').addEventListener('click', () => {
+      const box = document.getElementById('catSeoFields');
+      box.style.display = box.style.display === 'none' ? 'block' : 'none';
+    });
+
+    document.getElementById('cancelCatEditBtn').addEventListener('click', () => {
+      resetCategoryForm();
+    });
+  }
+
+  const catH1Input = document.getElementById('catH1Input');
+  const catTargetKwInput = document.getElementById('catTargetKwInput');
+  const catIntroInput = document.getElementById('catIntroInput');
+  const catSeoTitleInput = document.getElementById('catSeoTitleInput');
+  const catSeoDescInput = document.getElementById('catSeoDescInput');
+  const catSeoCanonicalInput = document.getElementById('catSeoCanonicalInput');
+  const cancelCatEditBtn = document.getElementById('cancelCatEditBtn');
+
+  const resetCategoryForm = () => {
+    editingCatId = null;
+    newCatNameInput.value = '';
+    if (catH1Input) catH1Input.value = '';
+    if (catTargetKwInput) catTargetKwInput.value = '';
+    if (catIntroInput) catIntroInput.value = '';
+    if (catSeoTitleInput) catSeoTitleInput.value = '';
+    if (catSeoDescInput) catSeoDescInput.value = '';
+    if (catSeoCanonicalInput) catSeoCanonicalInput.value = '';
+    addCatBtn.textContent = '+ Add Category';
+    if (cancelCatEditBtn) cancelCatEditBtn.style.display = 'none';
+  };
+
   let editingPrepId = null;
   let editingPrepSlug = '';
   let loadedOnce = false;
@@ -135,7 +212,7 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchLivePrepLogo(true);
   });
 
-  // ---------------- CATEGORIES ----------------
+  // ---------------- CATEGORIES (ADD, EDIT SEO, REORDER, DELETE) ----------------
 
   const renderCategoriesUI = () => {
     const selectedBefore = prepCategoryInput.value;
@@ -147,14 +224,23 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     categoriesListWrap.innerHTML = cachedCategories
-      .map(
-        (cat) => `
-        <span class="cat-chip">
-          ${escapeHtml(cat.name)} <small>(${escapeHtml(cat.group)})</small>
-          <button type="button" title="Remove category" onclick="deletePrepCategory('${cat._id}', '${escapeHtml(cat.name)}')">×</button>
-        </span>
-      `
-      )
+      .map((cat, idx) => {
+        const hasSeo = Boolean(
+          cat.seoTitle || cat.seoDescription || cat.h1 || cat.intro || cat.seoCanonical
+        );
+        const seoTag = hasSeo
+          ? ' <small style="color:#16a34a; font-weight:700;">[SEO]</small>'
+          : '';
+        return `
+          <span class="cat-chip" style="gap:6px;">
+            <span>${escapeHtml(cat.name)} <small>(${escapeHtml(cat.group)})</small>${seoTag}</span>
+            <button type="button" title="Move left / up" style="color:#1d5ba7; font-size:0.78rem;" ${idx === 0 ? 'disabled' : ''} onclick="movePrepCategory(${idx}, -1)">&#9664;</button>
+            <button type="button" title="Move right / down" style="color:#1d5ba7; font-size:0.78rem;" ${idx === cachedCategories.length - 1 ? 'disabled' : ''} onclick="movePrepCategory(${idx}, 1)">&#9654;</button>
+            <button type="button" title="Edit Category & SEO" style="color:#0f766e; font-size:0.82rem;" onclick="startEditCategory('${cat._id}')">&#9998;</button>
+            <button type="button" title="Remove category" onclick="deletePrepCategory('${cat._id}', '${escapeHtml(cat.name)}')">×</button>
+          </span>
+        `;
+      })
       .join('');
 
     prepCategoryInput.innerHTML = cachedCategories
@@ -177,6 +263,63 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
+  window.startEditCategory = (id) => {
+    const cat = cachedCategories.find((c) => String(c._id) === String(id));
+    if (!cat) return;
+    editingCatId = cat._id;
+    newCatNameInput.value = cat.name || '';
+    newCatGroupSelect.value = cat.group || 'Sheets';
+    if (catH1Input) catH1Input.value = cat.h1 || '';
+    if (catTargetKwInput) catTargetKwInput.value = cat.targetKeyword || '';
+    if (catIntroInput) catIntroInput.value = cat.intro || '';
+    if (catSeoTitleInput) catSeoTitleInput.value = cat.seoTitle || '';
+    if (catSeoDescInput) catSeoDescInput.value = cat.seoDescription || '';
+    if (catSeoCanonicalInput) catSeoCanonicalInput.value = cat.seoCanonical || '';
+
+    const fieldsBox = document.getElementById('catSeoFields');
+    if (fieldsBox) fieldsBox.style.display = 'block';
+    addCatBtn.textContent = 'Save Category';
+    if (cancelCatEditBtn) cancelCatEditBtn.style.display = 'inline-block';
+    newCatNameInput.focus();
+  };
+
+  window.movePrepCategory = async (index, delta) => {
+    const target = index + delta;
+    if (target < 0 || target >= cachedCategories.length) return;
+    const copy = [...cachedCategories];
+    const [moved] = copy.splice(index, 1);
+    copy.splice(target, 0, moved);
+    cachedCategories = copy;
+    renderCategoriesUI();
+
+    try {
+      const res = await fetch('/api/prep/categories/reorder', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-admin-password': getAdminPw()
+        },
+        body: JSON.stringify({ orderedIds: copy.map((c) => c._id) })
+      });
+      if (res.ok) {
+        cachedCategories = await res.json();
+        renderCategoriesUI();
+        catStatus.style.color = '#16a34a';
+        catStatus.textContent = 'Category order saved (synced with sidebar & footer).';
+      }
+    } catch {
+      catStatus.style.color = '#dc2626';
+      catStatus.textContent = 'Failed to save category order.';
+    }
+  };
+
+  window.jumpToCreateSheetInCategory = (slug) => {
+    resetPrepForm();
+    prepCategoryInput.value = slug;
+    prepForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    prepTitleInput.focus();
+  };
+
   addCatBtn.addEventListener('click', async () => {
     const name = newCatNameInput.value.trim();
     const group = newCatGroupSelect.value;
@@ -185,23 +328,46 @@ document.addEventListener('DOMContentLoaded', () => {
     addCatBtn.disabled = true;
     catStatus.textContent = '';
 
+    const payload = {
+      name,
+      group,
+      h1: catH1Input ? catH1Input.value.trim() : '',
+      targetKeyword: catTargetKwInput ? catTargetKwInput.value.trim() : '',
+      intro: catIntroInput ? catIntroInput.value.trim() : '',
+      seoTitle: catSeoTitleInput ? catSeoTitleInput.value.trim() : '',
+      seoDescription: catSeoDescInput ? catSeoDescInput.value.trim() : '',
+      seoCanonical: catSeoCanonicalInput ? catSeoCanonicalInput.value.trim() : ''
+    };
+
     try {
-      const res = await fetch('/api/prep/categories', {
-        method: 'POST',
+      const isEdit = Boolean(editingCatId);
+      const url = isEdit
+        ? `/api/prep/categories/${encodeURIComponent(editingCatId)}`
+        : '/api/prep/categories';
+      const res = await fetch(url, {
+        method: isEdit ? 'PUT' : 'POST',
         headers: {
           'Content-Type': 'application/json',
           'x-admin-password': getAdminPw()
         },
-        body: JSON.stringify({ name, group })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to add category');
+      if (!res.ok) throw new Error(data.message || 'Failed to save category');
 
-      newCatNameInput.value = '';
-      catStatus.style.color = '#16a34a';
-      catStatus.textContent = `Category "${data.name}" added!`;
+      resetCategoryForm();
       await loadCategories();
       prepCategoryInput.value = data.slug;
+
+      const catHref = data.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(data.slug)}`;
+      catStatus.style.color = '#16a34a';
+      catStatus.innerHTML = `
+        Category "<strong>${escapeHtml(data.name)}</strong>" ${isEdit ? 'updated' : 'added'}!
+        <button type="button" class="btn-sm btn-edit" style="margin-left:8px; padding:4px 10px;" onclick="jumpToCreateSheetInCategory('${escapeHtml(data.slug)}')">
+          + Add Sheet in "${escapeHtml(data.name)}"
+        </button>
+        <a href="${catHref}" target="_blank" style="margin-left:8px; color:#1d5ba7; text-decoration:underline;">View Page &rarr;</a>
+      `;
     } catch (err) {
       catStatus.style.color = '#dc2626';
       catStatus.textContent = err.message;
@@ -218,6 +384,7 @@ document.addEventListener('DOMContentLoaded', () => {
         headers: { 'x-admin-password': getAdminPw() }
       });
       if (res.ok) {
+        if (String(editingCatId) === String(id)) resetCategoryForm();
         catStatus.style.color = '#16a34a';
         catStatus.textContent = `Category "${name}" removed.`;
         loadCategories();
@@ -248,7 +415,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return `
           <div class="fetched-row">
             <div class="fetched-row-left">
-              <strong style="font-size:0.9rem;">${idx + 1}.${escapeHtml(p.title)}</strong>
+              <strong style="font-size:0.9rem;">${idx + 1}. ${escapeHtml(p.title)}</strong>
               <span style="font-size:0.78rem; color:#6b7280;">Topics: ${escapeHtml(topicsText)}</span>
             </div>
             <div class="fetched-row-right">
@@ -492,8 +659,11 @@ document.addEventListener('DOMContentLoaded', () => {
             title: p.title,
             topic: p.topic || 'General',
             topics: Array.isArray(p.topics) && p.topics.length ? p.topics : [p.topic || 'General'],
+            family: p.family || '',
+            subtopic: p.subtopic || '',
             difficulty: p.difficulty || 'Medium',
-            link: p.link || ''
+            link: p.link || '',
+            note: p.note || ''
           }))
         : [];
       prepLinkPasteInput.value = '';

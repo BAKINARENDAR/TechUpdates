@@ -32,14 +32,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
 
 const DEFAULT_PREP_CATEGORIES = [
   { name: 'Company Wise DSA', slug: 'company-dsa', group: 'Sheets', order: 1 },
-  { name: '20 DSA Patterns', slug: 'dsa-patterns', group: 'Sheets', order: 2 },
-  { name: 'SQL Sheet', slug: 'sql', group: 'Sheets', order: 3 },
-  { name: 'System Design', slug: 'system-design', group: 'Sheets', order: 4 },
-  { name: 'Operating Systems', slug: 'os', group: 'Core CS & AI', order: 5 },
-  { name: 'DBMS', slug: 'dbms', group: 'Core CS & AI', order: 6 },
-  { name: 'Computer Networks', slug: 'cn', group: 'Core CS & AI', order: 7 },
-  { name: 'OOPS', slug: 'oops', group: 'Core CS & AI', order: 8 },
-  { name: 'GenAI & ML', slug: 'genai-ml', group: 'Core CS & AI', order: 9 }
+  { name: 'DSA Pattern Wise', slug: 'dsa-pattern-wise', group: 'Sheets', order: 2 }
 ];
 
 const getPrepCategories = async () => {
@@ -417,7 +410,7 @@ app.get('/favicon.ico', (req, res) => {
   res.redirect(301, '/images/logo2.png?v=3');
 });
 
-// Dynamic XML Sitemap (includes static pages, clean SEO job URLs, and all Prep Hub URLs)
+// Dynamic XML Sitemap (includes static pages, category pages, clean SEO job URLs, and all Prep Hub URLs)
 app.get('/sitemap.xml', async (req, res) => {
   try {
     const staticPages = [
@@ -429,14 +422,27 @@ app.get('/sitemap.xml', async (req, res) => {
       '/privacy.html'
     ];
 
-    const [jobs, prepItems] = await Promise.all([
+    const [jobs, prepItems, prepCategories] = await Promise.all([
       Job.find({}, '_id title company updatedAt createdAt').sort({ _id: -1 }).limit(40000).lean(),
-      PrepItem.find({}, 'slug updatedAt createdAt').sort({ order: 1, _id: -1 }).limit(9000).lean()
+      PrepItem.find({}, 'slug updatedAt createdAt').sort({ order: 1, _id: -1 }).limit(9000).lean(),
+      PrepCategory.find({}, 'slug updatedAt').sort({ order: 1, createdAt: 1 }).lean()
     ]);
 
     const staticUrls = staticPages.map(
       (page) => `  <url>\n    <loc>${BASE_URL}${page}</loc>\n  </url>`
     );
+
+    const categoryUrls = prepCategories
+      .filter((cat) => cat.slug && cat.slug !== 'company-dsa')
+      .map((cat) => {
+        const loc = escapeXml(`${BASE_URL}/prep?category=${encodeURIComponent(cat.slug)}`);
+        const parsedDate = cat.updatedAt ? new Date(cat.updatedAt) : null;
+        const lastmod =
+          parsedDate && !isNaN(parsedDate.getTime())
+            ? `\n    <lastmod>${parsedDate.toISOString().split('T')[0]}</lastmod>`
+            : '';
+        return `  <url>\n    <loc>${loc}</loc>${lastmod}\n  </url>`;
+      });
 
     const jobUrls = jobs.map((job) => {
       const loc = escapeXml(`${BASE_URL}/job/${createJobSlug(job)}`);
@@ -465,6 +471,7 @@ app.get('/sitemap.xml', async (req, res) => {
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
       ...staticUrls,
+      ...categoryUrls,
       ...prepUrls,
       ...jobUrls
     ].join('\n')}\n</urlset>`;
@@ -488,7 +495,7 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-// Prep Hub Main Page (Instant Hydration + Crawl-Ready SEO)
+// Prep Hub Main Page (Dynamic Per-Category SSR SEO + Instant Hydration)
 app.get('/prep', async (req, res) => {
   try {
     const templatePath = path.join(__dirname, 'public', 'prep.html');
@@ -504,6 +511,27 @@ app.get('/prep', async (req, res) => {
         .lean(),
       Job.distinct('company')
     ]);
+
+    const requestedCat = String(req.query.category || 'company-dsa').trim().toLowerCase();
+    const activeCatObj =
+      requestedCat === 'all'
+        ? null
+        : categories.find((c) => c.slug === requestedCat) || categories[0] || null;
+
+    const ssrH1 = activeCatObj ? activeCatObj.h1 || activeCatObj.name : 'All Prep Sheets';
+    const ssrIntro = activeCatObj ? activeCatObj.intro || '' : '';
+    const ssrTitle = activeCatObj
+      ? activeCatObj.seoTitle || `${activeCatObj.name} | TechUpdates`
+      : 'Prep Hub | TechUpdates';
+    const ssrDesc = activeCatObj
+      ? activeCatObj.seoDescription || `${activeCatObj.name} | TechUpdates`
+      : 'TechUpdates Prep Hub';
+    const ssrCanonical = activeCatObj
+      ? activeCatObj.seoCanonical ||
+        (activeCatObj.slug === 'company-dsa'
+          ? `${BASE_URL}/prep`
+          : `${BASE_URL}/prep?category=${encodeURIComponent(activeCatObj.slug)}`)
+      : `${BASE_URL}/prep?category=all`;
 
     const normalizedActive = activeJobCompanies
       .map((c) => String(c || '').trim().toLowerCase())
@@ -535,7 +563,12 @@ app.get('/prep', async (req, res) => {
       };
     });
 
-    const ssrLinks = formattedItems
+    const visibleItems =
+      requestedCat === 'all' || !activeCatObj
+        ? formattedItems
+        : formattedItems.filter((item) => item.category === activeCatObj.slug);
+
+    const ssrLinks = visibleItems
       .map(
         (item) =>
           `<a href="/prep/${escapeHtml(item.slug)}" class="prep-card prep-ssr-only"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary || '')}</p></a>`
@@ -547,11 +580,41 @@ app.get('/prep', async (req, res) => {
       items: formattedItems
     })};</script>`;
 
-    let html = rawHtml.replace(
-      /<!-- SSR_HUB_START -->[\s\S]*?<!-- SSR_HUB_END -->/,
-      () => `<!-- SSR_HUB_START -->${ssrLinks}<!-- SSR_HUB_END -->`
-    );
-    html = html.replace('<!-- PREP_INITIAL_DATA -->', () => initialScript);
+    const seoHeadTags = `
+  <meta name="description" content="${escapeHtml(ssrDesc)}" />
+  <link rel="canonical" href="${escapeHtml(ssrCanonical)}" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="TechUpdates" />
+  <meta property="og:title" content="${escapeHtml(ssrTitle)}" />
+  <meta property="og:description" content="${escapeHtml(ssrDesc)}" />
+  <meta property="og:url" content="${escapeHtml(ssrCanonical)}" />
+  <meta property="og:image" content="${BASE_URL}/images/logo2.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="${escapeHtml(ssrTitle)}" />
+  <meta name="twitter:description" content="${escapeHtml(ssrDesc)}" />
+</head>`;
+
+    let html = rawHtml
+      .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(ssrTitle)}</title>`)
+      .replace(/<meta\s+name=["']description["'][^>]*>\s*/gi, '')
+      .replace(/<link\s+rel=["']canonical["'][^>]*>\s*/gi, '')
+      .replace(/<meta\s+property=["']og:(?:type|site_name|title|description|url|image)["'][^>]*>\s*/gi, '')
+      .replace(/<meta\s+name=["']twitter:(?:card|title|description)["'][^>]*>\s*/gi, '')
+      .replace('</head>', () => seoHeadTags)
+      .replace(
+        /<h1\b[^>]*\bid=["']prepHeading["'][^>]*>[\s\S]*?<\/h1>/i,
+        () => `<h1 class="prep-page-title" id="prepHeading">${escapeHtml(ssrH1)}</h1>`
+      )
+      .replace(
+        /<p\b[^>]*\bid=["']prepSubtitle["'][^>]*>[\s\S]*?<\/p>/i,
+        () =>
+          `<p class="prep-page-subtitle" id="prepSubtitle"${ssrIntro ? '' : ' style="display:none;"'}>${escapeHtml(ssrIntro)}</p>`
+      )
+      .replace(
+        /<!-- SSR_HUB_START -->[\s\S]*?<!-- SSR_HUB_END -->/,
+        () => `<!-- SSR_HUB_START -->${ssrLinks}<!-- SSR_HUB_END -->`
+      )
+      .replace('<!-- PREP_INITIAL_DATA -->', () => initialScript);
 
     res.set('Cache-Control', 'no-cache');
     res.send(html);

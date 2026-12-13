@@ -9,7 +9,13 @@ const prepCategorySchema = new mongoose.Schema(
       enum: ['Sheets', 'Core CS & AI', 'Other'],
       default: 'Sheets'
     },
-    order: { type: Number, default: 100 }
+    order: { type: Number, default: 100 },
+    seoTitle: { type: String, default: '', trim: true },
+    seoDescription: { type: String, default: '', trim: true },
+    seoCanonical: { type: String, default: '', trim: true },
+    h1: { type: String, default: '', trim: true },
+    intro: { type: String, default: '', trim: true },
+    targetKeyword: { type: String, default: '', trim: true }
   },
   { timestamps: true }
 );

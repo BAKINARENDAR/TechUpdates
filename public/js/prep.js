@@ -16,6 +16,7 @@
 
   const SOLVED_KEY = 'techupdates_prep_solved_v1';
   const STREAK_KEY = 'techupdates_prep_streak_v1';
+  const SITE_ORIGIN = 'https://techupdates.me';
 
   let categories = [];
   let allItems = [];
@@ -45,6 +46,62 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+
+  const setMetaTag = (attrName, attrValue, content) => {
+    let el = document.querySelector(`meta[${attrName}="${attrValue}"]`);
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute(attrName, attrValue);
+      document.head.appendChild(el);
+    }
+    el.setAttribute('content', content);
+  };
+
+  const setCanonicalUrl = (href) => {
+    let link = document.querySelector('link[rel="canonical"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.setAttribute('rel', 'canonical');
+      document.head.appendChild(link);
+    }
+    link.setAttribute('href', href);
+  };
+
+  const applyCategorySeo = (catObj) => {
+    const isAll = activeCategory === 'all' || !catObj;
+
+    const canonical = isAll
+      ? `${SITE_ORIGIN}/prep?category=all`
+      : catObj.seoCanonical ||
+        (catObj.slug === 'company-dsa'
+          ? `${SITE_ORIGIN}/prep`
+          : `${SITE_ORIGIN}/prep?category=${encodeURIComponent(catObj.slug)}`);
+
+    const h1 = isAll ? 'All Prep Sheets' : catObj.h1 || catObj.name;
+    const intro = isAll ? '' : catObj.intro || '';
+    const seoTitle = isAll
+      ? 'Prep Hub | TechUpdates'
+      : catObj.seoTitle || `${catObj.name} | TechUpdates`;
+    const seoDescription = isAll
+      ? 'TechUpdates Prep Hub'
+      : catObj.seoDescription || `${catObj.name} | TechUpdates`;
+
+    prepHeading.textContent = h1;
+    prepSubtitle.textContent = intro;
+    prepSubtitle.style.display = intro ? '' : 'none';
+    document.title = seoTitle;
+
+    setMetaTag('name', 'description', seoDescription);
+    setCanonicalUrl(canonical);
+    setMetaTag('property', 'og:type', 'website');
+    setMetaTag('property', 'og:site_name', 'TechUpdates');
+    setMetaTag('property', 'og:title', seoTitle);
+    setMetaTag('property', 'og:description', seoDescription);
+    setMetaTag('property', 'og:url', canonical);
+    setMetaTag('name', 'twitter:card', 'summary');
+    setMetaTag('name', 'twitter:title', seoTitle);
+    setMetaTag('name', 'twitter:description', seoDescription);
+  };
 
   const getSolvedSet = () => {
     try {
@@ -187,14 +244,8 @@
   };
 
   const renderView = () => {
-    const catObj = categories.find((c) => c.slug === activeCategory);
-    if (activeCategory === 'all') {
-      prepHeading.textContent = 'All Prep Resources (2026-27)';
-      prepSubtitle.textContent = 'Browse every company sheet, DSA pattern, and CS subject on TechUpdates.';
-    } else if (catObj) {
-      prepHeading.textContent = `${catObj.name} (2026-27)`;
-      prepSubtitle.textContent = `Practice curated ${catObj.name} questions and track your progress.`;
-    }
+    const catObj = categories.find((c) => c.slug === activeCategory) || null;
+    applyCategorySeo(catObj);
 
     const solvedSet = getSolvedSet();
     const q = (searchInput.value || '').trim().toLowerCase();
@@ -236,7 +287,6 @@
 
   searchInput.addEventListener('input', renderView);
 
-  // Keep progress counts fresh when returning via browser Back button
   window.addEventListener('pageshow', () => {
     if (allItems.length) {
       updateOverallProgress();
@@ -244,7 +294,6 @@
     }
   });
 
-  // Instant zero-flash render from server-embedded data
   const boot = window.__PREP_INITIAL_DATA__;
   if (boot && Array.isArray(boot.categories) && Array.isArray(boot.items)) {
     hydrateAndRender(boot.categories, boot.items);
