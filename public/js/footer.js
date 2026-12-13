@@ -50,7 +50,7 @@
     {
       title: 'Email Us',
       href: 'mailto:bakinarendar@gmail.com',
-      img: '/images/gmail.png',
+      img: '/images/email.png',
       external: false
     }
   ];
