@@ -903,10 +903,77 @@ a {
   border-radius: 9px;
   font-weight: 700;
   font-size: 0.96rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, transform 0.15s;
 }
 
 .btn-apply:hover {
   background: var(--orange-hover);
+  transform: translateY(-1px);
+}
+
+/* Community CTA Box on Job Detail Page */
+.community-box {
+  margin-top: 20px;
+  background: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 20px 24px;
+}
+
+.community-header h3 {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--dark);
+  margin-bottom: 4px;
+}
+
+.community-header p {
+  font-size: 0.88rem;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+.community-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.btn-community {
+  color: #ffffff !important;
+  padding: 11px 16px;
+  border-radius: 9px;
+  font-weight: 700;
+  font-size: 0.9rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transition: opacity 0.2s, transform 0.15s;
+}
+
+.btn-community:hover {
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.btn-whatsapp {
+  background: #16a34a;
+}
+
+.btn-telegram {
+  background: #0088cc;
+}
+
+.btn-youtube {
+  background: #dc2626;
+}
+
+.btn-linkedin {
+  background: #0a66c2;
 }
 
 /* Responsive */
@@ -1054,6 +1121,12 @@ a {
   }
   .detail-card {
     padding: 22px 18px;
+  }
+  .community-box {
+    padding: 18px 16px;
+  }
+  .community-actions {
+    grid-template-columns: 1fr;
   }
   .jobs-grid {
     grid-template-columns: 1fr;

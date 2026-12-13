@@ -2,6 +2,15 @@ const jobsContainer = document.getElementById('jobsContainer');
 const searchInput = document.getElementById('searchInput');
 const searchBtn = document.getElementById('searchBtn');
 
+const createJobSlug = (job) => {
+  const raw = `${job.company || ''} ${job.title || ''}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  return raw ? `${raw}-${job._id}` : String(job._id);
+};
+
 const formatDate = (dateStr) => {
   const date = new Date(dateStr);
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -29,6 +38,8 @@ const loadJobs = async (query = '') => {
           ? `<p class="job-snippet">${job.content}</p>`
           : '';
 
+        const jobUrl = `/job/${createJobSlug(job)}`;
+
         return `
           <article class="job-card">
             <div>
@@ -45,7 +56,7 @@ const loadJobs = async (query = '') => {
               </div>
               ${snippetHtml}
             </div>
-            <a href="/job?id=${job._id}" class="btn-primary">View Details &amp; Apply &rarr;</a>
+            <a href="${jobUrl}" class="btn-primary">View Details &amp; Apply &rarr;</a>
           </article>
         `;
       })

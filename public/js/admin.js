@@ -38,6 +38,15 @@ let editingJobId = null;
 let cachedJobs = [];
 let trafficChart = null;
 
+const createJobSlug = (job) => {
+  const raw = `${job.company || ''} ${job.title || ''}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  return raw ? `${raw}-${job._id}` : String(job._id);
+};
+
 const getISTDateKey = (offsetDays = 0) => {
   const now = new Date(Date.now() + offsetDays * 86400000);
   return new Intl.DateTimeFormat('en-CA', {
@@ -164,7 +173,7 @@ const renderJobsList = () => {
 
   adminJobsList.innerHTML = cachedJobs
     .map((job) => {
-      const shareUrl = `${window.location.origin}/job?id=${job._id}`;
+      const shareUrl = `${window.location.origin}/job/${createJobSlug(job)}`;
       return `
         <div class="admin-job-item">
           <div>
@@ -258,7 +267,100 @@ if (cancelEditBtn) {
   });
 }
 
-// Paste-to-autofill
+// Smart Paste-to-Autofill (supports emojis, labeled lines, "Company | Role", and headlines)
+const parsePastedJobMatter = (text) => {
+  const isIgnoredUrl = (url) =>
+    /(whatsapp\.com|wa\.me|t\.me|telegram\.(?:me|org|dog)|youtube\.com|youtu\.be|instagram\.com|techupdates\.me|techupdatesprep\.blogspot\.com|linkedin\.com\/in\/bakinarendar)/i.test(
+      url
+    );
+
+  const cleanUrl = (url) => url.replace(/[.,;)>\]"']+$/, '');
+
+  const stripDecor = (line) =>
+    line
+      .replace(/^[\s\p{Emoji}\p{Extended_Pictographic}\uFE0F\u200D•▪▫▸►▻➤➢➔➜\-*#_=|>]+/gu, '')
+      .replace(/\*/g, '')
+      .trim();
+
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  let company = '';
+  let title = '';
+  let location = '';
+  let applyLink = '';
+
+  for (let i = 0; i < lines.length; i++) {
+    const cleanLine = stripDecor(lines[i]);
+
+    if (!company) {
+      const m = cleanLine.match(
+        /^(?:company(?:\s*name)?|organization|organisation|employer|hiring\s*company)\s*[:\-–—]\s*(.+)$/i
+      );
+      if (m) company = m[1].trim();
+    }
+
+    if (!title) {
+      const m = cleanLine.match(
+        /^(?:job\s*title|job\s*role|role|title|position|profile|designation|opening)\s*[:\-–—]\s*(.+)$/i
+      );
+      if (m) title = m[1].trim();
+    }
+
+    if (!location) {
+      const m = cleanLine.match(
+        /^(?:(?:job|work)\s*)?locations?\s*[:\-–—]\s*(.+)$/i
+      );
+      if (m) location = m[1].trim();
+    }
+
+    if (
+      !applyLink &&
+      /^(?:apply(?:\s*now|\s*here|\s*link)?|direct\s*apply(?:\s*link)?|official\s*apply(?:\s*link)?|application\s*link|registration\s*link)\b/i.test(
+        cleanLine
+      )
+    ) {
+      const sameLineUrl = lines[i].match(/https?:\/\/[^\s<>"')]+/i);
+      const nextLineUrl = lines[i + 1] ? lines[i + 1].match(/https?:\/\/[^\s<>"')]+/i) : null;
+      const candidate = sameLineUrl
+        ? cleanUrl(sameLineUrl[0])
+        : nextLineUrl
+          ? cleanUrl(nextLineUrl[0])
+          : '';
+      if (candidate && !isIgnoredUrl(candidate)) {
+        applyLink = candidate;
+      }
+    }
+  }
+
+  // Fallback 1: "Company | Job Title" on line 1
+  if ((!company || !title) && lines.length > 0 && lines[0].includes('|')) {
+    const [comp, role] = stripDecor(lines[0]).split('|').map((s) => s.trim());
+    if (!company && comp) company = comp;
+    if (!title && role) title = role;
+  }
+
+  // Fallback 2: Headline like "Bank of America is Hiring New Grad Software Engineers"
+  if ((!company || !title) && lines.length > 0) {
+    const headline = stripDecor(lines[0]);
+    const m = headline.match(/^(.+?)\s+(?:is\s+)?hiring\s+(?:for\s+)?(.+?)(?:\s*[!|].*)?$/i);
+    if (m) {
+      if (!company) company = m[1].trim();
+      if (!title) title = m[2].trim();
+    }
+  }
+
+  // Fallback 3: First non-social URL anywhere in the text
+  if (!applyLink) {
+    const allUrls = (text.match(/https?:\/\/[^\s<>"')]+/gi) || []).map(cleanUrl);
+    applyLink = allUrls.find((u) => !isIgnoredUrl(u)) || '';
+  }
+
+  return { company, title, location, applyLink };
+};
+
 contentInput.addEventListener('input', () => {
   if (editingJobId) return;
   const text = contentInput.value;
@@ -271,21 +373,11 @@ contentInput.addEventListener('input', () => {
     return;
   }
 
-  const urls = text.match(/(https?:\/\/[^\s]+)/gi) || [];
-  const jobUrl = urls.find((u) => !/whatsapp\.com/i.test(u));
-  applyLinkInput.value = jobUrl || '';
-
-  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  if (lines.length > 0 && lines[0].includes('|')) {
-    const [comp, role] = lines[0].split('|').map((s) => s.trim());
-    companyInput.value = comp || '';
-    titleInput.value = role || '';
-  }
-
-  const locLine = lines.find((l) => /^location\s*:/i.test(l));
-  if (locLine) {
-    locationInput.value = locLine.replace(/^location\s*:/i, '').trim();
-  }
+  const parsed = parsePastedJobMatter(text);
+  companyInput.value = parsed.company;
+  titleInput.value = parsed.title;
+  locationInput.value = parsed.location;
+  applyLinkInput.value = parsed.applyLink;
 });
 
 copyDirectLinkBtn.addEventListener('click', () => {
@@ -331,7 +423,12 @@ jobForm.addEventListener('submit', async (e) => {
       throw new Error(data.message || (isEditing ? 'Failed to update job' : 'Failed to publish job'));
     }
 
-    const directUrl = `${window.location.origin}/job?id=${data._id || editingJobId}`;
+    const slugJob = {
+      _id: data._id || editingJobId,
+      company: data.company || companyInput.value.trim(),
+      title: data.title || titleInput.value.trim()
+    };
+    const directUrl = `${window.location.origin}/job/${createJobSlug(slugJob)}`;
     directJobLink.value = directUrl;
     shareLinkBox.style.display = 'block';
 

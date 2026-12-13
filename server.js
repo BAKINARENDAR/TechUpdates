@@ -1,11 +1,14 @@
 require('dotenv').config();
 const express = require('express');
+const fs = require('fs');
 const path = require('path');
+const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 const jobRoutes = require('./routes/jobRoutes');
 const Job = require('./models/Job');
 
 const app = express();
+const BASE_URL = 'https://techupdates.me';
 
 connectDB();
 
@@ -24,15 +27,263 @@ app.use(express.static(path.join(__dirname, 'public'), {
   }
 }));
 
+const createJobSlug = (job) => {
+  const raw = `${job.company || ''} ${job.title || ''}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 80);
+  return raw ? `${raw}-${job._id}` : String(job._id);
+};
+
+const extractIdFromSlug = (slug) => {
+  const match = String(slug || '').match(/([a-f0-9]{24})$/i);
+  return match ? match[1] : null;
+};
+
+const escapeXml = (str) =>
+  String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+
+const escapeHtml = (str) =>
+  String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const cleanJobContent = (rawContent, applyLink = '') => {
+  const normalizedApply = String(applyLink || '').trim().replace(/\/+$/, '').toLowerCase();
+  const lines = String(rawContent || '').split(/\r?\n/);
+  const result = [];
+  let skipNextStandaloneUrl = false;
+
+  const stripDecor = (line) =>
+    line
+      .replace(/^[\s\p{Emoji}\p{Extended_Pictographic}\uFE0F\u200D•▪▫▸►▻➤➢➔➜\-*#_=|>]+/gu, '')
+      .replace(/\*/g, '')
+      .trim();
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    const cleaned = stripDecor(trimmed);
+
+    if (!trimmed) {
+      result.push('');
+      continue;
+    }
+
+    if (skipNextStandaloneUrl && /^https?:\/\/\S+$/i.test(trimmed)) {
+      skipNextStandaloneUrl = false;
+      continue;
+    }
+    if (skipNextStandaloneUrl) {
+      skipNextStandaloneUrl = false;
+    }
+
+    const lowerTrimmed = trimmed.replace(/\/+$/, '').toLowerCase();
+    if (normalizedApply && lowerTrimmed.includes(normalizedApply)) {
+      continue;
+    }
+
+    if (
+      /^(?:apply(?:\s*now|\s*here|\s*link)?|direct\s*apply(?:\s*link)?|official\s*apply(?:\s*link)?|application\s*link|registration\s*link)\s*[:\-–—]?\s*(?:https?:\/\/\S+)?$/i.test(
+        cleaned
+      )
+    ) {
+      if (!/https?:\/\//i.test(cleaned)) {
+        skipNextStandaloneUrl = true;
+      }
+      continue;
+    }
+
+    if (
+      /^(?:join|follow|subscribe)\s+(?:techupdates|our\s+(?:whatsapp|telegram|youtube|linkedin|community))/i.test(
+        cleaned
+      ) ||
+      /join\s+techupdates\s+for\s+more/i.test(cleaned)
+    ) {
+      continue;
+    }
+
+    if (
+      /(?:whatsapp\.com\/channel|chat\.whatsapp\.com|t\.me\/techupdates|youtube\.com\/@techupdates|linkedin\.com\/in\/bakinarendar)/i.test(
+        trimmed
+      ) ||
+      /^(?:whatsapp|telegram|youtube|linkedin)(?:\s*channel)?\s*[:\-–—]\s*https?:\/\//i.test(cleaned)
+    ) {
+      continue;
+    }
+
+    result.push(rawLine);
+  }
+
+  return result
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+};
+
+const buildJobPostingSchema = (job, canonicalUrl, cleanContent) => {
+  const created =
+    job.createdAt ||
+    (job._id && typeof job._id.getTimestamp === 'function' ? job._id.getTimestamp() : new Date());
+  const postedDateObj = new Date(created);
+  const validThroughObj = new Date(postedDateObj.getTime() + 45 * 86400000);
+
+  const datePosted = postedDateObj.toISOString().split('T')[0];
+  const validThrough = `${validThroughObj.toISOString().split('T')[0]}T23:59:59+05:30`;
+
+  const htmlDescription = cleanContent
+    .split(/\n{2,}/)
+    .map((block) => `<p>${escapeHtml(block).replace(/\n/g, '<br>')}</p>`)
+    .join('');
+
+  const locationStr = String(job.location || 'India').trim();
+  const isRemote = /\b(remote|work from home|wfh)\b/i.test(locationStr);
+  const isIntern = /\bintern(ship)?\b/i.test(`${job.title} ${cleanContent}`);
+
+  const primaryCity = locationStr
+    .replace(/\(.*?\)/g, '')
+    .split(/[,/|]+/)
+    .map((s) => s.trim())
+    .find((s) => s && !/^(remote|wfh|work from home|multiple locations?)$/i.test(s));
+
+  const schema = {
+    '@context': 'https://schema.org/',
+    '@type': 'JobPosting',
+    title: job.title,
+    description: htmlDescription || `<p>${escapeHtml(job.title)} at ${escapeHtml(job.company)}</p>`,
+    datePosted,
+    validThrough,
+    employmentType: isIntern ? 'INTERN' : 'FULL_TIME',
+    directApply: false,
+    url: canonicalUrl,
+    hiringOrganization: {
+      '@type': 'Organization',
+      name: job.company,
+      ...(job.companyImage ? { logo: `${BASE_URL}/api/jobs/${job._id}/image` } : {})
+    }
+  };
+
+  if (primaryCity) {
+    schema.jobLocation = {
+      '@type': 'Place',
+      address: {
+        '@type': 'PostalAddress',
+        addressLocality: primaryCity,
+        addressCountry: 'IN'
+      }
+    };
+  }
+
+  if (isRemote || !primaryCity) {
+    schema.jobLocationType = 'TELECOMMUTE';
+    schema.applicantLocationRequirements = {
+      '@type': 'Country',
+      name: 'India'
+    };
+  }
+
+  return schema;
+};
+
+const renderJobPage = async (req, res, job) => {
+  const templatePath = path.join(__dirname, 'public', 'job.html');
+  let html = await fs.promises.readFile(templatePath, 'utf8');
+
+  if (!job) {
+    html = html.replace(
+      '</head>',
+      '  <meta name="robots" content="noindex" />\n</head>'
+    );
+    res.status(404).set('Cache-Control', 'no-cache').send(html);
+    return;
+  }
+
+  const slug = createJobSlug(job);
+  const canonicalUrl = `${BASE_URL}/job/${slug}`;
+  const cleanedContent = cleanJobContent(job.content, job.applyLink);
+  const pageTitle = `${job.company} Hiring ${job.title} (${job.location || 'India'}) | TechUpdates`;
+  const plainSnippet = cleanedContent.replace(/\s+/g, ' ').trim();
+  const metaDesc = (
+    plainSnippet ||
+    `Apply for ${job.title} at ${job.company} (${job.location || 'India'}). Check eligibility, skills, and official apply link on TechUpdates.`
+  ).slice(0, 158);
+  const ogImage = job.companyImage
+    ? `${BASE_URL}/api/jobs/${job._id}/image`
+    : `${BASE_URL}/images/logo2.png`;
+
+  const schemaJson = JSON.stringify(
+    buildJobPostingSchema(job, canonicalUrl, cleanedContent)
+  ).replace(/</g, '\\u003c');
+
+  const seoHeadTags = `
+  <meta name="description" content="${escapeHtml(metaDesc)}" />
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="TechUpdates" />
+  <meta property="og:title" content="${escapeHtml(pageTitle)}" />
+  <meta property="og:description" content="${escapeHtml(metaDesc)}" />
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:image" content="${escapeHtml(ogImage)}" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="${escapeHtml(pageTitle)}" />
+  <meta name="twitter:description" content="${escapeHtml(metaDesc)}" />
+  <meta name="twitter:image" content="${escapeHtml(ogImage)}" />
+  <script type="application/ld+json">${schemaJson}</script>
+</head>`;
+
+  const postedDate = new Date(job.createdAt).toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  });
+
+  const ssrLogo = job.companyImage
+    ? `<div class="detail-logo-wrap"><img src="/api/jobs/${job._id}/image" alt="${escapeHtml(job.company)}" /></div>`
+    : '';
+
+  const ssrDetailMarkup = `<div id="jobDetailContainer" class="detail-card">
+      ${ssrLogo}
+      <div class="detail-header">
+        <h1 style="font-size: 1.65rem; margin-bottom: 6px;">${escapeHtml(job.title)}</h1>
+        <p style="color: #1d5ba7; font-weight: 700;">${escapeHtml(job.company)} &bull; ${escapeHtml(job.location || 'India / Remote')}</p>
+        <p style="font-size: 0.85rem; color: #6b7280; margin-top: 4px;">Posted on ${escapeHtml(postedDate)}</p>
+      </div>
+      <div class="detail-content">${escapeHtml(cleanedContent)}</div>
+      <div class="apply-box">
+        <p style="font-weight: 600;">Ready to apply for this role at ${escapeHtml(job.company)}?</p>
+        <a id="applyNowBtn" href="${escapeHtml(job.applyLink)}" target="_blank" rel="noopener noreferrer" class="btn-apply">
+          Apply Now &rarr;
+        </a>
+      </div>
+    </div>`;
+
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`);
+  html = html.replace('</head>', () => seoHeadTags);
+  html = html.replace(
+    /<div id="jobDetailContainer" class="detail-card">[\s\S]*?<\/div>/i,
+    () => ssrDetailMarkup
+  );
+
+  res.set('Cache-Control', 'no-cache');
+  res.send(html);
+};
+
 // Redirect default browser favicon requests to logo2.png
 app.get('/favicon.ico', (req, res) => {
   res.redirect(301, '/images/logo2.png?v=3');
 });
 
-// Dynamic XML Sitemap
+// Dynamic XML Sitemap (uses clean SEO job URLs)
 app.get('/sitemap.xml', async (req, res) => {
   try {
-    const baseUrl = 'https://techupdates.me';
     const staticPages = [
       '/',
       '/jobs.html',
@@ -41,25 +292,17 @@ app.get('/sitemap.xml', async (req, res) => {
       '/privacy.html'
     ];
 
-    const jobs = await Job.find({}, '_id updatedAt createdAt')
+    const jobs = await Job.find({}, '_id title company updatedAt createdAt')
       .sort({ _id: -1 })
       .limit(49990)
       .lean();
 
-    const escapeXml = (str) =>
-      String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&apos;');
-
     const staticUrls = staticPages.map(
-      (page) => `  <url>\n    <loc>${baseUrl}${page}</loc>\n  </url>`
+      (page) => `  <url>\n    <loc>${BASE_URL}${page}</loc>\n  </url>`
     );
 
     const jobUrls = jobs.map((job) => {
-      const loc = escapeXml(`${baseUrl}/job?id=${job._id}`);
+      const loc = escapeXml(`${BASE_URL}/job/${createJobSlug(job)}`);
       const rawDate =
         job.updatedAt ||
         job.createdAt ||
@@ -92,9 +335,52 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-app.get('/job', (req, res) => {
-  res.set('Cache-Control', 'no-cache');
-  res.sendFile(path.join(__dirname, 'public', 'job.html'));
+// Legacy /job?id=... URL -> 301 redirect to clean /job/company-role-id URL
+app.get('/job', async (req, res) => {
+  try {
+    const id = String(req.query.id || '').trim();
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      const job = await Job.findById(id).select('_id title company').lean();
+      if (job) {
+        return res.redirect(301, `/job/${createJobSlug(job)}`);
+      }
+    }
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'job.html'));
+  } catch (err) {
+    console.error('GET /job error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'job.html'));
+  }
+});
+
+// Clean SEO Job Route with Server-Side Meta Tags & JobPosting Schema
+app.get('/job/:slug', async (req, res) => {
+  try {
+    const id = extractIdFromSlug(req.params.slug);
+    if (!id || !mongoose.Types.ObjectId.isValid(id)) {
+      return renderJobPage(req, res, null);
+    }
+
+    const job = await Job.findById(id)
+      .select('title company location content applyLink companyImage createdAt updatedAt')
+      .lean();
+
+    if (!job) {
+      return renderJobPage(req, res, null);
+    }
+
+    const canonicalSlug = createJobSlug(job);
+    if (req.params.slug !== canonicalSlug) {
+      return res.redirect(301, `/job/${canonicalSlug}`);
+    }
+
+    await renderJobPage(req, res, job);
+  } catch (err) {
+    console.error('GET /job/:slug error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'job.html'));
+  }
 });
 
 const PORT = process.env.PORT || 5000;
