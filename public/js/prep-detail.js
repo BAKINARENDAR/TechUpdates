@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded', async () => {
+(() => {
   const prepApp = document.getElementById('prepApp');
   const closeSidebarBtn = document.getElementById('closeSidebarBtn');
   const openSidebarBtn = document.getElementById('openSidebarBtn');
@@ -197,28 +197,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     return pages;
   };
 
-  const slugMatch = window.location.pathname.match(/\/prep\/([^/?#]+)/i);
-  const slug = slugMatch ? decodeURIComponent(slugMatch[1]) : '';
+  const renderDetail = (categories, item) => {
+    const safeCats = Array.isArray(categories) ? categories : [];
 
-  if (!slug) {
-    main.innerHTML = '<p>Invalid prep link. <a href="/prep" style="color:#1d5ba7;">Back to Prep Hub</a></p>';
-    return;
-  }
+    if (!item) {
+      renderSidebar(safeCats, '');
+      main.innerHTML =
+        '<div class="guide-card"><p>Prep resource not found. <a href="/prep" style="color:#1d5ba7; text-decoration:underline;">Return to Prep Hub</a></p></div>';
+      document.documentElement.classList.remove('js-boot');
+      return;
+    }
 
-  try {
-    const [catRes, itemRes] = await Promise.all([
-      fetch('/api/prep/categories'),
-      fetch(`/api/prep/${encodeURIComponent(slug)}`)
-    ]);
-
-    const categories = catRes.ok ? await catRes.json() : [];
-    if (!itemRes.ok) throw new Error('Not found');
-    const item = await itemRes.json();
-
-    renderSidebar(Array.isArray(categories) ? categories : [], item.category);
+    renderSidebar(safeCats, item.category);
     document.title = `${item.title} | TechUpdates Prep Hub`;
 
-    const catObj = (Array.isArray(categories) ? categories : []).find((c) => c.slug === item.category);
+    const catObj = safeCats.find((c) => c.slug === item.category);
     const backLabel =
       item.category === 'company-dsa'
         ? 'All companies'
@@ -234,7 +227,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const medTotal = problems.filter((p) => p.difficulty === 'Medium').length;
     const hardTotal = problems.filter((p) => p.difficulty === 'Hard').length;
 
-    // Collect all topics with counts
     const topicCounts = {};
     problems.forEach((p) => {
       const list = Array.isArray(p.topics) && p.topics.length ? p.topics : [p.topic || 'General'];
@@ -567,8 +559,27 @@ document.addEventListener('DOMContentLoaded', async () => {
       updateProgressUI();
       renderRows();
     }
-  } catch {
-    main.innerHTML =
-      '<div class="guide-card"><p>Prep resource not found. <a href="/prep" style="color:#1d5ba7; text-decoration:underline;">Return to Prep Hub</a></p></div>';
+
+    document.documentElement.classList.remove('js-boot');
+  };
+
+  // Instant zero-flash render from server-embedded data
+  const boot = window.__PREP_INITIAL_DATA__;
+  if (boot && Array.isArray(boot.categories)) {
+    renderDetail(boot.categories, boot.item);
+  } else {
+    const slugMatch = window.location.pathname.match(/\/prep\/([^/?#]+)/i);
+    const slug = slugMatch ? decodeURIComponent(slugMatch[1]) : '';
+    if (!slug) {
+      renderDetail([], null);
+      return;
+    }
+    Promise.all([fetch('/api/prep/categories'), fetch(`/api/prep/${encodeURIComponent(slug)}`)])
+      .then(async ([catRes, itemRes]) => {
+        const cats = catRes.ok ? await catRes.json() : [];
+        const item = itemRes.ok ? await itemRes.json() : null;
+        renderDetail(cats, item);
+      })
+      .catch(() => renderDetail([], null));
   }
-});
+})();

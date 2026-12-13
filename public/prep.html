@@ -12,6 +12,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=6" />
   <link rel="stylesheet" href="/css/prep.css?v=2" />
+  <script>document.documentElement.classList.add('js-boot');</script>
+  <style>.js-boot .prep-ssr-only { display: none !important; }</style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
 </head>
 <body class="prep-page-body">
@@ -33,9 +35,7 @@
         </button>
       </div>
 
-      <div class="sidebar-scroll" id="dynamicSidebarNav">
-        <p style="padding:12px; color:#6b7280; font-size:0.86rem;">Loading categories...</p>
-      </div>
+      <div class="sidebar-scroll" id="dynamicSidebarNav"></div>
 
       <div class="sidebar-footer">
         <a href="/jobs.html" class="sidebar-link" style="background:#fff7ed; color:#c2410c; font-weight:700;">
@@ -72,7 +72,7 @@
         <p class="prep-page-subtitle" id="prepSubtitle">Practice real coding interview questions asked by top tech companies.</p>
 
         <div class="stats-banner-card">
-          <div style="font-size:0.94rem; font-weight:700; color:var(--dark);" id="hubSheetCount">Loading sheets...</div>
+          <div style="font-size:0.94rem; font-weight:700; color:var(--dark);" id="hubSheetCount">&nbsp;</div>
           <div class="progress-inline-box">
             <div class="progress-top">
               <strong id="overallProgressText">0 / 0 Solved</strong>
@@ -95,7 +95,7 @@
         </div>
 
         <div id="prepGrid" class="prep-grid">
-          <!-- SSR_HUB_START --><p>Loading sheets...</p><!-- SSR_HUB_END -->
+          <!-- SSR_HUB_START --><!-- SSR_HUB_END -->
         </div>
       </main>
 
@@ -115,6 +115,7 @@
     </div>
   </div>
 
-  <script src="/js/prep.js?v=2"></script>
+  <!-- PREP_INITIAL_DATA -->
+  <script src="/js/prep.js?v=3"></script>
 </body>
 </html>

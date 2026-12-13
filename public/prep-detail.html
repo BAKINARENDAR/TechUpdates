@@ -10,6 +10,8 @@
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=6" />
   <link rel="stylesheet" href="/css/prep.css?v=2" />
+  <script>document.documentElement.classList.add('js-boot');</script>
+  <style>.js-boot .prep-ssr-only { display: none !important; }</style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
 </head>
 <body class="prep-page-body">
@@ -31,9 +33,7 @@
         </button>
       </div>
 
-      <div class="sidebar-scroll" id="dynamicSidebarNav">
-        <p style="padding:12px; color:#6b7280; font-size:0.86rem;">Loading categories...</p>
-      </div>
+      <div class="sidebar-scroll" id="dynamicSidebarNav"></div>
 
       <div class="sidebar-footer">
         <a href="/jobs.html" class="sidebar-link" style="background:#fff7ed; color:#c2410c; font-weight:700;">
@@ -66,7 +66,7 @@
       </div>
 
       <main class="prep-main" id="prepDetailMain">
-        <!-- SSR_PREP_START --><p>Loading sheet...</p><!-- SSR_PREP_END -->
+        <!-- SSR_PREP_START --><!-- SSR_PREP_END -->
       </main>
 
       <footer class="footer-blue">
@@ -85,6 +85,7 @@
     </div>
   </div>
 
-  <script src="/js/prep-detail.js?v=2"></script>
+  <!-- PREP_INITIAL_DATA -->
+  <script src="/js/prep-detail.js?v=3"></script>
 </body>
 </html>

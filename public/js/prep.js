@@ -1,4 +1,4 @@
-document.addEventListener('DOMContentLoaded', () => {
+(() => {
   const prepApp = document.getElementById('prepApp');
   const closeSidebarBtn = document.getElementById('closeSidebarBtn');
   const openSidebarBtn = document.getElementById('openSidebarBtn');
@@ -220,31 +220,42 @@ document.addEventListener('DOMContentLoaded', () => {
     prepGrid.innerHTML = filtered.map((item) => buildCardHtml(item, solvedSet)).join('');
   };
 
-  searchInput.addEventListener('input', renderView);
+  const hydrateAndRender = (cats, items) => {
+    categories = Array.isArray(cats) ? cats : [];
+    allItems = Array.isArray(items) ? items : [];
 
-  const init = async () => {
-    try {
-      const [catRes, itemsRes] = await Promise.all([
-        fetch('/api/prep/categories'),
-        fetch('/api/prep')
-      ]);
-      categories = await catRes.json();
-      allItems = await itemsRes.json();
-
-      if (!Array.isArray(categories)) categories = [];
-      if (!Array.isArray(allItems)) allItems = [];
-
-      if (activeCategory !== 'all' && !categories.some((c) => c.slug === activeCategory) && categories.length) {
-        activeCategory = categories[0].slug;
-      }
-
-      renderSidebar();
-      updateOverallProgress();
-      renderView();
-    } catch {
-      prepGrid.innerHTML = '<p style="color:#dc2626;">Failed to load prep hub. Please refresh.</p>';
+    if (activeCategory !== 'all' && !categories.some((c) => c.slug === activeCategory) && categories.length) {
+      activeCategory = categories[0].slug;
     }
+
+    renderSidebar();
+    updateOverallProgress();
+    renderView();
+    document.documentElement.classList.remove('js-boot');
   };
 
-  init();
-});
+  searchInput.addEventListener('input', renderView);
+
+  // Keep progress counts fresh when returning via browser Back button
+  window.addEventListener('pageshow', () => {
+    if (allItems.length) {
+      updateOverallProgress();
+      renderView();
+    }
+  });
+
+  // Instant zero-flash render from server-embedded data
+  const boot = window.__PREP_INITIAL_DATA__;
+  if (boot && Array.isArray(boot.categories) && Array.isArray(boot.items)) {
+    hydrateAndRender(boot.categories, boot.items);
+  } else {
+    Promise.all([fetch('/api/prep/categories'), fetch('/api/prep')])
+      .then(async ([catRes, itemsRes]) => {
+        hydrateAndRender(await catRes.json(), await itemsRes.json());
+      })
+      .catch(() => {
+        prepGrid.innerHTML = '<p style="color:#dc2626;">Failed to load prep hub. Please refresh.</p>';
+        document.documentElement.classList.remove('js-boot');
+      });
+  }
+})();

@@ -8,7 +8,7 @@ const jobRoutes = require('./routes/jobRoutes');
 const prepRoutes = require('./routes/prepRoutes');
 const Job = require('./models/Job');
 const PrepItem = require('./models/PrepItem');
-const { resolveCompanyFavicon } = require('./utils/companyLogo');
+const PrepCategory = require('./models/PrepCategory');
 
 const app = express();
 const BASE_URL = 'https://techupdates.me';
@@ -29,6 +29,36 @@ app.use(express.static(path.join(__dirname, 'public'), {
     }
   }
 }));
+
+const DEFAULT_PREP_CATEGORIES = [
+  { name: 'Company Wise DSA', slug: 'company-dsa', group: 'Sheets', order: 1 },
+  { name: '20 DSA Patterns', slug: 'dsa-patterns', group: 'Sheets', order: 2 },
+  { name: 'SQL Sheet', slug: 'sql', group: 'Sheets', order: 3 },
+  { name: 'System Design', slug: 'system-design', group: 'Sheets', order: 4 },
+  { name: 'Operating Systems', slug: 'os', group: 'Core CS & AI', order: 5 },
+  { name: 'DBMS', slug: 'dbms', group: 'Core CS & AI', order: 6 },
+  { name: 'Computer Networks', slug: 'cn', group: 'Core CS & AI', order: 7 },
+  { name: 'OOPS', slug: 'oops', group: 'Core CS & AI', order: 8 },
+  { name: 'GenAI & ML', slug: 'genai-ml', group: 'Core CS & AI', order: 9 }
+];
+
+const getPrepCategories = async () => {
+  let categories = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
+  if (!categories.length) {
+    await PrepCategory.insertMany(DEFAULT_PREP_CATEGORIES, { ordered: false }).catch(() => {});
+    categories = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
+  }
+  return categories.length ? categories : DEFAULT_PREP_CATEGORIES;
+};
+
+const safeInlineJson = (obj) =>
+  JSON.stringify(obj)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+
+const escapeRegex = (str) => String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 const createJobSlug = (job) => {
   const raw = `${job.company || ''} ${job.title || ''}`
@@ -287,13 +317,19 @@ const renderJobPage = async (req, res, job) => {
   res.send(html);
 };
 
-// Server-Side SEO Renderer for /prep/:slug
-const renderPrepDetailPage = async (req, res, item) => {
+// Server-Side SEO + Instant Hydration Renderer for /prep/:slug (zero raw-HTML flash)
+const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = []) => {
   const templatePath = path.join(__dirname, 'public', 'prep-detail.html');
   let html = await fs.promises.readFile(templatePath, 'utf8');
 
   if (!item) {
+    const initialScript = `<script>window.__PREP_INITIAL_DATA__ = ${safeInlineJson({
+      categories,
+      item: null,
+      notFound: true
+    })};</script>`;
     html = html.replace('</head>', '  <meta name="robots" content="noindex" />\n</head>');
+    html = html.replace('<!-- PREP_INITIAL_DATA -->', () => initialScript);
     res.status(404).set('Cache-Control', 'no-cache').send(html);
     return;
   }
@@ -346,11 +382,23 @@ const renderPrepDetailPage = async (req, res, item) => {
     : '';
 
   const ssrBody = `
-    <article class="prep-ssr-preview">
+    <article class="prep-ssr-preview prep-ssr-only">
       <h1>${escapeHtml(item.title)}</h1>
       <p>${escapeHtml(item.summary || '')}</p>
-      ${ssrProblems}${ssrGuide}
+      ${ssrProblems}
+      ${ssrGuide}
     </article>`;
+
+  const hydratedItem = {
+    ...item,
+    logoUrl: item.logoUrl || (item.companyName ? `/api/prep/${item._id}/logo` : ''),
+    matchingJobs
+  };
+
+  const initialScript = `<script>window.__PREP_INITIAL_DATA__ = ${safeInlineJson({
+    categories,
+    item: hydratedItem
+  })};</script>`;
 
   html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`);
   html = html.replace('</head>', () => seoHeadTags);
@@ -358,6 +406,7 @@ const renderPrepDetailPage = async (req, res, item) => {
     /<!-- SSR_PREP_START -->[\s\S]*?<!-- SSR_PREP_END -->/,
     () => `<!-- SSR_PREP_START -->${ssrBody}<!-- SSR_PREP_END -->`
   );
+  html = html.replace('<!-- PREP_INITIAL_DATA -->', () => initialScript);
 
   res.set('Cache-Control', 'no-cache');
   res.send(html);
@@ -368,7 +417,7 @@ app.get('/favicon.ico', (req, res) => {
   res.redirect(301, '/images/logo2.png?v=3');
 });
 
-// Dynamic XML Sitemap
+// Dynamic XML Sitemap (includes static pages, clean SEO job URLs, and all Prep Hub URLs)
 app.get('/sitemap.xml', async (req, res) => {
   try {
     const staticPages = [
@@ -429,20 +478,6 @@ app.get('/sitemap.xml', async (req, res) => {
   }
 });
 
-// On-Demand Automatic Company Favicon Resolver Endpoint
-app.get('/api/logo/resolve', async (req, res) => {
-  try {
-    const company = String(req.query.company || '').trim();
-    const applyLink = String(req.query.applyLink || '').trim();
-    const result = await resolveCompanyFavicon(company, applyLink);
-    res.set('Cache-Control', 'public, max-age=3600');
-    res.json(result);
-  } catch (err) {
-    console.error('GET /api/logo/resolve error:', err);
-    res.json({ domain: '', logoUrl: '' });
-  }
-});
-
 // API Routes
 app.use('/api/jobs', jobRoutes);
 app.use('/api/prep', prepRoutes);
@@ -453,27 +488,70 @@ app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-// Prep Hub Main Page
+// Prep Hub Main Page (Instant Hydration + Crawl-Ready SEO)
 app.get('/prep', async (req, res) => {
   try {
     const templatePath = path.join(__dirname, 'public', 'prep.html');
-    let html = await fs.promises.readFile(templatePath, 'utf8');
-    const items = await PrepItem.find({}, 'title slug summary category')
-      .sort({ order: 1, createdAt: -1 })
-      .limit(200)
-      .lean();
+    const [rawHtml, categories, items, activeJobCompanies] = await Promise.all([
+      fs.promises.readFile(templatePath, 'utf8'),
+      getPrepCategories(),
+      PrepItem.find(
+        {},
+        'title slug category itemType companyName logoUrl summary problems.pid order views updatedAt createdAt'
+      )
+        .sort({ order: 1, createdAt: -1 })
+        .limit(300)
+        .lean(),
+      Job.distinct('company')
+    ]);
 
-    const ssrLinks = items
+    const normalizedActive = activeJobCompanies
+      .map((c) => String(c || '').trim().toLowerCase())
+      .filter(Boolean);
+
+    const formattedItems = items.map((item) => {
+      const comp = String(item.companyName || '').trim().toLowerCase();
+      const isHiring =
+        Boolean(comp) &&
+        normalizedActive.some((jc) => jc === comp || jc.includes(comp) || comp.includes(jc));
+      const problems = Array.isArray(item.problems) ? item.problems : [];
+      const problemIds = problems.map((p) => p.pid);
+      return {
+        _id: item._id,
+        title: item.title,
+        slug: item.slug,
+        category: item.category,
+        itemType: item.itemType,
+        companyName: item.companyName,
+        logoUrl: item.logoUrl || (item.companyName ? `/api/prep/${item._id}/logo` : ''),
+        summary: item.summary,
+        order: item.order,
+        views: item.views || 0,
+        problemCount: problemIds.length,
+        problemIds,
+        isHiring,
+        updatedAt: item.updatedAt,
+        createdAt: item.createdAt
+      };
+    });
+
+    const ssrLinks = formattedItems
       .map(
         (item) =>
-          `<a href="/prep/${escapeHtml(item.slug)}" class="prep-card"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary || '')}</p></a>`
+          `<a href="/prep/${escapeHtml(item.slug)}" class="prep-card prep-ssr-only"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary || '')}</p></a>`
       )
       .join('');
 
-    html = html.replace(
+    const initialScript = `<script>window.__PREP_INITIAL_DATA__ = ${safeInlineJson({
+      categories,
+      items: formattedItems
+    })};</script>`;
+
+    let html = rawHtml.replace(
       /<!-- SSR_HUB_START -->[\s\S]*?<!-- SSR_HUB_END -->/,
-      () => `<!-- SSR_HUB_START -->${ssrLinks || '<p>Loading sheets...</p>'}<!-- SSR_HUB_END -->`
+      () => `<!-- SSR_HUB_START -->${ssrLinks}<!-- SSR_HUB_END -->`
     );
+    html = html.replace('<!-- PREP_INITIAL_DATA -->', () => initialScript);
 
     res.set('Cache-Control', 'no-cache');
     res.send(html);
@@ -484,12 +562,33 @@ app.get('/prep', async (req, res) => {
   }
 });
 
-// Prep Sheet / Study Guide Detail Route
+// Prep Sheet / Study Guide Detail Route (Instant Hydration + SSR JSON-LD)
 app.get('/prep/:slug', async (req, res) => {
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
-    const item = await PrepItem.findOne({ slug }).lean();
-    await renderPrepDetailPage(req, res, item);
+    const [categories, item] = await Promise.all([
+      getPrepCategories(),
+      PrepItem.findOneAndUpdate({ slug }, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean()
+    ]);
+
+    let matchingJobs = [];
+    if (item && item.companyName) {
+      const rx = new RegExp(escapeRegex(item.companyName), 'i');
+      const jobs = await Job.find({ company: rx })
+        .select('_id title company location createdAt')
+        .sort({ createdAt: -1 })
+        .limit(3)
+        .lean();
+      matchingJobs = jobs.map((j) => ({
+        _id: j._id,
+        title: j.title,
+        company: j.company,
+        location: j.location,
+        url: `/job/${createJobSlug(j)}`
+      }));
+    }
+
+    await renderPrepDetailPage(req, res, item, categories, matchingJobs);
   } catch (err) {
     console.error('GET /prep/:slug error:', err);
     res.set('Cache-Control', 'no-cache');
@@ -497,7 +596,7 @@ app.get('/prep/:slug', async (req, res) => {
   }
 });
 
-// Legacy /job?id=... URL -> 301 redirect
+// Legacy /job?id=... URL -> 301 redirect to clean /job/company-role-id URL
 app.get('/job', async (req, res) => {
   try {
     const id = String(req.query.id || '').trim();
@@ -516,7 +615,7 @@ app.get('/job', async (req, res) => {
   }
 });
 
-// Clean SEO Job Route
+// Clean SEO Job Route with Server-Side Meta Tags & JobPosting Schema
 app.get('/job/:slug', async (req, res) => {
   try {
     const id = extractIdFromSlug(req.params.slug);
