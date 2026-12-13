@@ -197,6 +197,82 @@
     return pages;
   };
 
+  const renderSingleRow = (p, solvedSet) => {
+    const checked = solvedSet.has(p.pid);
+    const hasLink = Boolean(p.link);
+    const isLeetCode = /leetcode\.com/i.test(p.link || '');
+    const solveControls = hasLink
+      ? `
+        <a href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer" class="btn-solve-pill">Solve</a>
+        <a href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer" class="platform-icon-link" title="${isLeetCode ? 'Open on LeetCode' : 'Open Problem'}">
+          ${isLeetCode ? LEETCODE_SVG : EXTERNAL_SVG}
+        </a>
+      `
+      : '<span style="color:#9ca3af; font-size:0.84rem;">Conceptual</span>';
+
+    return `
+      <div class="question-row ${checked ? 'is-solved' : ''}">
+        <div class="question-left">
+          <input type="checkbox" class="circle-check" data-pid="${escapeHtml(p.pid)}" ${checked ? 'checked' : ''} aria-label="Mark ${escapeHtml(p.title)} solved" />
+          <span class="question-title">${escapeHtml(p.title)}</span>
+        </div>
+        <div class="question-right">
+          <span class="diff-text diff-text-${escapeHtml(p.difficulty)}">${escapeHtml(p.difficulty)}</span>
+          ${solveControls}
+        </div>
+      </div>
+    `;
+  };
+
+  const renderGroupedRows = (pageItems, solvedSet) => {
+    const hasHierarchy = pageItems.some((p) => p.family || p.subtopic);
+    if (!hasHierarchy) {
+      return pageItems.map((p) => renderSingleRow(p, solvedSet)).join('');
+    }
+
+    const groups = [];
+    const familyMap = new Map();
+
+    pageItems.forEach((p) => {
+      const famName = p.family || 'DSA Patterns';
+      const subName = p.subtopic || p.topic || 'General';
+
+      if (!familyMap.has(famName)) {
+        const famObj = { family: famName, subMap: new Map(), subs: [] };
+        familyMap.set(famName, famObj);
+        groups.push(famObj);
+      }
+      const famObj = familyMap.get(famName);
+
+      if (!famObj.subMap.has(subName)) {
+        const subObj = { subtopic: subName, items: [] };
+        famObj.subMap.set(subName, subObj);
+        famObj.subs.push(subObj);
+      }
+      famObj.subMap.get(subName).items.push(p);
+    });
+
+    return groups
+      .map(
+        (g) => `
+        <div class="pattern-family-block">
+          <div class="pattern-family-heading">${escapeHtml(g.family)}</div>
+          ${g.subs
+            .map(
+              (s) => `
+              <div class="pattern-subtopic-block">
+                <div class="pattern-subtopic-heading">${escapeHtml(s.subtopic)}</div>
+                ${s.items.map((p) => renderSingleRow(p, solvedSet)).join('')}
+              </div>
+            `
+            )
+            .join('')}
+        </div>
+      `
+      )
+      .join('');
+  };
+
   const renderDetail = (categories, item) => {
     const safeCats = Array.isArray(categories) ? categories : [];
 
@@ -403,7 +479,7 @@
           }
           if (q) {
             const pTopics = Array.isArray(p.topics) ? p.topics.join(' ') : p.topic || '';
-            const hay = `${p.title} ${pTopics}`.toLowerCase();
+            const hay = `${p.title} ${pTopics} ${p.family || ''} ${p.subtopic || ''}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
@@ -459,35 +535,7 @@
           return;
         }
 
-        listWrap.innerHTML = pageItems
-          .map((p) => {
-            const checked = solvedSet.has(p.pid);
-            const hasLink = Boolean(p.link);
-            const isLeetCode = /leetcode\.com/i.test(p.link || '');
-            const solveControls = hasLink
-              ? `
-                <a href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer" class="btn-solve-pill">Solve</a>
-                <a href="${escapeHtml(p.link)}" target="_blank" rel="noopener noreferrer" class="platform-icon-link" title="${isLeetCode ? 'Open on LeetCode' : 'Open Problem'}">
-                  ${isLeetCode ? LEETCODE_SVG : EXTERNAL_SVG}
-                </a>
-              `
-              : '<span style="color:#9ca3af; font-size:0.84rem;">Conceptual</span>';
-
-            return `
-              <div class="question-row ${checked ? 'is-solved' : ''}">
-                <div class="question-left">
-                  <input type="checkbox" class="circle-check" data-pid="${escapeHtml(p.pid)}" ${checked ? 'checked' : ''} aria-label="Mark ${escapeHtml(p.title)} solved" />
-                  <span class="question-title">${escapeHtml(p.title)}</span>
-                </div>
-                <div class="question-right">
-                  <span class="diff-text diff-text-${escapeHtml(p.difficulty)}">${escapeHtml(p.difficulty)}</span>
-                  ${solveControls}
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-
+        listWrap.innerHTML = renderGroupedRows(pageItems, solvedSet);
         renderPagination(totalPages);
       };
 
