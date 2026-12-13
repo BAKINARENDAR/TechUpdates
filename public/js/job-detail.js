@@ -137,20 +137,21 @@ document.addEventListener('DOMContentLoaded', async () => {
           <h3>Join TechUpdates for Daily Hiring Alerts</h3>
           <p>Get instant off-campus drives, internship links, and placement updates directly on your favorite platform.</p>
         </div>
-        <div class="community-actions">
-          <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="btn-community btn-whatsapp">
-            WhatsApp Channel &rarr;
+                <div class="community-actions">
+          <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="WhatsApp Channel">
+            <img src="/images/whatsapp.png" alt="WhatsApp Channel" />
           </a>
-          <a href="https://t.me/TechUpdates949" target="_blank" rel="noopener noreferrer" class="btn-community btn-telegram">
-            Telegram Channel &rarr;
+          <a href="https://t.me/TechUpdates949" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="Telegram Channel">
+            <img src="/images/telegram.png" alt="Telegram Channel" />
           </a>
-          <a href="https://www.youtube.com/@techupdates-x2t" target="_blank" rel="noopener noreferrer" class="btn-community btn-youtube">
-            YouTube Channel &rarr;
+          <a href="https://www.youtube.com/@techupdates-x2t" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="YouTube Channel">
+            <img src="/images/youtube.png" alt="YouTube Channel" />
           </a>
-          <a href="https://www.linkedin.com/in/bakinarendar/" target="_blank" rel="noopener noreferrer" class="btn-community btn-linkedin">
-            LinkedIn &rarr;
+          <a href="https://www.linkedin.com/in/bakinarendar/" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="LinkedIn">
+            <img src="/images/linkedin.png" alt="LinkedIn" />
           </a>
         </div>
+
       </div>
     `;
 
