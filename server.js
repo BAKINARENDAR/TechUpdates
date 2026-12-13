@@ -5,7 +5,9 @@ const path = require('path');
 const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 const jobRoutes = require('./routes/jobRoutes');
+const prepRoutes = require('./routes/prepRoutes');
 const Job = require('./models/Job');
+const PrepItem = require('./models/PrepItem');
 
 const app = express();
 const BASE_URL = 'https://techupdates.me';
@@ -198,10 +200,7 @@ const renderJobPage = async (req, res, job) => {
   let html = await fs.promises.readFile(templatePath, 'utf8');
 
   if (!job) {
-    html = html.replace(
-      '</head>',
-      '  <meta name="robots" content="noindex" />\n</head>'
-    );
+    html = html.replace('</head>', '  <meta name="robots" content="noindex" />\n</head>');
     res.status(404).set('Cache-Control', 'no-cache').send(html);
     return;
   }
@@ -276,26 +275,104 @@ const renderJobPage = async (req, res, job) => {
   res.send(html);
 };
 
+// Server-Side SEO Renderer for /prep/:slug (Googlebot reads full sheet & guide immediately)
+const renderPrepDetailPage = async (req, res, item) => {
+  const templatePath = path.join(__dirname, 'public', 'prep-detail.html');
+  let html = await fs.promises.readFile(templatePath, 'utf8');
+
+  if (!item) {
+    html = html.replace('</head>', '  <meta name="robots" content="noindex" />\n</head>');
+    res.status(404).set('Cache-Control', 'no-cache').send(html);
+    return;
+  }
+
+  const canonicalUrl = `${BASE_URL}/prep/${item.slug}`;
+  const pageTitle = `${item.title} | TechUpdates Prep Hub`;
+  const metaDesc = (
+    item.summary ||
+    `Practice ${item.title} with curated interview questions, topic breakdown, and study notes on TechUpdates.`
+  ).slice(0, 158);
+
+  const schemaObj = {
+    '@context': 'https://schema.org',
+    '@type': 'TechArticle',
+    headline: item.title,
+    description: metaDesc,
+    url: canonicalUrl,
+    datePublished: new Date(item.createdAt || Date.now()).toISOString(),
+    dateModified: new Date(item.updatedAt || item.createdAt || Date.now()).toISOString(),
+    publisher: {
+      '@type': 'Organization',
+      name: 'TechUpdates',
+      logo: { '@type': 'ImageObject', url: `${BASE_URL}/images/logo2.png` }
+    }
+  };
+
+  const seoHeadTags = `
+  <meta name="description" content="${escapeHtml(metaDesc)}" />
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="TechUpdates" />
+  <meta property="og:title" content="${escapeHtml(pageTitle)}" />
+  <meta property="og:description" content="${escapeHtml(metaDesc)}" />
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:image" content="${BASE_URL}/images/logo2.png" />
+  <script type="application/ld+json">${JSON.stringify(schemaObj).replace(/</g, '\\u003c')}</script>
+</head>`;
+
+  const ssrProblems = Array.isArray(item.problems) && item.problems.length
+    ? `<ul>${item.problems
+        .map(
+          (p) =>
+            `<li><strong>${escapeHtml(p.title)}</strong> (${escapeHtml(p.difficulty)} - ${escapeHtml(p.topic)})${p.note ? `: ${escapeHtml(p.note)}` : ''}</li>`
+        )
+        .join('')}</ul>`
+    : '';
+
+  const ssrGuide = item.content
+    ? `<div class="prep-guide-ssr">${escapeHtml(item.content).replace(/\n/g, '<br>')}</div>`
+    : '';
+
+  const ssrBody = `
+    <article class="prep-ssr-preview">
+      <h1>${escapeHtml(item.title)}</h1>
+      <p>${escapeHtml(item.summary || '')}</p>
+      ${ssrProblems}
+      ${ssrGuide}
+    </article>`;
+
+  html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`);
+  html = html.replace('</head>', () => seoHeadTags);
+  html = html.replace(
+    /<!-- SSR_PREP_START -->[\s\S]*?<!-- SSR_PREP_END -->/,
+    () => `<!-- SSR_PREP_START -->${ssrBody}<!-- SSR_PREP_END -->`
+  );
+
+  res.set('Cache-Control', 'no-cache');
+  res.send(html);
+};
+
 // Redirect default browser favicon requests to logo2.png
 app.get('/favicon.ico', (req, res) => {
   res.redirect(301, '/images/logo2.png?v=3');
 });
 
-// Dynamic XML Sitemap (uses clean SEO job URLs)
+// Dynamic XML Sitemap (includes static pages, clean SEO job URLs, and all Prep Hub URLs)
 app.get('/sitemap.xml', async (req, res) => {
   try {
     const staticPages = [
       '/',
       '/jobs.html',
+      '/prep',
       '/about.html',
       '/contact.html',
       '/privacy.html'
     ];
 
-    const jobs = await Job.find({}, '_id title company updatedAt createdAt')
-      .sort({ _id: -1 })
-      .limit(49990)
-      .lean();
+    const [jobs, prepItems] = await Promise.all([
+      Job.find({}, '_id title company updatedAt createdAt').sort({ _id: -1 }).limit(40000).lean(),
+      PrepItem.find({}, 'slug updatedAt createdAt').sort({ order: 1, _id: -1 }).limit(9000).lean()
+    ]);
 
     const staticUrls = staticPages.map(
       (page) => `  <url>\n    <loc>${BASE_URL}${page}</loc>\n  </url>`
@@ -315,7 +392,22 @@ app.get('/sitemap.xml', async (req, res) => {
       return `  <url>\n    <loc>${loc}</loc>${lastmod}\n  </url>`;
     });
 
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...staticUrls, ...jobUrls].join('\n')}\n</urlset>`;
+    const prepUrls = prepItems.map((item) => {
+      const loc = escapeXml(`${BASE_URL}/prep/${item.slug}`);
+      const rawDate = item.updatedAt || item.createdAt;
+      const parsedDate = rawDate ? new Date(rawDate) : null;
+      const lastmod =
+        parsedDate && !isNaN(parsedDate.getTime())
+          ? `\n    <lastmod>${parsedDate.toISOString().split('T')[0]}</lastmod>`
+          : '';
+      return `  <url>\n    <loc>${loc}</loc>${lastmod}\n  </url>`;
+    });
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
+      ...staticUrls,
+      ...prepUrls,
+      ...jobUrls
+    ].join('\n')}\n</urlset>`;
 
     res.set('Content-Type', 'application/xml; charset=utf-8');
     res.set('Cache-Control', 'no-cache');
@@ -328,11 +420,56 @@ app.get('/sitemap.xml', async (req, res) => {
 
 // API Routes
 app.use('/api/jobs', jobRoutes);
+app.use('/api/prep', prepRoutes);
 
 // Clean Page Routes
 app.get('/admin', (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
+
+// Prep Hub Main Page (with SSR crawlable links for Googlebot)
+app.get('/prep', async (req, res) => {
+  try {
+    const templatePath = path.join(__dirname, 'public', 'prep.html');
+    let html = await fs.promises.readFile(templatePath, 'utf8');
+    const items = await PrepItem.find({}, 'title slug summary category')
+      .sort({ order: 1, createdAt: -1 })
+      .limit(200)
+      .lean();
+
+    const ssrLinks = items
+      .map(
+        (item) =>
+          `<a href="/prep/${escapeHtml(item.slug)}" class="prep-card"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary || '')}</p></a>`
+      )
+      .join('');
+
+    html = html.replace(
+      /<!-- SSR_HUB_START -->[\s\S]*?<!-- SSR_HUB_END -->/,
+      () => `<!-- SSR_HUB_START -->${ssrLinks || '<p>Loading sheets...</p>'}<!-- SSR_HUB_END -->`
+    );
+
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
+  } catch (err) {
+    console.error('GET /prep error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'prep.html'));
+  }
+});
+
+// Prep Sheet / Study Guide Detail Route (SSR + JSON-LD)
+app.get('/prep/:slug', async (req, res) => {
+  try {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const item = await PrepItem.findOne({ slug }).lean();
+    await renderPrepDetailPage(req, res, item);
+  } catch (err) {
+    console.error('GET /prep/:slug error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'prep-detail.html'));
+  }
 });
 
 // Legacy /job?id=... URL -> 301 redirect to clean /job/company-role-id URL

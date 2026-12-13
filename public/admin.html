@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css?v=5" />
+  <link rel="stylesheet" href="/css/style.css?v=6" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
     body { background: #f4f6f9; }
@@ -24,6 +24,29 @@
     .login-box { max-width: 420px; margin: 72px auto; text-align: center; }
     .login-box h1 { font-size: 1.6rem; margin-bottom: 8px; }
     .login-box p { color: var(--muted); font-size: 0.92rem; margin-bottom: 20px; }
+
+    .admin-tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 22px;
+      flex-wrap: wrap;
+    }
+    .admin-tab-btn {
+      padding: 10px 20px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+      font-family: 'Roboto', sans-serif;
+    }
+    .admin-tab-btn.active {
+      background: var(--blue);
+      color: #ffffff;
+      border-color: var(--blue);
+    }
 
     .stats-grid {
       display: grid;
@@ -109,6 +132,7 @@
       margin-bottom: 6px;
     }
     .form-group input,
+    .form-group select,
     .form-group textarea {
       width: 100%;
       padding: 11px 14px;
@@ -117,8 +141,10 @@
       font-family: 'Roboto', sans-serif;
       font-size: 0.94rem;
       outline: none;
+      background: #ffffff;
     }
     .form-group input:focus,
+    .form-group select:focus,
     .form-group textarea:focus { border-color: var(--blue); }
 
     .share-box {
@@ -176,6 +202,7 @@
       <div class="nav-links">
         <a href="/">Home</a>
         <a href="/jobs.html">Jobs</a>
+        <a href="/prep">Prep Hub</a>
         <button id="logoutBtn" class="btn-orange" style="display:none; border:none; cursor:pointer;">Logout</button>
       </div>
     </div>
@@ -198,120 +225,202 @@
 
     <!-- Dashboard Section -->
     <section id="dashboardSection" style="display:none;">
-      <!-- Persistent KPI Cards -->
-      <div class="stats-grid">
-        <div class="stat-card">
-          <div class="stat-label">Active Jobs</div>
-          <div class="stat-value" id="statTotalJobs">0</div>
-          <div class="stat-sub">Currently live</div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-label">Views Today (IST)</div>
-          <div class="stat-value" id="statViewsToday">0</div>
-          <div id="viewsTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-label">Clicks Today (IST)</div>
-          <div class="stat-value" id="statClicksToday">0</div>
-          <div id="clicksTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-label">Selected Date</div>
-          <div class="stat-value" id="statSelectedViews">0</div>
-          <div class="stat-sub">Clicks: <strong id="statSelectedClicks">0</strong></div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-label">This Month</div>
-          <div class="stat-value" id="statMonthlyViews">0</div>
-          <div class="stat-sub">Clicks: <strong id="statMonthlyClicks">0</strong></div>
-        </div>
-
-        <div class="stat-card">
-          <div class="stat-label">All-Time Total</div>
-          <div class="stat-value" id="statOverallViews">0</div>
-          <div class="stat-sub">Clicks: <strong id="statOverallClicks">0</strong></div>
-        </div>
+      <div class="admin-tabs">
+        <button type="button" id="tabJobsBtn" class="admin-tab-btn active">Jobs Manager</button>
+        <button type="button" id="tabPrepBtn" class="admin-tab-btn">Prep &amp; DSA Hub</button>
       </div>
 
-      <!-- Trading-Style Analytics Graph + Calendar Picker -->
-      <div class="admin-card">
-        <div class="chart-header">
-          <div>
-            <h2 style="font-size:1.2rem;">Daily Traffic &amp; Clicks Trend (Last 14 Days)</h2>
-            <p style="font-size:0.84rem; color:var(--muted);">Persistent metrics &mdash; deleting job cards never subtracts from these totals.</p>
-          </div>
-          <div class="date-picker-wrap">
-            <label for="viewDatePicker">Inspect Date:</label>
-            <input type="date" id="viewDatePicker" />
-          </div>
-        </div>
-        <div class="chart-box">
-          <canvas id="trafficChart"></canvas>
-        </div>
-      </div>
-
-      <!-- Post / Edit Job Form -->
-      <div class="admin-card">
-        <h2 id="formHeading" style="font-size:1.25rem; margin-bottom:16px;">Post a New Job</h2>
-        <form id="jobForm">
-          <div class="form-group full">
-            <label for="content">Paste Job Matter (Auto-fills Company, Title, Location &amp; Apply Link)</label>
-            <textarea id="content" rows="6" placeholder="Company | Job Title&#10;Location: Hyderabad&#10;Full job description + https://company.com/apply..." required></textarea>
+      <!-- Existing Jobs Panel (100% intact) -->
+      <div id="jobsAdminPanel">
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-label">Active Jobs</div>
+            <div class="stat-value" id="statTotalJobs">0</div>
+            <div class="stat-sub">Currently live</div>
           </div>
 
-          <div class="form-grid">
-            <div class="form-group">
-              <label for="company">Company Name</label>
-              <input type="text" id="company" required />
+          <div class="stat-card">
+            <div class="stat-label">Views Today (IST)</div>
+            <div class="stat-value" id="statViewsToday">0</div>
+            <div id="viewsTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Clicks Today (IST)</div>
+            <div class="stat-value" id="statClicksToday">0</div>
+            <div id="clicksTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">Selected Date</div>
+            <div class="stat-value" id="statSelectedViews">0</div>
+            <div class="stat-sub">Clicks: <strong id="statSelectedClicks">0</strong></div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">This Month</div>
+            <div class="stat-value" id="statMonthlyViews">0</div>
+            <div class="stat-sub">Clicks: <strong id="statMonthlyClicks">0</strong></div>
+          </div>
+
+          <div class="stat-card">
+            <div class="stat-label">All-Time Total</div>
+            <div class="stat-value" id="statOverallViews">0</div>
+            <div class="stat-sub">Clicks: <strong id="statOverallClicks">0</strong></div>
+          </div>
+        </div>
+
+        <div class="admin-card">
+          <div class="chart-header">
+            <div>
+              <h2 style="font-size:1.2rem;">Daily Traffic &amp; Clicks Trend (Last 14 Days)</h2>
+              <p style="font-size:0.84rem; color:var(--muted);">Persistent metrics &mdash; deleting job cards never subtracts from these totals.</p>
             </div>
-            <div class="form-group">
-              <label for="title">Job Title</label>
-              <input type="text" id="title" required />
+            <div class="date-picker-wrap">
+              <label for="viewDatePicker">Inspect Date:</label>
+              <input type="date" id="viewDatePicker" />
             </div>
-            <div class="form-group">
-              <label for="location">Location</label>
-              <input type="text" id="location" placeholder="India / Remote" />
-            </div>
-            <div class="form-group">
-              <label for="applyLink">Official Apply Link</label>
-              <input type="url" id="applyLink" required />
-            </div>
+          </div>
+          <div class="chart-box">
+            <canvas id="trafficChart"></canvas>
+          </div>
+        </div>
+
+        <div class="admin-card">
+          <h2 id="formHeading" style="font-size:1.25rem; margin-bottom:16px;">Post a New Job</h2>
+          <form id="jobForm">
             <div class="form-group full">
-              <label for="image">Company Logo (Keep under 200 KB)</label>
-              <input type="file" id="image" accept="image/*" />
+              <label for="content">Paste Job Matter (Auto-fills Company, Title, Location &amp; Apply Link)</label>
+              <textarea id="content" rows="6" placeholder="Company | Job Title&#10;Location: Hyderabad&#10;Full job description + https://company.com/apply..." required></textarea>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="company">Company Name</label>
+                <input type="text" id="company" required />
+              </div>
+              <div class="form-group">
+                <label for="title">Job Title</label>
+                <input type="text" id="title" required />
+              </div>
+              <div class="form-group">
+                <label for="location">Location</label>
+                <input type="text" id="location" placeholder="India / Remote" />
+              </div>
+              <div class="form-group">
+                <label for="applyLink">Official Apply Link</label>
+                <input type="url" id="applyLink" required />
+              </div>
+              <div class="form-group full">
+                <label for="image">Company Logo (Keep under 200 KB)</label>
+                <input type="file" id="image" accept="image/*" />
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="submit" id="submitBtn" class="btn-orange" style="border:none; cursor:pointer;">Publish Job</button>
+              <button type="button" id="cancelEditBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Edit</button>
+            </div>
+            <p id="postStatus" style="margin-top:10px; font-weight:600; font-size:0.9rem;"></p>
+          </form>
+
+          <div id="shareLinkBox" class="share-box" style="display:none;">
+            <strong style="color:var(--blue); font-size:0.92rem;">WhatsApp Community Direct Link:</strong>
+            <div class="share-row">
+              <input type="text" id="directJobLink" readonly />
+              <button type="button" id="copyDirectLinkBtn" class="btn-sm btn-copy">Copy Link</button>
             </div>
           </div>
+        </div>
 
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="submit" id="submitBtn" class="btn-orange" style="border:none; cursor:pointer;">Publish Job</button>
-            <button type="button" id="cancelEditBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Edit</button>
-          </div>
-          <p id="postStatus" style="margin-top:10px; font-weight:600; font-size:0.9rem;"></p>
-        </form>
-
-        <div id="shareLinkBox" class="share-box" style="display:none;">
-          <strong style="color:var(--blue); font-size:0.92rem;">WhatsApp Community Direct Link:</strong>
-          <div class="share-row">
-            <input type="text" id="directJobLink" readonly />
-            <button type="button" id="copyDirectLinkBtn" class="btn-sm btn-copy">Copy Link</button>
+        <div class="admin-card">
+          <h2 style="font-size:1.25rem; margin-bottom:12px;">Uploaded Jobs</h2>
+          <div id="adminJobsList">
+            <p style="color:var(--muted);">Loading jobs...</p>
           </div>
         </div>
       </div>
 
-      <!-- Uploaded Jobs List -->
-      <div class="admin-card">
-        <h2 style="font-size:1.25rem; margin-bottom:12px;">Uploaded Jobs</h2>
-        <div id="adminJobsList">
-          <p style="color:var(--muted);">Loading jobs...</p>
+      <!-- New Prep & DSA Panel -->
+      <div id="prepAdminPanel" style="display:none;">
+        <div class="admin-card">
+          <h2 id="prepFormHeading" style="font-size:1.25rem; margin-bottom:16px;">Add New Prep Sheet / Study Guide</h2>
+          <form id="prepForm">
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="prepTitle">Title (Include 2026-27 for SEO)</label>
+                <input type="text" id="prepTitle" placeholder="Amazon DSA Interview Questions (2026-27)" required />
+              </div>
+              <div class="form-group">
+                <label for="prepSlug">URL Slug (/prep/...)</label>
+                <input type="text" id="prepSlug" placeholder="amazon-dsa-interview-questions" required />
+              </div>
+              <div class="form-group">
+                <label for="prepCategory">Category</label>
+                <select id="prepCategory" required>
+                  <option value="company-dsa">Company Wise DSA</option>
+                  <option value="dsa-patterns">20 DSA Patterns</option>
+                  <option value="sql">SQL Sheet</option>
+                  <option value="system-design">System Design</option>
+                  <option value="os">Operating Systems</option>
+                  <option value="dbms">DBMS</option>
+                  <option value="cn">Computer Networks</option>
+                  <option value="oops">OOPS</option>
+                  <option value="genai-ml">GenAI &amp; ML</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="prepType">Display Format</label>
+                <select id="prepType">
+                  <option value="sheet">Interactive Question Sheet</option>
+                  <option value="guide">Structured Study Guide</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="prepCompany">Company Name (Optional - enables live Hiring badge)</label>
+                <input type="text" id="prepCompany" placeholder="Amazon" />
+              </div>
+              <div class="form-group">
+                <label for="prepLogo">Logo Path / URL (Optional)</label>
+                <input type="text" id="prepLogo" placeholder="/images/c3.png" />
+              </div>
+              <div class="form-group">
+                <label for="prepOrder">Display Order (Lower shows first)</label>
+                <input type="number" id="prepOrder" value="100" />
+              </div>
+              <div class="form-group">
+                <label for="prepSummary">Short SEO Summary</label>
+                <input type="text" id="prepSummary" placeholder="Most asked Amazon DSA questions with patterns and difficulty." />
+              </div>
+              <div class="form-group full">
+                <label for="prepBulkProblems">Bulk Paste Questions (1 per line: Title | Topic | Easy/Medium/Hard | Link | Short Hint)</label>
+                <textarea id="prepBulkProblems" rows="7" placeholder="Two Sum | Hashing | Easy | https://leetcode.com/problems/two-sum/ | HashMap O(n)&#10;LRU Cache | Design | Medium | https://leetcode.com/problems/lru-cache/ | Doubly Linked List + HashMap"></textarea>
+              </div>
+              <div class="form-group full">
+                <label for="prepContent">Study Guide / Interview Notes (Supports Markdown: ## Headings, **Bold**, Lists, ```Code Blocks```)</label>
+                <textarea id="prepContent" rows="8" placeholder="## Core Concepts&#10;- Write notes, explanations, or interview Q&As here..."></textarea>
+              </div>
+            </div>
+
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <button type="submit" id="prepSubmitBtn" class="btn-orange" style="border:none; cursor:pointer;">Publish Prep Resource</button>
+              <button type="button" id="prepCancelEditBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Edit</button>
+            </div>
+            <p id="prepPostStatus" style="margin-top:10px; font-weight:600; font-size:0.9rem;"></p>
+          </form>
+        </div>
+
+        <div class="admin-card">
+          <h2 style="font-size:1.25rem; margin-bottom:12px;">Published Prep Sheets &amp; Guides</h2>
+          <div id="adminPrepList">
+            <p style="color:var(--muted);">Loading prep resources...</p>
+          </div>
         </div>
       </div>
     </section>
   </main>
 
   <script src="/js/admin.js?v=5"></script>
+  <script src="/js/admin-prep.js?v=1"></script>
 </body>
 </html>
