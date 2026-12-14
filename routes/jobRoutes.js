@@ -4,8 +4,25 @@ const multer = require('multer');
 const Job = require('../models/Job');
 const DailyStat = require('../models/DailyStat');
 const { resolveCompanyFavicon, resolveLogoInput } = require('../utils/companyLogo');
+const { notifyGoogleIndexing } = require('../utils/googleIndexing');
 
 const router = express.Router();
+const SITE_URL = (process.env.SITE_URL || 'https://techupdates.me').replace(/\/$/, '');
+
+const slugify = (text = '') =>
+  String(text)
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+
+const buildJobUrl = (job) => {
+  const baseSlug = [slugify(job.company), slugify(job.title)].filter(Boolean).join('-');
+  return baseSlug
+    ? `${SITE_URL}/job/${baseSlug}-${job._id}`
+    : `${SITE_URL}/job/${job._id}`;
+};
+
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 800 * 1024 }
@@ -276,7 +293,7 @@ const trackApplyClick = async (req, res) => {
 router.post('/:id/click', trackApplyClick);
 router.patch('/:id/click', trackApplyClick);
 
-// Create new job (auto-collects verified Google Favicon for any company)
+// Create new job (auto-collects verified Google Favicon + notifies Google Indexing API)
 router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
   try {
     let companyImage = '';
@@ -302,6 +319,8 @@ router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
     const jobObj = saved.toObject();
     delete jobObj.companyImage;
 
+    notifyGoogleIndexing(buildJobUrl(jobObj), 'URL_UPDATED');
+
     res.status(201).json({
       ...jobObj,
       companyImage: jobObj.logoUrl || `/api/jobs/${jobObj._id}/image`
@@ -312,7 +331,7 @@ router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
   }
 });
 
-// Update existing job
+// Update existing job + notify Google Indexing API
 router.put('/:id', checkAdmin, handleImageUpload, async (req, res) => {
   try {
     const updates = {
@@ -348,6 +367,8 @@ router.put('/:id', checkAdmin, handleImageUpload, async (req, res) => {
       return res.status(404).json({ message: 'Job not found' });
     }
 
+    notifyGoogleIndexing(buildJobUrl(updated), 'URL_UPDATED');
+
     res.json({
       ...updated,
       companyImage: updated.logoUrl || `/api/jobs/${updated._id}/image`
@@ -358,13 +379,16 @@ router.put('/:id', checkAdmin, handleImageUpload, async (req, res) => {
   }
 });
 
-// Delete job (DailyStat counters remain untouched)
+// Delete job (DailyStat counters remain untouched + notifies Google to remove URL)
 router.delete('/:id', checkAdmin, async (req, res) => {
   try {
     const deleted = await Job.findByIdAndDelete(req.params.id).lean();
     if (!deleted) {
       return res.status(404).json({ message: 'Job not found' });
     }
+
+    notifyGoogleIndexing(buildJobUrl(deleted), 'URL_DELETED');
+
     res.json({ deleted: true });
   } catch (err) {
     console.error('DELETE /api/jobs/:id error:', err);
