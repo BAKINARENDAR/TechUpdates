@@ -42,6 +42,18 @@
       .guide-card figure.qa-diagram { margin: 22px 0; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; text-align: center; }
       .guide-card figure.qa-diagram img { max-width: 100%; height: auto; border-radius: 6px; display: inline-block; }
       .guide-card .qa-example-box { margin: 12px 0 16px; padding: 12px 15px; background: #f8fafc; border-left: 3px solid #1d5ba7; border-radius: 0 8px 8px 0; }
+      .guide-card .qa-table-wrap { width: 100%; overflow-x: auto; margin: 18px 0; border-radius: 10px; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+      .guide-card .qa-table { width: 100%; border-collapse: collapse; font-size: 0.93rem; text-align: left; background: #ffffff; }
+      .guide-card .qa-table thead { background: #0f172a; color: #ffffff; }
+      .guide-card .qa-table th { padding: 11px 14px; font-weight: 700; border-right: 1px solid #334155; }
+      .guide-card .qa-table th:last-child { border-right: none; }
+      .guide-card .qa-table td { padding: 10px 14px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; vertical-align: top; }
+      .guide-card .qa-table td:last-child { border-right: none; }
+      .guide-card .qa-table tbody tr:nth-child(even) { background: #f8fafc; }
+      .guide-card .qa-table tbody tr:last-child td { border-bottom: none; }
+      .guide-card pre { background: #0f172a; color: #f8fafc; padding: 14px 16px; border-radius: 8px; overflow-x: auto; margin: 14px 0; font-size: 0.88rem; }
+      .guide-card code { background: #f1f5f9; color: #0f172a; padding: 2px 5px; border-radius: 4px; font-size: 0.9em; }
+      .guide-card pre code { background: transparent; color: inherit; padding: 0; }
     `;
     document.head.appendChild(styleEl);
   }
@@ -233,11 +245,22 @@
     streakBadge.textContent = streak > 0 ? `${streak} Day Streak` : 'Start Streak';
   };
 
+  const isPipeTableLine = (line) => {
+    const t = String(line || '').trim();
+    return t.startsWith('|') && t.endsWith('|') && t.length > 2;
+  };
+
+  const isPipeDividerLine = (line) => {
+    const t = String(line || '').trim();
+    return /^\|[\s:|-]+\|$/.test(t) && t.includes('-');
+  };
+
   const isStructuralLine = (line) => {
     if (!line) return true;
     if (/^__(?:CODEBLOCK|IMGBLOCK)_\d+__$/.test(line)) return true;
     if (/^#{1,4}\s+/.test(line)) return true;
-    if (/^\|.+\|$/.test(line)) return true;
+    if (isPipeTableLine(line)) return true;
+    if (/^---+$/.test(line)) return true;
     if (/^(?:[-*•▪▸►➤]|&gt;)\s+/.test(line)) return true;
     if (/^\d+\.\s+/.test(line)) return true;
     if (/^(?:Q\d+[\.\):]|Question\s*\d*[:\.\)])\s+/i.test(line)) return true;
@@ -323,14 +346,43 @@
       const parsed = tableRows.map((r) =>
         r.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
       );
-      const hasDivider = parsed.length > 1 && parsed[1].every((c) => /^:?-{3,}:?$/.test(c));
-      const headCells = parsed[0];
-      const bodyRows = hasDivider ? parsed.slice(2) : parsed.slice(1);
 
-      let tbl = '<div style="overflow-x:auto; margin:16px 0;"><table style="width:100%; border-collapse:collapse; font-size:0.9rem;">';
-      tbl += '<thead><tr>' + headCells.map((c) => `<th style="text-align:left; padding:9px 12px; background:#f1f5f9; border:1px solid #e2e8f0; font-weight:700;">${formatInline(c)}</th>`).join('') + '</tr></thead>';
+      // Remove any separator rows (even if a multi-page PDF table repeated its separator)
+      const nonDividerRows = parsed.filter(
+        (row) => !row.every((c) => /^:?-{2,}:?$/.test(c) || c === '')
+      );
+      if (!nonDividerRows.length) {
+        tableRows = [];
+        return;
+      }
+
+      const colCount = Math.max(...nonDividerRows.map((r) => r.length));
+      const normalized = nonDividerRows.map((r) => {
+        const copy = r.slice();
+        while (copy.length < colCount) copy.push('');
+        return copy;
+      });
+
+      const headCells = normalized[0];
+      const bodyRows = normalized.slice(1);
+
+      let tbl = '<div class="qa-table-wrap"><table class="qa-table">';
+      tbl +=
+        '<thead><tr>' +
+        headCells.map((c) => `<th>${formatInline(c)}</th>`).join('') +
+        '</tr></thead>';
       if (bodyRows.length) {
-        tbl += '<tbody>' + bodyRows.map((row) => '<tr>' + row.map((c) => `<td style="padding:8px 12px; border:1px solid #e2e8f0; vertical-align:top;">${formatInline(c)}</td>`).join('') + '</tr>').join('') + '</tbody>';
+        tbl +=
+          '<tbody>' +
+          bodyRows
+            .map(
+              (row) =>
+                '<tr>' +
+                row.map((c) => `<td>${formatInline(c)}</td>`).join('') +
+                '</tr>'
+            )
+            .join('') +
+          '</tbody>';
       }
       tbl += '</table></div>';
       out.push(tbl);
@@ -339,21 +391,57 @@
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
+
       if (!line) {
+        // Keep collecting rows into the SAME table if blank lines appear between pipe rows
+        if (tableRows.length) {
+          let nextNonEmpty = i + 1;
+          while (nextNonEmpty < lines.length && !lines[nextNonEmpty]) {
+            nextNonEmpty += 1;
+          }
+          if (nextNonEmpty < lines.length && isPipeTableLine(lines[nextNonEmpty])) {
+            continue;
+          }
+        }
         closeLists();
         flushTable();
         continue;
       }
-      if (/^\|.+\|$/.test(line)) {
+
+      if (isPipeTableLine(line)) {
         closeLists();
         tableRows.push(line);
         continue;
       }
+
+      // Handle inline "Col A | Col B" rows (without outer pipes) when followed by "---|---"
+      if (
+        !tableRows.length &&
+        line.includes('|') &&
+        i + 1 < lines.length &&
+        /^[\s:|-]+$/.test(lines[i + 1]) &&
+        lines[i + 1].includes('|') &&
+        lines[i + 1].includes('-')
+      ) {
+        closeLists();
+        tableRows.push(`| ${line} |`);
+        tableRows.push(`| ${lines[i + 1]} |`);
+        i += 1;
+        while (i + 1 < lines.length && lines[i + 1].includes('|')) {
+          i += 1;
+          tableRows.push(`| ${lines[i]} |`);
+        }
+        continue;
+      }
+
       flushTable();
 
       if (/^__(?:CODEBLOCK|IMGBLOCK)_\d+__$/.test(line)) {
         closeLists();
         out.push(line);
+      } else if (/^---+$/.test(line)) {
+        closeLists();
+        out.push('<hr style="border:0; border-top:1px solid #e2e8f0; margin:20px 0;" />');
       } else if (line.startsWith('#### ')) {
         closeLists();
         out.push(`<h4 class="qa-subhead">${formatInline(line.slice(5))}</h4>`);
