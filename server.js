@@ -29,17 +29,6 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
-// Cache static images for 1 day, always revalidate HTML/JS/CSS so updates go live immediately
-app.use(express.static(path.join(__dirname, 'public'), {
-  maxAge: '1d',
-  etag: true,
-  setHeaders: (res, filePath) => {
-    if (/\.(html|js|css)$/i.test(filePath)) {
-      res.setHeader('Cache-Control', 'no-cache');
-    }
-  }
-}));
-
 const DEFAULT_PREP_CATEGORIES = [
   { name: 'Company Wise DSA', slug: 'company-dsa', group: 'Sheets', order: 1 },
   { name: 'DSA Pattern Wise', slug: 'dsa-pattern-wise', group: 'Sheets', order: 2 }
@@ -92,6 +81,79 @@ const escapeHtml = (str) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+
+// Inject crawler-discoverable internal links into static HTML pages (/, /jobs.html, /about.html, etc.)
+const renderStaticHtmlWithLinks = async (filePath, res) => {
+  try {
+    let html = await fs.promises.readFile(filePath, 'utf8');
+    const [jobs, prepItems, prepCategories] = await Promise.all([
+      Job.find({}, '_id title company location').sort({ _id: -1 }).limit(100).lean(),
+      PrepItem.find({}, 'title slug').sort({ order: 1, createdAt: -1 }).limit(100).lean(),
+      getPrepCategories()
+    ]);
+
+    const jobLinks = jobs
+      .map(
+        (j) =>
+          `<li><a href="/job/${createJobSlug(j)}">${escapeHtml(j.company)} - ${escapeHtml(j.title)} (${escapeHtml(j.location || 'India')})</a></li>`
+      )
+      .join('');
+
+    const catLinks = prepCategories
+      .map((c) => {
+        const href = c.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(c.slug)}`;
+        return `<li><a href="${href}">${escapeHtml(c.name)}</a></li>`;
+      })
+      .join('');
+
+    const prepLinks = prepItems
+      .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a></li>`)
+      .join('');
+
+    const directoryNav = `
+<nav aria-label="Site Directory" style="max-width:1120px;margin:24px auto;padding:18px 20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:0.9rem;">
+  <strong style="display:block;margin-bottom:8px;color:#0f172a;">Latest Verified Jobs &amp; Interview Prep Resources</strong>
+  <ul style="margin:0 0 10px 18px;columns:2;column-gap:24px;line-height:1.7;">
+    ${catLinks}
+    ${prepLinks}
+    ${jobLinks}
+  </ul>
+</nav>`;
+
+    if (/<\/footer>/i.test(html)) {
+      html = html.replace(/<\/footer>/i, () => `${directoryNav}\n</footer>`);
+    } else if (/<\/body>/i.test(html)) {
+      html = html.replace(/<\/body>/i, () => `${directoryNav}\n</body>`);
+    }
+
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
+  } catch (err) {
+    console.error('Static HTML render error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(filePath);
+  }
+};
+
+// Intercept /, /index.html, and /jobs.html before express.static so crawlers see all job & prep links
+app.get(['/', '/index.html'], (req, res) =>
+  renderStaticHtmlWithLinks(path.join(__dirname, 'public', 'index.html'), res)
+);
+
+app.get('/jobs.html', (req, res) =>
+  renderStaticHtmlWithLinks(path.join(__dirname, 'public', 'jobs.html'), res)
+);
+
+// Cache static images for 1 day, always revalidate HTML/JS/CSS so updates go live immediately
+app.use(express.static(path.join(__dirname, 'public'), {
+  maxAge: '1d',
+  etag: true,
+  setHeaders: (res, filePath) => {
+    if (/\.(html|js|css)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  }
+}));
 
 const cleanJobContent = (rawContent, applyLink = '') => {
   const normalizedApply = String(applyLink || '').trim().replace(/\/+$/, '').toLowerCase();
@@ -288,17 +350,33 @@ const renderJobPage = async (req, res, job) => {
     year: 'numeric'
   });
 
-  const relatedJobs = await Job.find({ _id: { $ne: job._id } })
+  // Fetch all recent jobs so every job page links to adjacent jobs + latest jobs (zero orphan jobs)
+  const allRecentJobs = await Job.find({})
     .select('_id title company location')
     .sort({ _id: -1 })
-    .limit(6)
+    .limit(120)
     .lean();
 
-  const relatedLinksHtml = relatedJobs.length
+  const curIdx = allRecentJobs.findIndex((j) => String(j._id) === String(job._id));
+  const neighborJobs = [];
+  if (curIdx >= 0 && allRecentJobs.length > 1) {
+    const prevJob = allRecentJobs[(curIdx + 1) % allRecentJobs.length];
+    const nextJob = allRecentJobs[(curIdx - 1 + allRecentJobs.length) % allRecentJobs.length];
+    if (prevJob && String(prevJob._id) !== String(job._id)) neighborJobs.push(prevJob);
+    if (nextJob && String(nextJob._id) !== String(job._id) && String(nextJob._id) !== String(prevJob._id)) {
+      neighborJobs.push(nextJob);
+    }
+  }
+
+  const seenIds = new Set([String(job._id), ...neighborJobs.map((j) => String(j._id))]);
+  const extraJobs = allRecentJobs.filter((j) => !seenIds.has(String(j._id))).slice(0, 6);
+  const linkedJobs = [...neighborJobs, ...extraJobs];
+
+  const relatedLinksHtml = linkedJobs.length
     ? `<div style="margin-top:26px; padding-top:18px; border-top:1px solid #e5e7eb;">
         <h2 style="font-size:1.05rem; margin-bottom:10px; color:#0f172a;">More Latest Tech Jobs &amp; Prep Guides</h2>
         <ul style="margin:0 0 10px 18px; line-height:1.8;">
-          ${relatedJobs
+          ${linkedJobs
             .map(
               (rj) =>
                 `<li><a href="/job/${createJobSlug(rj)}" style="color:#1d5ba7;">${escapeHtml(rj.company)} - ${escapeHtml(rj.title)} (${escapeHtml(rj.location || 'India')})</a></li>`
@@ -412,7 +490,6 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
         <ul>
           ${allPrepLinks
             .filter((p) => p.slug !== item.slug)
-            .slice(0, 12)
             .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a></li>`)
             .join('')}
         </ul>
@@ -661,13 +738,21 @@ app.get('/prep', async (req, res) => {
       singleItem = await PrepItem.findOne({ slug: visibleItems[0].slug }).lean();
     }
 
-    // Render all prep links in SSR markup so search crawlers with JS disabled discover every sheet/guide
-    let ssrLinks = formattedItems
-      .map(
-        (item) =>
-          `<a href="/prep/${escapeHtml(item.slug)}" class="prep-card"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary || '')}</p></a>`
-      )
-      .join('');
+    const categoryNavLinks = categories
+      .map((c) => {
+        const href = c.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(c.slug)}`;
+        return `<a href="${href}">${escapeHtml(c.name)}</a>`;
+      })
+      .join(' | ');
+
+    // Render all category & sheet links in SSR markup so search crawlers with JS disabled discover every URL
+    let ssrLinks = `<nav aria-label="Prep Categories" style="margin-bottom:14px;">${categoryNavLinks}</nav>` +
+      formattedItems
+        .map(
+          (item) =>
+            `<a href="/prep/${escapeHtml(item.slug)}" class="prep-card"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary || '')}</p></a>`
+        )
+        .join('');
 
     if (singleItem) {
       if (Array.isArray(singleItem.problems) && singleItem.problems.length) {
@@ -742,7 +827,7 @@ app.get('/prep/:slug', async (req, res) => {
     const [categories, item, allPrepLinks] = await Promise.all([
       getPrepCategories(),
       PrepItem.findOneAndUpdate({ slug }, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean(),
-      PrepItem.find({}, 'title slug').sort({ order: 1, createdAt: -1 }).limit(30).lean()
+      PrepItem.find({}, 'title slug').sort({ order: 1, createdAt: -1 }).limit(100).lean()
     ]);
 
     let matchingJobs = [];
