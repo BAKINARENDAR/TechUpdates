@@ -16,6 +16,16 @@ const BASE_URL = 'https://techupdates.me';
 connectDB();
 
 app.set('trust proxy', 1);
+
+// Enforce HSTS and redirect www.techupdates.me -> techupdates.me
+app.use((req, res, next) => {
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
+  if (req.hostname === 'www.techupdates.me') {
+    return res.redirect(301, `${BASE_URL}${req.originalUrl}`);
+  }
+  next();
+});
+
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
@@ -278,6 +288,27 @@ const renderJobPage = async (req, res, job) => {
     year: 'numeric'
   });
 
+  const relatedJobs = await Job.find({ _id: { $ne: job._id } })
+    .select('_id title company location')
+    .sort({ _id: -1 })
+    .limit(6)
+    .lean();
+
+  const relatedLinksHtml = relatedJobs.length
+    ? `<div style="margin-top:26px; padding-top:18px; border-top:1px solid #e5e7eb;">
+        <h2 style="font-size:1.05rem; margin-bottom:10px; color:#0f172a;">More Latest Tech Jobs &amp; Prep Guides</h2>
+        <ul style="margin:0 0 10px 18px; line-height:1.8;">
+          ${relatedJobs
+            .map(
+              (rj) =>
+                `<li><a href="/job/${createJobSlug(rj)}" style="color:#1d5ba7;">${escapeHtml(rj.company)} - ${escapeHtml(rj.title)} (${escapeHtml(rj.location || 'India')})</a></li>`
+            )
+            .join('')}
+          <li><a href="/prep" style="color:#1d5ba7;">Company Wise DSA &amp; Interview Prep Hub</a></li>
+        </ul>
+      </div>`
+    : '';
+
   const ssrLogoSrc = job.logoUrl || (job.companyImage ? `/api/jobs/${job._id}/image` : '');
   const ssrLogo = ssrLogoSrc
     ? `<div class="detail-logo-wrap"><img src="${escapeHtml(ssrLogoSrc)}" alt="${escapeHtml(job.company)}" /></div>`
@@ -297,6 +328,7 @@ const renderJobPage = async (req, res, job) => {
           Apply Now &rarr;
         </a>
       </div>
+      ${relatedLinksHtml}
     </div>`;
 
   html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`);
@@ -311,7 +343,7 @@ const renderJobPage = async (req, res, job) => {
 };
 
 // Server-Side SEO + Instant Hydration Renderer for /prep/:slug (zero raw-HTML flash)
-const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = []) => {
+const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [], allPrepLinks = []) => {
   const templatePath = path.join(__dirname, 'public', 'prep-detail.html');
   let html = await fs.promises.readFile(templatePath, 'utf8');
 
@@ -374,12 +406,26 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
     ? `<div class="prep-guide-ssr">${escapeHtml(item.content).replace(/\n/g, '<br>')}</div>`
     : '';
 
+  const relatedPrepNav = allPrepLinks.length
+    ? `<nav aria-label="More Prep Sheets & Study Guides" style="margin-top:24px;">
+        <h2>More Prep Sheets &amp; Study Guides</h2>
+        <ul>
+          ${allPrepLinks
+            .filter((p) => p.slug !== item.slug)
+            .slice(0, 12)
+            .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a></li>`)
+            .join('')}
+        </ul>
+      </nav>`
+    : '';
+
   const ssrBody = `
-    <article class="prep-ssr-preview prep-ssr-only">
+    <article class="prep-ssr-preview">
       <h1>${escapeHtml(item.title)}</h1>
       <p>${escapeHtml(item.summary || '')}</p>
       ${ssrProblems}
       ${ssrGuide}
+      ${relatedPrepNav}
     </article>`;
 
   const hydratedItem = {
@@ -408,6 +454,44 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
 // Redirect default browser favicon requests to logo2.png
 app.get('/favicon.ico', (req, res) => {
   res.redirect(301, '/images/logo2.png?v=3');
+});
+
+// AI Search Discovery Endpoint (/llms.txt)
+app.get('/llms.txt', async (req, res) => {
+  try {
+    const [cats, items] = await Promise.all([
+      getPrepCategories(),
+      PrepItem.find({}, 'title slug category').sort({ order: 1, createdAt: -1 }).limit(150).lean()
+    ]);
+
+    const catLines = cats.map(
+      (c) => `- [${c.name}](${BASE_URL}${c.slug === 'company-dsa' ? '/prep' : `/prep?category=${c.slug}`})`
+    );
+    const itemLines = items.map((i) => `- [${i.title}](${BASE_URL}/prep/${i.slug})`);
+
+    const body = [
+      '# TechUpdates',
+      '> Verified software engineering jobs, internships, company-wise DSA sheets, and Core CS interview guides.',
+      '',
+      '## Main Sections',
+      `- [Home](${BASE_URL}/)`,
+      `- [Live Tech Jobs](${BASE_URL}/jobs.html)`,
+      `- [Prep & DSA Hub](${BASE_URL}/prep)`,
+      '',
+      '## Prep Categories',
+      ...catLines,
+      '',
+      '## Study Guides & Sheets',
+      ...itemLines
+    ].join('\n');
+
+    res.set('Content-Type', 'text/plain; charset=utf-8');
+    res.set('Cache-Control', 'no-cache');
+    res.send(body);
+  } catch (err) {
+    console.error('GET /llms.txt error:', err);
+    res.status(500).send('Error generating llms.txt');
+  }
 });
 
 // Dynamic XML Sitemap (includes static pages, category pages, clean SEO job URLs, and all Prep Hub URLs)
@@ -577,10 +661,11 @@ app.get('/prep', async (req, res) => {
       singleItem = await PrepItem.findOne({ slug: visibleItems[0].slug }).lean();
     }
 
-    let ssrLinks = visibleItems
+    // Render all prep links in SSR markup so search crawlers with JS disabled discover every sheet/guide
+    let ssrLinks = formattedItems
       .map(
         (item) =>
-          `<a href="/prep/${escapeHtml(item.slug)}" class="prep-card prep-ssr-only"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary || '')}</p></a>`
+          `<a href="/prep/${escapeHtml(item.slug)}" class="prep-card"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary || '')}</p></a>`
       )
       .join('');
 
@@ -592,10 +677,10 @@ app.get('/prep', async (req, res) => {
               `<li><strong>${escapeHtml(p.title)}</strong> (${escapeHtml(p.difficulty)} - ${escapeHtml(p.topic)})</li>`
           )
           .join('');
-        ssrLinks += `<div class="prep-ssr-only"><ul>${ssrList}</ul></div>`;
+        ssrLinks += `<div><ul>${ssrList}</ul></div>`;
       }
       if (singleItem.content) {
-        ssrLinks += `<div class="prep-ssr-only">${escapeHtml(singleItem.content).replace(/\n/g, '<br>')}</div>`;
+        ssrLinks += `<div>${escapeHtml(singleItem.content).replace(/\n/g, '<br>')}</div>`;
       }
     }
 
@@ -654,9 +739,10 @@ app.get('/prep', async (req, res) => {
 app.get('/prep/:slug', async (req, res) => {
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
-    const [categories, item] = await Promise.all([
+    const [categories, item, allPrepLinks] = await Promise.all([
       getPrepCategories(),
-      PrepItem.findOneAndUpdate({ slug }, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean()
+      PrepItem.findOneAndUpdate({ slug }, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean(),
+      PrepItem.find({}, 'title slug').sort({ order: 1, createdAt: -1 }).limit(30).lean()
     ]);
 
     let matchingJobs = [];
@@ -676,7 +762,7 @@ app.get('/prep/:slug', async (req, res) => {
       }));
     }
 
-    await renderPrepDetailPage(req, res, item, categories, matchingJobs);
+    await renderPrepDetailPage(req, res, item, categories, matchingJobs, allPrepLinks);
   } catch (err) {
     console.error('GET /prep/:slug error:', err);
     res.set('Cache-Control', 'no-cache');
