@@ -29,6 +29,24 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 
+// Automatically computes current academic/placement cycle (e.g., "2026-27" -> "2027-28")
+const getCurrentAcademicYear = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const nextShort = String(year + 1).slice(-2);
+  return `${year}-${nextShort}`;
+};
+
+// Replaces {{YEAR}} or hardcoded 20XX-XX ranges in SEO titles, H1s, and meta descriptions
+const applyDynamicYear = (text = '') => {
+  const str = String(text || '');
+  if (!str) return '';
+  const activeYear = getCurrentAcademicYear();
+  return str
+    .replace(/\{\{YEAR\}\}/gi, activeYear)
+    .replace(/\b20\d{2}-\d{2}\b/g, activeYear);
+};
+
 const DEFAULT_PREP_CATEGORIES = [
   { name: 'Company Wise DSA', slug: 'company-dsa', group: 'Sheets', order: 1 },
   { name: 'DSA Pattern Wise', slug: 'dsa-pattern-wise', group: 'Sheets', order: 2 }
@@ -40,7 +58,16 @@ const getPrepCategories = async () => {
     await PrepCategory.insertMany(DEFAULT_PREP_CATEGORIES, { ordered: false }).catch(() => {});
     categories = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
   }
-  return categories.length ? categories : DEFAULT_PREP_CATEGORIES;
+  const source = categories.length ? categories : DEFAULT_PREP_CATEGORIES;
+  return source.map((cat) => ({
+    ...cat,
+    h1: applyDynamicYear(cat.h1),
+    intro: applyDynamicYear(cat.intro),
+    seoTitle: applyDynamicYear(cat.seoTitle),
+    seoDescription: applyDynamicYear(cat.seoDescription),
+    ogTitle: applyDynamicYear(cat.ogTitle),
+    ogDescription: applyDynamicYear(cat.ogDescription)
+  }));
 };
 
 const safeInlineJson = (obj) =>
@@ -107,7 +134,7 @@ const renderStaticHtmlWithLinks = async (filePath, res) => {
       .join('');
 
     const prepLinks = prepItems
-      .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a></li>`)
+      .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(applyDynamicYear(p.title))}</a></li>`)
       .join('');
 
     const directoryNav = `
@@ -437,17 +464,19 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
     return;
   }
 
+  const dynamicTitle = applyDynamicYear(item.title);
+  const dynamicSummary = applyDynamicYear(item.summary || '');
   const canonicalUrl = `${BASE_URL}/prep/${item.slug}`;
-  const pageTitle = `${item.title} | TechUpdates Prep Hub`;
+  const pageTitle = `${dynamicTitle} | TechUpdates Prep Hub`;
   const metaDesc = (
-    item.summary ||
-    `Practice ${item.title} with curated interview questions, topic breakdown, and study notes on TechUpdates.`
+    dynamicSummary ||
+    `Practice ${dynamicTitle} with curated interview questions, topic breakdown, and study notes on TechUpdates.`
   ).slice(0, 158);
 
   const schemaObj = {
     '@context': 'https://schema.org',
     '@type': 'TechArticle',
-    headline: item.title,
+    headline: dynamicTitle,
     description: metaDesc,
     url: canonicalUrl,
     datePublished: new Date(item.createdAt || Date.now()).toISOString(),
@@ -490,7 +519,7 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
         <ul>
           ${allPrepLinks
             .filter((p) => p.slug !== item.slug)
-            .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(p.title)}</a></li>`)
+            .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(applyDynamicYear(p.title))}</a></li>`)
             .join('')}
         </ul>
       </nav>`
@@ -498,8 +527,8 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
 
   const ssrBody = `
     <article class="prep-ssr-preview">
-      <h1>${escapeHtml(item.title)}</h1>
-      <p>${escapeHtml(item.summary || '')}</p>
+      <h1>${escapeHtml(dynamicTitle)}</h1>
+      <p>${escapeHtml(dynamicSummary)}</p>
       ${ssrProblems}
       ${ssrGuide}
       ${relatedPrepNav}
@@ -507,6 +536,8 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
 
   const hydratedItem = {
     ...item,
+    title: dynamicTitle,
+    summary: dynamicSummary,
     logoUrl: item.logoUrl || (item.companyName ? `/api/prep/${item._id}/logo` : ''),
     matchingJobs
   };
@@ -544,7 +575,7 @@ app.get('/llms.txt', async (req, res) => {
     const catLines = cats.map(
       (c) => `- [${c.name}](${BASE_URL}${c.slug === 'company-dsa' ? '/prep' : `/prep?category=${c.slug}`})`
     );
-    const itemLines = items.map((i) => `- [${i.title}](${BASE_URL}/prep/${i.slug})`);
+    const itemLines = items.map((i) => `- [${applyDynamicYear(i.title)}](${BASE_URL}/prep/${i.slug})`);
 
     const body = [
       '# TechUpdates',
@@ -710,13 +741,13 @@ app.get('/prep', async (req, res) => {
       const problemIds = problems.map((p) => p.pid);
       return {
         _id: item._id,
-        title: item.title,
+        title: applyDynamicYear(item.title),
         slug: item.slug,
         category: item.category,
         itemType: item.itemType,
         companyName: item.companyName,
         logoUrl: item.logoUrl || (item.companyName ? `/api/prep/${item._id}/logo` : ''),
-        summary: item.summary,
+        summary: applyDynamicYear(item.summary),
         order: item.order,
         views: item.views || 0,
         problemCount: problemIds.length,
@@ -735,7 +766,14 @@ app.get('/prep', async (req, res) => {
     // Preload full single-sheet/Q&A doc when a category has 1 item so it renders directly
     let singleItem = null;
     if (requestedCat !== 'all' && activeCatObj && visibleItems.length === 1) {
-      singleItem = await PrepItem.findOne({ slug: visibleItems[0].slug }).lean();
+      const foundSingle = await PrepItem.findOne({ slug: visibleItems[0].slug }).lean();
+      if (foundSingle) {
+        singleItem = {
+          ...foundSingle,
+          title: applyDynamicYear(foundSingle.title),
+          summary: applyDynamicYear(foundSingle.summary)
+        };
+      }
     }
 
     const categoryNavLinks = categories
