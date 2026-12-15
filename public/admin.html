@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Portal | TechUpdates</title>
+  <title>Admin Workspace | TechUpdates</title>
   <link rel="icon" type="image/png" href="/images/logo2.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -11,112 +11,322 @@
   <link rel="stylesheet" href="/css/style.css?v=6" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
   <style>
-    body { background: #f4f6f9; }
-    .admin-wrap { max-width: 1140px; margin: 28px auto 64px; padding: 0 20px; }
-    .admin-card {
-      background: #ffffff;
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 24px;
-      margin-bottom: 24px;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.04);
+    :root {
+      --surface: #ffffff;
+      --canvas: #f5f7fa;
+      --ink: #0f172a;
+      --ink-secondary: #475569;
+      --ink-muted: #64748b;
+      --line: #e2e8f0;
+      --line-strong: #cbd5e1;
+      --brand-blue: #1d5ba7;
+      --brand-blue-soft: #eff6ff;
+      --brand-orange: #f5921d;
+      --brand-orange-dark: #d97706;
+      --green: #15803d;
+      --green-soft: #f0fdf4;
+      --red: #b91c1c;
+      --red-soft: #fef2f2;
     }
-    .login-box { max-width: 420px; margin: 72px auto; text-align: center; }
-    .login-box h1 { font-size: 1.6rem; margin-bottom: 8px; }
-    .login-box p { color: var(--muted); font-size: 0.92rem; margin-bottom: 20px; }
 
-    .admin-tabs {
-      display: flex;
-      gap: 10px;
-      margin-bottom: 22px;
-      flex-wrap: wrap;
-    }
-    .admin-tab-btn {
-      padding: 10px 20px;
-      border-radius: 10px;
-      border: 1.5px solid var(--border);
-      background: #ffffff;
-      color: var(--text);
-      font-weight: 700;
-      font-size: 0.92rem;
-      cursor: pointer;
+    * { box-sizing: border-box; }
+    body {
+      background: var(--canvas);
+      color: var(--ink);
       font-family: 'Roboto', sans-serif;
-    }
-    .admin-tab-btn.active {
-      background: var(--blue);
-      color: #ffffff;
-      border-color: var(--blue);
+      margin: 0;
     }
 
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
-      gap: 16px;
-      margin-bottom: 24px;
+    /* Login View */
+    .login-shell {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
     }
-    .stat-card {
-      background: #ffffff;
-      border: 1px solid var(--border);
+    .login-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--surface);
+      border: 1px solid var(--line);
       border-radius: 12px;
-      padding: 18px;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.03);
+      padding: 32px 28px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
     }
-    .stat-label {
-      font-size: 0.8rem;
+    .login-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .login-brand img { height: 32px; width: auto; }
+    .login-card h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      margin: 0 0 6px;
+      color: var(--ink);
+    }
+    .login-card p {
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+      margin: 0 0 22px;
+      line-height: 1.5;
+    }
+
+    /* Workspace Layout */
+    .ws-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+    .ws-sidebar {
+      width: 248px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      z-index: 50;
+    }
+    .ws-sidebar-head {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ws-sidebar-head img { height: 30px; width: auto; display: block; }
+    .ws-badge-admin {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--brand-blue);
+      background: var(--brand-blue-soft);
+      border: 1px solid #bfdbfe;
+      padding: 2px 7px;
+      border-radius: 4px;
+    }
+
+    .ws-nav {
+      padding: 16px 12px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .ws-nav-label {
+      font-size: 0.7rem;
       font-weight: 700;
       text-transform: uppercase;
-      color: var(--muted);
+      letter-spacing: 0.6px;
+      color: var(--ink-muted);
+      padding: 0 10px 8px;
+    }
+    .ws-nav-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      margin-bottom: 4px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--ink-secondary);
+      font-family: 'Roboto', sans-serif;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s, color 0.15s;
+    }
+    .ws-nav-item:hover {
+      background: #f1f5f9;
+      color: var(--ink);
+    }
+    .ws-nav-item.active {
+      background: var(--brand-blue-soft);
+      color: var(--brand-blue);
+      font-weight: 700;
+    }
+    .ws-nav-count {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: var(--ink-secondary);
+    }
+    .ws-nav-item.active .ws-nav-count {
+      background: var(--brand-blue);
+      color: #ffffff;
+    }
+
+    .ws-sidebar-foot {
+      padding: 14px 12px;
+      border-top: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ws-foot-links {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .ws-foot-link {
+      text-align: center;
+      padding: 7px 8px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ink-secondary);
+      background: var(--surface);
+    }
+    .ws-foot-link:hover {
+      border-color: var(--brand-blue);
+      color: var(--brand-blue);
+    }
+    .ws-logout-btn {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      background: var(--red-soft);
+      color: var(--red);
+      font-family: 'Roboto', sans-serif;
+      font-size: 0.84rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ws-logout-btn:hover { background: #fee2e2; }
+
+    /* Main Content Area */
+    .ws-main {
+      flex: 1;
+      min-width: 0;
+      padding: 26px 32px 64px;
+      max-width: 1220px;
+    }
+    .ws-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 18px;
+      margin-bottom: 22px;
+      border-bottom: 1px solid var(--line);
+    }
+    .ws-page-title {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin: 0;
+    }
+    .ws-page-sub {
+      font-size: 0.86rem;
+      color: var(--ink-muted);
+      margin: 3px 0 0;
+    }
+
+    /* Cards & Panels */
+    .panel-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 22px;
+      margin-bottom: 20px;
+    }
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .panel-head h2 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 0;
+      color: var(--ink);
+    }
+    .panel-head p {
+      font-size: 0.82rem;
+      color: var(--ink-muted);
+      margin: 2px 0 0;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 16px 18px;
+    }
+    .stat-label {
+      font-size: 0.74rem;
+      font-weight: 700;
+      text-transform: uppercase;
       letter-spacing: 0.4px;
+      color: var(--ink-muted);
     }
     .stat-value {
-      font-size: 1.9rem;
+      font-size: 1.75rem;
       font-weight: 900;
-      color: var(--blue);
+      color: var(--ink);
       margin-top: 6px;
       line-height: 1.1;
     }
     .stat-sub {
-      font-size: 0.82rem;
-      color: var(--muted);
+      font-size: 0.8rem;
+      color: var(--ink-muted);
       margin-top: 6px;
     }
     .trend-badge {
       display: inline-block;
-      font-size: 0.78rem;
+      font-size: 0.74rem;
       font-weight: 700;
       padding: 2px 8px;
-      border-radius: 999px;
+      border-radius: 4px;
       margin-top: 6px;
     }
-    .trend-up { background: #dcfce7; color: #15803d; }
-    .trend-down { background: #fee2e2; color: #b91c1c; }
-    .trend-flat { background: #f3f4f6; color: #4b5563; }
+    .trend-up { background: var(--green-soft); color: var(--green); }
+    .trend-down { background: var(--red-soft); color: var(--red); }
+    .trend-flat { background: #f1f5f9; color: var(--ink-secondary); }
 
-    .chart-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
     .date-picker-wrap {
       display: flex;
       align-items: center;
-      gap: 10px;
-      font-size: 0.9rem;
+      gap: 8px;
+      font-size: 0.84rem;
       font-weight: 600;
-      color: var(--text);
+      color: var(--ink-secondary);
     }
     .date-picker-wrap input[type="date"] {
-      padding: 7px 12px;
-      border: 1.5px solid var(--border);
-      border-radius: 8px;
+      padding: 6px 10px;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
       font-family: 'Roboto', sans-serif;
-      font-size: 0.9rem;
+      font-size: 0.84rem;
+      color: var(--ink);
     }
-    .chart-box { position: relative; height: 290px; width: 100%; }
+    .chart-box { position: relative; height: 270px; width: 100%; }
 
+    /* Form Controls */
     .form-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
@@ -126,126 +336,114 @@
     .form-group.full { grid-column: 1 / -1; }
     .form-group label {
       display: block;
-      font-size: 0.86rem;
+      font-size: 0.82rem;
       font-weight: 700;
-      color: var(--text);
+      color: var(--ink-secondary);
       margin-bottom: 6px;
     }
     .form-group input,
     .form-group select,
     .form-group textarea {
       width: 100%;
-      padding: 11px 14px;
-      border: 1.5px solid var(--border);
-      border-radius: 9px;
+      padding: 9px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
       font-family: 'Roboto', sans-serif;
-      font-size: 0.94rem;
+      font-size: 0.9rem;
+      color: var(--ink);
+      background: var(--surface);
       outline: none;
-      background: #ffffff;
+      transition: border-color 0.15s, box-shadow 0.15s;
     }
     .form-group input:focus,
     .form-group select:focus,
-    .form-group textarea:focus { border-color: var(--blue); }
-
-    .share-box {
-      margin-top: 16px;
-      padding: 14px;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      border-radius: 10px;
+    .form-group textarea:focus {
+      border-color: var(--brand-blue);
+      box-shadow: 0 0 0 3px rgba(29, 91, 167, 0.1);
     }
-    .share-row { display: flex; gap: 10px; margin-top: 8px; }
-    .share-row input {
-      flex: 1;
-      padding: 9px 12px;
-      border: 1px solid #bfdbfe;
-      border-radius: 8px;
-      background: #ffffff;
-      font-size: 0.9rem;
+    .helper-note {
+      font-size: 0.78rem;
+      color: var(--ink-muted);
+      margin: 4px 0 0;
     }
 
-    .admin-job-item {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      padding: 14px 0;
-      border-bottom: 1px solid var(--border);
-    }
-    .admin-job-item:last-child { border-bottom: none; }
-    .btn-sm {
+    /* Buttons */
+    .btn-primary-solid {
+      background: var(--brand-blue);
+      color: #ffffff;
       border: none;
       border-radius: 7px;
-      padding: 7px 12px;
-      font-size: 0.82rem;
+      padding: 10px 18px;
+      font-family: 'Roboto', sans-serif;
+      font-size: 0.88rem;
       font-weight: 700;
       cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary-solid:hover { background: #164886; }
+    .btn-primary-solid:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-accent-solid {
+      background: var(--brand-orange);
       color: #ffffff;
-    }
-    .btn-copy { background: #16a34a; }
-    .btn-edit { background: var(--blue); }
-    .btn-danger { background: #dc2626; }
-    .btn-cancel { background: #6b7280; }
-
-    /* Category Manager & Auto-Logo Styles */
-    .cat-add-row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
-    .cat-add-row input,
-    .cat-add-row select {
-      padding: 10px 12px;
-      border: 1.5px solid var(--border);
-      border-radius: 9px;
-      font-family: 'Roboto', sans-serif;
-      font-size: 0.9rem;
-    }
-    .cat-add-row input { flex: 1; min-width: 200px; }
-    .cat-pills-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .cat-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 12px;
-      background: #eff6ff;
-      border: 1px solid #bfdbfe;
-      border-radius: 999px;
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--blue);
-    }
-    .cat-chip small {
-      color: var(--muted);
-      font-weight: 500;
-    }
-    .cat-chip button {
-      background: transparent;
       border: none;
-      color: #dc2626;
-      font-weight: 900;
-      font-size: 1rem;
+      border-radius: 7px;
+      padding: 10px 18px;
+      font-family: 'Roboto', sans-serif;
+      font-size: 0.88rem;
+      font-weight: 700;
       cursor: pointer;
-      line-height: 1;
-      padding: 0 2px;
+      transition: background 0.15s;
     }
+    .btn-accent-solid:hover { background: var(--brand-orange-dark); }
+    .btn-accent-solid:disabled { opacity: 0.6; cursor: not-allowed; }
 
+    .btn-sm {
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 6px 11px;
+      font-family: 'Roboto', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .btn-copy {
+      background: var(--green-soft);
+      color: var(--green);
+      border-color: #bbf7d0;
+    }
+    .btn-copy:hover { background: #dcfce7; }
+    .btn-edit {
+      background: var(--brand-blue-soft);
+      color: var(--brand-blue);
+      border-color: #bfdbfe;
+    }
+    .btn-edit:hover { background: #dbeafe; }
+    .btn-danger {
+      background: var(--red-soft);
+      color: var(--red);
+      border-color: #fecaca;
+    }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-cancel {
+      background: #f1f5f9;
+      color: var(--ink-secondary);
+      border-color: var(--line-strong);
+    }
+    .btn-cancel:hover { background: #e2e8f0; }
+
+    /* Logo Input Row */
     .logo-input-row {
       display: flex;
       gap: 8px;
       align-items: center;
     }
     .logo-preview-box {
-      width: 42px;
-      height: 42px;
-      border-radius: 9px;
-      border: 1px solid var(--border);
+      width: 38px;
+      height: 38px;
+      border-radius: 7px;
+      border: 1px solid var(--line);
       background: #f8fafc;
       display: flex;
       align-items: center;
@@ -260,20 +458,131 @@
       padding: 4px;
     }
 
-    .fetched-list {
-      margin-top: 12px;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      max-height: 320px;
-      overflow-y: auto;
+    /* Share Box */
+    .share-box {
+      margin-top: 16px;
+      padding: 14px;
+      background: var(--brand-blue-soft);
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+    }
+    .share-row { display: flex; gap: 8px; margin-top: 8px; }
+    .share-row input {
+      flex: 1;
+      padding: 8px 10px;
+      border: 1px solid #bfdbfe;
+      border-radius: 6px;
       background: #ffffff;
+      font-size: 0.86rem;
+    }
+
+    /* Directory / List Filter Toolbar */
+    .list-toolbar {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .list-toolbar input,
+    .list-toolbar select {
+      padding: 8px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      font-family: 'Roboto', sans-serif;
+      font-size: 0.86rem;
+      background: #f8fafc;
+      color: var(--ink);
+      outline: none;
+    }
+    .list-toolbar input { flex: 1; min-width: 220px; }
+    .list-toolbar input:focus,
+    .list-toolbar select:focus {
+      background: #ffffff;
+      border-color: var(--brand-blue);
+    }
+
+    .directory-scroll {
+      max-height: 540px;
+      overflow-y: auto;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0 14px;
+    }
+
+    .admin-job-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 13px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .admin-job-item:last-child { border-bottom: none; }
+
+    /* Category Pills & SEO Drawer */
+    .cat-add-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+    }
+    .cat-add-row input,
+    .cat-add-row select {
+      padding: 9px 12px;
+      border: 1px solid var(--line-strong);
+      border-radius: 7px;
+      font-family: 'Roboto', sans-serif;
+      font-size: 0.88rem;
+    }
+    .cat-add-row input { flex: 1; min-width: 210px; }
+
+    .cat-pills-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .cat-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      background: #f8fafc;
+      border: 1px solid var(--line-strong);
+      border-radius: 6px;
+      font-size: 0.83rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .cat-chip small {
+      color: var(--ink-muted);
+      font-weight: 400;
+    }
+    .cat-chip button {
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 2px 4px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+    }
+    .cat-chip button:hover:not(:disabled) { background: #e2e8f0; }
+
+    /* Fetched Questions List */
+    .fetched-list {
+      margin-top: 10px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+      background: var(--surface);
     }
     .fetched-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 10px;
-      padding: 10px 14px;
+      padding: 9px 12px;
       border-bottom: 1px solid #f1f5f9;
       flex-wrap: wrap;
     }
@@ -289,268 +598,345 @@
       display: flex;
       align-items: center;
       gap: 8px;
-      flex-wrap: wrap;
     }
     .fetched-row select {
-      padding: 5px 8px;
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      font-size: 0.82rem;
-    }
-    .helper-note {
+      padding: 4px 8px;
+      border: 1px solid var(--line-strong);
+      border-radius: 5px;
       font-size: 0.8rem;
-      color: var(--muted);
-      margin-top: 4px;
     }
 
-    @media (max-width: 720px) {
+    @media (max-width: 860px) {
+      .ws-shell { flex-direction: column; }
+      .ws-sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+        border-right: none;
+        border-bottom: 1px solid var(--line);
+      }
+      .ws-nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        padding: 10px 12px;
+      }
+      .ws-nav-label, .ws-sidebar-foot { display: none; }
+      .ws-nav-item { width: auto; margin-bottom: 0; }
+      .ws-main { padding: 18px 16px 48px; }
       .form-grid { grid-template-columns: 1fr; }
     }
   </style>
 </head>
 <body>
-  <nav class="navbar">
-    <div class="nav-container">
-      <a href="/" class="brand">
-        <img src="/images/logo1.png" alt="TechUpdates" />
-      </a>
-      <div class="nav-links">
-        <a href="/">Home</a>
-        <a href="/jobs.html">Jobs</a>
-        <a href="/prep">Prep Hub</a>
-        <button id="logoutBtn" class="btn-orange" style="display:none; border:none; cursor:pointer;">Logout</button>
-      </div>
-    </div>
-  </nav>
 
-  <main class="admin-wrap">
-    <!-- Login Section -->
-    <section id="loginSection" class="admin-card login-box">
-      <h1>Admin <span style="color: var(--orange);">Portal</span></h1>
-      <p>Enter your admin password to manage TechUpdates jobs and view live analytics.</p>
+  <!-- Login Section -->
+  <section id="loginSection" class="login-shell">
+    <div class="login-card">
+      <div class="login-brand">
+        <img src="/images/logo1.png" alt="TechUpdates" />
+        <span class="ws-badge-admin">Admin</span>
+      </div>
+      <h1>Sign in to Workspace</h1>
+      <p>Manage job postings, interview prep sheets, categories, and traffic analytics.</p>
       <form id="loginForm">
         <div class="form-group">
           <label for="adminPassword">Admin Password</label>
-          <input type="password" id="adminPassword" placeholder="Enter password..." required />
+          <input type="password" id="adminPassword" placeholder="Enter password" required />
         </div>
-        <button type="submit" class="btn-orange" style="width:100%; border:none; cursor:pointer;">Sign In &rarr;</button>
-        <p id="loginError" style="color:#dc2626; font-size:0.88rem; margin-top:10px;"></p>
+        <button type="submit" class="btn-primary-solid" style="width:100%;">Sign In</button>
+        <p id="loginError" style="color:var(--red); font-size:0.84rem; margin-top:10px;"></p>
       </form>
-    </section>
+    </div>
+  </section>
 
-    <!-- Dashboard Section -->
-    <section id="dashboardSection" style="display:none;">
-      <div class="admin-tabs">
-        <button type="button" id="tabJobsBtn" class="admin-tab-btn active">Jobs Manager</button>
-        <button type="button" id="tabPrepBtn" class="admin-tab-btn">Prep &amp; DSA Hub</button>
-      </div>
-
-      <!-- Existing Jobs Panel (Auto-Favicon Upgraded) -->
-      <div id="jobsAdminPanel">
-        <div class="stats-grid">
-          <div class="stat-card">
-            <div class="stat-label">Active Jobs</div>
-            <div class="stat-value" id="statTotalJobs">0</div>
-            <div class="stat-sub">Currently live</div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-label">Views Today (IST)</div>
-            <div class="stat-value" id="statViewsToday">0</div>
-            <div id="viewsTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-label">Clicks Today (IST)</div>
-            <div class="stat-value" id="statClicksToday">0</div>
-            <div id="clicksTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-label">Selected Date</div>
-            <div class="stat-value" id="statSelectedViews">0</div>
-            <div class="stat-sub">Clicks: <strong id="statSelectedClicks">0</strong></div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-label">This Month</div>
-            <div class="stat-value" id="statMonthlyViews">0</div>
-            <div class="stat-sub">Clicks: <strong id="statMonthlyClicks">0</strong></div>
-          </div>
-
-          <div class="stat-card">
-            <div class="stat-label">All-Time Total</div>
-            <div class="stat-value" id="statOverallViews">0</div>
-            <div class="stat-sub">Clicks: <strong id="statOverallClicks">0</strong></div>
-          </div>
+  <!-- Authenticated Workspace -->
+  <section id="dashboardSection" style="display:none;">
+    <div class="ws-shell">
+      <!-- Left Navigation Rail -->
+      <aside class="ws-sidebar">
+        <div class="ws-sidebar-head">
+          <a href="/"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+          <span class="ws-badge-admin">Admin</span>
         </div>
 
-        <div class="admin-card">
-          <div class="chart-header">
+        <nav class="ws-nav">
+          <div class="ws-nav-label">Operations</div>
+          <button type="button" id="tabJobsBtn" class="ws-nav-item active">
+            <span>Jobs &amp; Analytics</span>
+            <span class="ws-nav-count" id="navJobsCount">0</span>
+          </button>
+          <button type="button" id="tabPrepBtn" class="ws-nav-item">
+            <span>Prep &amp; DSA Hub</span>
+            <span class="ws-nav-count" id="navPrepCount">0</span>
+          </button>
+        </nav>
+
+        <div class="ws-sidebar-foot">
+          <div class="ws-foot-links">
+            <a href="/jobs.html" target="_blank" class="ws-foot-link">Live Jobs</a>
+            <a href="/prep" target="_blank" class="ws-foot-link">Live Prep</a>
+          </div>
+          <button id="logoutBtn" class="ws-logout-btn" style="display:none;">Sign Out</button>
+        </div>
+      </aside>
+
+      <!-- Main Workspace Canvas -->
+      <main class="ws-main">
+        <!-- JOBS & ANALYTICS VIEW -->
+        <div id="jobsAdminPanel">
+          <div class="ws-topbar">
             <div>
-              <h2 style="font-size:1.2rem;">Daily Traffic &amp; Clicks Trend (Last 14 Days)</h2>
-              <p style="font-size:0.84rem; color:var(--muted);">Persistent metrics &mdash; deleting job cards never subtracts from these totals.</p>
+              <h1 class="ws-page-title">Jobs &amp; Traffic Analytics</h1>
+              <p class="ws-page-sub">Publish off-campus listings, copy WhatsApp share links, and monitor daily views.</p>
             </div>
             <div class="date-picker-wrap">
               <label for="viewDatePicker">Inspect Date:</label>
               <input type="date" id="viewDatePicker" />
             </div>
           </div>
-          <div class="chart-box">
-            <canvas id="trafficChart"></canvas>
-          </div>
-        </div>
 
-        <div class="admin-card">
-          <h2 id="formHeading" style="font-size:1.25rem; margin-bottom:16px;">Post a New Job</h2>
-          <form id="jobForm">
-            <div class="form-group full">
-              <label for="content">Paste Job Matter (Auto-fills Company, Title, Location, Apply Link &amp; Logo)</label>
-              <textarea id="content" rows="6" placeholder="Company | Job Title&#10;Location: Hyderabad&#10;Full job description + https://company.com/apply..." required></textarea>
+          <div class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Active Jobs</div>
+              <div class="stat-value" id="statTotalJobs">0</div>
+              <div class="stat-sub">Live on site</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Views Today (IST)</div>
+              <div class="stat-value" id="statViewsToday">0</div>
+              <div id="viewsTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Clicks Today (IST)</div>
+              <div class="stat-value" id="statClicksToday">0</div>
+              <div id="clicksTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">Selected Date</div>
+              <div class="stat-value" id="statSelectedViews">0</div>
+              <div class="stat-sub">Clicks: <strong id="statSelectedClicks">0</strong></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">This Month</div>
+              <div class="stat-value" id="statMonthlyViews">0</div>
+              <div class="stat-sub">Clicks: <strong id="statMonthlyClicks">0</strong></div>
+            </div>
+            <div class="stat-card">
+              <div class="stat-label">All-Time Total</div>
+              <div class="stat-value" id="statOverallViews">0</div>
+              <div class="stat-sub">Clicks: <strong id="statOverallClicks">0</strong></div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>14-Day Traffic &amp; Apply Clicks</h2>
+                <p>Historical metrics remain intact even after expired job cards are deleted.</p>
+              </div>
+            </div>
+            <div class="chart-box">
+              <canvas id="trafficChart"></canvas>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2 id="formHeading">Post a New Job</h2>
+                <p>Paste raw job text below to auto-extract company, role, location, apply URL, and favicon.</p>
+              </div>
             </div>
 
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="company">Company Name</label>
-                <input type="text" id="company" required />
-              </div>
-              <div class="form-group">
-                <label for="title">Job Title</label>
-                <input type="text" id="title" required />
-              </div>
-              <div class="form-group">
-                <label for="location">Location</label>
-                <input type="text" id="location" placeholder="India / Remote" />
-              </div>
-              <div class="form-group">
-                <label for="applyLink">Official Apply Link</label>
-                <input type="url" id="applyLink" required />
-              </div>
+            <form id="jobForm">
               <div class="form-group full">
-                <label for="jobLogoUrl">Company Logo (Auto-Favicon &mdash; zero upload needed)</label>
-                <div class="logo-input-row">
-                  <div class="logo-preview-box" id="jobLogoPreview">
-                    <span style="font-size:0.75rem; color:#94a3b8;">Logo</span>
+                <label for="content">Raw Job Matter (Smart Auto-Fill)</label>
+                <textarea id="content" rows="5" placeholder="Company | Job Title&#10;Location: Hyderabad&#10;Eligibility, description, and https://company.com/apply..." required></textarea>
+              </div>
+
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="company">Company Name</label>
+                  <input type="text" id="company" required />
+                </div>
+                <div class="form-group">
+                  <label for="title">Job Title</label>
+                  <input type="text" id="title" required />
+                </div>
+                <div class="form-group">
+                  <label for="location">Location</label>
+                  <input type="text" id="location" placeholder="India / Remote" />
+                </div>
+                <div class="form-group">
+                  <label for="applyLink">Official Apply Link</label>
+                  <input type="url" id="applyLink" required />
+                </div>
+                <div class="form-group full">
+                  <label for="jobLogoUrl">Company Favicon URL</label>
+                  <div class="logo-input-row">
+                    <div class="logo-preview-box" id="jobLogoPreview">
+                      <span style="font-size:0.72rem; color:#94a3b8;">Logo</span>
+                    </div>
+                    <input type="text" id="jobLogoUrl" placeholder="Auto-resolved from Company or Apply Link (or type domain e.g. juspay.in)" />
+                    <button type="button" id="jobAutoLogoBtn" class="btn-sm btn-edit" style="padding:8px 12px;">Refresh</button>
                   </div>
-                  <input type="text" id="jobLogoUrl" placeholder="Auto-filled automatically from Company / Apply Link (or type domain like juspay.in)" />
-                  <button type="button" id="jobAutoLogoBtn" class="btn-sm btn-edit" style="white-space:nowrap; padding:10px 12px;">Refresh</button>
                 </div>
-                <p class="helper-note">Loads directly from Google Favicon CDN &mdash; saves MongoDB storage and loads faster.</p>
+              </div>
+
+              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;">
+                <button type="submit" id="submitBtn" class="btn-accent-solid">Publish Job</button>
+                <button type="button" id="cancelEditBtn" class="btn-sm btn-cancel" style="display:none; padding:9px 14px;">Cancel Edit</button>
+              </div>
+              <p id="postStatus" style="margin-top:10px; font-weight:600; font-size:0.86rem;"></p>
+            </form>
+
+            <div id="shareLinkBox" class="share-box" style="display:none;">
+              <strong style="color:var(--brand-blue); font-size:0.86rem;">Direct Share URL (WhatsApp / Telegram):</strong>
+              <div class="share-row">
+                <input type="text" id="directJobLink" readonly />
+                <button type="button" id="copyDirectLinkBtn" class="btn-sm btn-copy">Copy Link</button>
               </div>
             </div>
+          </div>
 
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <button type="submit" id="submitBtn" class="btn-orange" style="border:none; cursor:pointer;">Publish Job</button>
-              <button type="button" id="cancelEditBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Edit</button>
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Uploaded Jobs Directory</h2>
+                <p>Search, copy share links, edit details, or remove expired listings.</p>
+              </div>
             </div>
-            <p id="postStatus" style="margin-top:10px; font-weight:600; font-size:0.9rem;"></p>
-          </form>
-
-          <div id="shareLinkBox" class="share-box" style="display:none;">
-            <strong style="color:var(--blue); font-size:0.92rem;">WhatsApp Community Direct Link:</strong>
-            <div class="share-row">
-              <input type="text" id="directJobLink" readonly />
-              <button type="button" id="copyDirectLinkBtn" class="btn-sm btn-copy">Copy Link</button>
+            <div class="list-toolbar">
+              <input type="text" id="jobSearchInput" placeholder="Filter jobs by company, role, or location..." />
+            </div>
+            <div class="directory-scroll">
+              <div id="adminJobsList">
+                <p style="color:var(--ink-muted); padding:14px 0;">Loading jobs...</p>
+              </div>
             </div>
           </div>
         </div>
 
-        <div class="admin-card">
-          <h2 style="font-size:1.25rem; margin-bottom:12px;">Uploaded Jobs</h2>
-          <div id="adminJobsList">
-            <p style="color:var(--muted);">Loading jobs...</p>
+        <!-- PREP & DSA HUB VIEW -->
+        <div id="prepAdminPanel" style="display:none;">
+          <div class="ws-topbar">
+            <div>
+              <h1 class="ws-page-title">Prep &amp; DSA Content Studio</h1>
+              <p class="ws-page-sub">Create company DSA sheets, import Markdown notes from GitHub, and configure category SEO.</p>
+            </div>
           </div>
-        </div>
-      </div>
 
-      <!-- Prep & DSA Panel -->
-      <div id="prepAdminPanel" style="display:none;">
-        <!-- Dynamic Categories Manager -->
-        <div class="admin-card">
-          <h2 style="font-size:1.15rem; margin-bottom:12px;">Manage Prep Categories</h2>
-          <div class="cat-add-row">
-            <input type="text" id="newCatName" placeholder="New category name (e.g., Blind 75, Aptitude, Company Wise DSA)" />
-            <select id="newCatGroup">
-              <option value="Sheets">Group: Sheets</option>
-              <option value="Core CS & AI">Group: Core CS &amp; AI</option>
-              <option value="Other">Group: Other</option>
-            </select>
-            <button type="button" id="addCatBtn" class="btn-sm btn-edit" style="padding:10px 16px;">+ Add Category</button>
-          </div>
-          <p id="catStatus" style="font-size:0.84rem; margin-bottom:10px; font-weight:600;"></p>
-          <div id="categoriesListWrap" class="cat-pills-wrap">
-            <span style="color:var(--muted); font-size:0.86rem;">Loading categories...</span>
-          </div>
-        </div>
-
-        <!-- Add / Edit Prep Sheet Form -->
-        <div class="admin-card">
-          <h2 id="prepFormHeading" style="font-size:1.25rem; margin-bottom:16px;">Add New Prep Sheet</h2>
-          <form id="prepForm">
-            <div class="form-grid">
-              <div class="form-group">
-                <label for="prepTitle">Title (Auto-creates URL &amp; SEO Summary)</label>
-                <input type="text" id="prepTitle" placeholder="Amazon DSA Interview Questions (2026-27)" required />
+          <!-- Add / Edit Prep Sheet Form -->
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2 id="prepFormHeading">Create Prep Sheet / Study Guide</h2>
+                <p>Add LeetCode problem links or pull Markdown study notes directly from GitHub.</p>
               </div>
+            </div>
 
-              <div class="form-group">
-                <label for="prepCategory">Category</label>
-                <select id="prepCategory" required></select>
-              </div>
+            <form id="prepForm">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="prepTitle">Page Title</label>
+                  <input type="text" id="prepTitle" placeholder="Amazon DSA Interview Questions (2026-27)" required />
+                </div>
 
-              <div class="form-group">
-                <label for="prepCompany">Company Name (Optional &mdash; auto-fills logo &amp; Hiring badge)</label>
-                <input type="text" id="prepCompany" placeholder="Amazon" />
-              </div>
+                <div class="form-group">
+                  <label for="prepCategory">Category</label>
+                  <select id="prepCategory" required></select>
+                </div>
 
-              <div class="form-group">
-                <label for="prepLogo">Company Logo (Auto-Favicon &mdash; zero upload needed)</label>
-                <div class="logo-input-row">
-                  <div class="logo-preview-box" id="prepLogoPreview">
-                    <span style="font-size:0.75rem; color:#94a3b8;">Logo</span>
+                <div class="form-group">
+                  <label for="prepCompany">Company Name (Optional)</label>
+                  <input type="text" id="prepCompany" placeholder="Amazon" />
+                </div>
+
+                <div class="form-group">
+                  <label for="prepLogo">Company Favicon URL</label>
+                  <div class="logo-input-row">
+                    <div class="logo-preview-box" id="prepLogoPreview">
+                      <span style="font-size:0.72rem; color:#94a3b8;">Logo</span>
+                    </div>
+                    <input type="text" id="prepLogo" placeholder="Auto-filled from Company Name (or type domain)" />
+                    <button type="button" id="autoLogoBtn" class="btn-sm btn-edit" style="padding:8px 12px;">Refresh</button>
                   </div>
-                  <input type="text" id="prepLogo" placeholder="Auto-filled from Company Name (or type domain like juspay.in)" />
-                  <button type="button" id="autoLogoBtn" class="btn-sm btn-edit" style="white-space:nowrap; padding:10px 12px;">Refresh</button>
                 </div>
-                <p class="helper-note">Automatically loads the company favicon as you type.</p>
+
+                <div class="form-group full">
+                  <label for="prepLinkPaste">LeetCode Question Links (1 per line)</label>
+                  <textarea id="prepLinkPaste" rows="4" placeholder="https://leetcode.com/problems/two-sum/&#10;https://leetcode.com/problems/lru-cache/"></textarea>
+                  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:8px;">
+                    <button type="button" id="fetchLeetCodeBtn" class="btn-sm btn-edit" style="padding:8px 14px;">Auto-Fetch Details from Links</button>
+                    <button type="button" id="clearProblemsBtn" class="btn-sm btn-cancel" style="padding:8px 12px; display:none;">Clear List</button>
+                    <span id="fetchStatus" style="font-size:0.84rem; font-weight:600; color:var(--brand-blue);"></span>
+                  </div>
+                </div>
+
+                <div class="form-group full" id="fetchedPreviewWrap" style="display:none;">
+                  <label>Questions Ready to Publish (<span id="fetchedCount">0</span>)</label>
+                  <div id="fetchedProblemsList" class="fetched-list"></div>
+                </div>
               </div>
 
-              <div class="form-group full">
-                <label for="prepLinkPaste">Paste LeetCode Question Links (1 link per line &mdash; auto-detects Title, Difficulty &amp; Topics)</label>
-                <textarea id="prepLinkPaste" rows="6" placeholder="https://leetcode.com/problems/two-sum/&#10;https://leetcode.com/problems/lru-cache/&#10;https://leetcode.com/problems/trapping-rain-water/"></textarea>
-                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:10px;">
-                  <button type="button" id="fetchLeetCodeBtn" class="btn-sm btn-edit" style="padding:9px 16px;">Auto-Fetch Details from Links</button>
-                  <button type="button" id="clearProblemsBtn" class="btn-sm btn-cancel" style="padding:9px 14px; display:none;">Clear Question List</button>
-                  <span id="fetchStatus" style="font-size:0.86rem; font-weight:600; color:var(--blue);"></span>
-                </div>
+              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
+                <button type="submit" id="prepSubmitBtn" class="btn-accent-solid">Publish Prep Resource</button>
+                <button type="button" id="prepCancelEditBtn" class="btn-sm btn-cancel" style="display:none; padding:9px 14px;">Cancel Edit</button>
               </div>
+              <p id="prepPostStatus" style="margin-top:10px; font-weight:600; font-size:0.86rem;"></p>
+            </form>
+          </div>
 
-              <div class="form-group full" id="fetchedPreviewWrap" style="display:none;">
-                <label>Questions Ready to Publish (<span id="fetchedCount">0</span>)</label>
-                <div id="fetchedProblemsList" class="fetched-list"></div>
+          <!-- Published Sheets Directory with Search & Category Filter -->
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Published Prep Library</h2>
+                <p>Quickly filter across all published company sheets and Core CS guides.</p>
               </div>
             </div>
-
-            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:6px;">
-              <button type="submit" id="prepSubmitBtn" class="btn-orange" style="border:none; cursor:pointer;">Publish Prep Sheet</button>
-              <button type="button" id="prepCancelEditBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Edit</button>
+            <div class="list-toolbar">
+              <input type="text" id="prepSearchInput" placeholder="Search by title, company, or slug (e.g., Stripe, Computer Networks)..." />
+              <select id="prepFilterCategory">
+                <option value="all">All Categories</option>
+              </select>
             </div>
-            <p id="prepPostStatus" style="margin-top:10px; font-weight:600; font-size:0.9rem;"></p>
-          </form>
-        </div>
+            <div class="directory-scroll">
+              <div id="adminPrepList">
+                <p style="color:var(--ink-muted); padding:14px 0;">Loading prep sheets...</p>
+              </div>
+            </div>
+          </div>
 
-        <!-- Published Sheets List -->
-        <div class="admin-card">
-          <h2 style="font-size:1.25rem; margin-bottom:12px;">Published Prep Sheets</h2>
-          <div id="adminPrepList">
-            <p style="color:var(--muted);">Loading prep sheets...</p>
+          <!-- Categories & SEO Manager -->
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Categories &amp; Page SEO Metadata</h2>
+                <p>Manage sidebar navigation groups, display order, and custom &lt;head&gt; SEO tags per category.</p>
+              </div>
+            </div>
+            <div class="cat-add-row">
+              <input type="text" id="newCatName" placeholder="Category name (e.g., Blind 75, Aptitude, Company Wise DSA)" />
+              <select id="newCatGroup">
+                <option value="Sheets">Group: Sheets</option>
+                <option value="Core CS & AI">Group: Core CS &amp; AI</option>
+                <option value="Other">Group: Other</option>
+              </select>
+              <button type="button" id="addCatBtn" class="btn-primary-solid" style="padding:9px 16px;">Add Category</button>
+            </div>
+            <p id="catStatus" style="font-size:0.84rem; margin-bottom:10px; font-weight:600;"></p>
+            <div id="categoriesListWrap" class="cat-pills-wrap">
+              <span style="color:var(--ink-muted); font-size:0.84rem;">Loading categories...</span>
+            </div>
           </div>
         </div>
-      </div>
-    </section>
-  </main>
-    <script src="/js/admin.js?v=7"></script>
-  <script src="/js/admin-prep.js?v=4"></script>
+      </main>
+    </div>
+  </section>
 
+  <script src="/js/admin.js?v=8"></script>
+  <script src="/js/admin-prep.js?v=5"></script>
 </body>
 </html>

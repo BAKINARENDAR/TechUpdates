@@ -5,6 +5,7 @@ const loginError = document.getElementById('loginError');
 const logoutBtn = document.getElementById('logoutBtn');
 
 const statTotalJobs = document.getElementById('statTotalJobs');
+const navJobsCount = document.getElementById('navJobsCount');
 const statViewsToday = document.getElementById('statViewsToday');
 const statClicksToday = document.getElementById('statClicksToday');
 const viewsTrendBadge = document.getElementById('viewsTrendBadge');
@@ -34,6 +35,7 @@ const shareLinkBox = document.getElementById('shareLinkBox');
 const directJobLink = document.getElementById('directJobLink');
 const copyDirectLinkBtn = document.getElementById('copyDirectLinkBtn');
 const adminJobsList = document.getElementById('adminJobsList');
+const jobSearchInput = document.getElementById('jobSearchInput');
 
 let adminPassword = sessionStorage.getItem('techupdates_admin_pw') || '';
 let editingJobId = null;
@@ -154,14 +156,14 @@ const renderTrendBadge = (el, todayVal, yesterdayVal) => {
   if (diff > 0) {
     const pct = yesterdayVal > 0 ? Math.round((diff / yesterdayVal) * 100) : 100;
     el.className = 'trend-badge trend-up';
-    el.textContent = `▲ +${diff} (+${pct}%) vs Yesterday`;
+    el.textContent = `+${diff} (+${pct}%) vs Yesterday`;
   } else if (diff < 0) {
     const pct = yesterdayVal > 0 ? Math.round((Math.abs(diff) / yesterdayVal) * 100) : 0;
     el.className = 'trend-badge trend-down';
-    el.textContent = `▼ ${diff} (-${pct}%) vs Yesterday`;
+    el.textContent = `${diff} (-${pct}%) vs Yesterday`;
   } else {
     el.className = 'trend-badge trend-flat';
-    el.textContent = `— Same as Yesterday (${yesterdayVal})`;
+    el.textContent = `Same as Yesterday (${yesterdayVal})`;
   }
 };
 
@@ -170,8 +172,8 @@ const renderTradingChart = (history, todayViews, yesterdayViews) => {
   if (!canvas || typeof Chart === 'undefined') return;
 
   const isUp = todayViews >= yesterdayViews;
-  const lineColor = isUp ? '#16a34a' : '#dc2626';
-  const fillColor = isUp ? 'rgba(22, 163, 74, 0.14)' : 'rgba(220, 38, 38, 0.14)';
+  const lineColor = isUp ? '#15803d' : '#b91c1c';
+  const fillColor = isUp ? 'rgba(21, 128, 61, 0.12)' : 'rgba(185, 28, 28, 0.12)';
 
   const labels = history.map((d) => d.date.slice(5));
   const viewsData = history.map((d) => d.views);
@@ -191,10 +193,10 @@ const renderTradingChart = (history, todayViews, yesterdayViews) => {
           data: viewsData,
           borderColor: lineColor,
           backgroundColor: fillColor,
-          borderWidth: 2.5,
-          tension: 0.3,
+          borderWidth: 2.2,
+          tension: 0.25,
           fill: true,
-          pointRadius: 4,
+          pointRadius: 3.5,
           pointBackgroundColor: lineColor
         },
         {
@@ -203,7 +205,7 @@ const renderTradingChart = (history, todayViews, yesterdayViews) => {
           borderColor: '#f5921d',
           backgroundColor: 'rgba(245, 146, 29, 0.12)',
           borderWidth: 2,
-          tension: 0.3,
+          tension: 0.25,
           fill: false,
           pointRadius: 3,
           pointBackgroundColor: '#f5921d'
@@ -214,12 +216,8 @@ const renderTradingChart = (history, todayViews, yesterdayViews) => {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
-      plugins: {
-        legend: { position: 'top' }
-      },
-      scales: {
-        y: { beginAtZero: true, ticks: { precision: 0 } }
-      }
+      plugins: { legend: { position: 'top' } },
+      scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
     }
   });
 };
@@ -253,24 +251,36 @@ const loadPersistentStats = async () => {
 
 const renderJobsList = () => {
   statTotalJobs.textContent = cachedJobs.length;
+  if (navJobsCount) navJobsCount.textContent = cachedJobs.length;
 
-  if (!cachedJobs.length) {
-    adminJobsList.innerHTML = '<p style="color:#6b7280;">No jobs posted yet.</p>';
+  const q = (jobSearchInput?.value || '').trim().toLowerCase();
+  const filtered = q
+    ? cachedJobs.filter((job) =>
+        `${job.company || ''} ${job.title || ''} ${job.location || ''}`
+          .toLowerCase()
+          .includes(q)
+      )
+    : cachedJobs;
+
+  if (!filtered.length) {
+    adminJobsList.innerHTML = `<p style="color:#64748b; padding:14px 0;">${
+      cachedJobs.length ? 'No matching jobs found.' : 'No jobs posted yet.'
+    }</p>`;
     return;
   }
 
-  adminJobsList.innerHTML = cachedJobs
+  adminJobsList.innerHTML = filtered
     .map((job) => {
       const shareUrl = `${window.location.origin}/job/${createJobSlug(job)}`;
       return `
         <div class="admin-job-item">
           <div>
             <strong>${job.company}</strong> &mdash; ${job.title}
-            <div style="font-size: 0.82rem; color: #6b7280; margin-top: 3px;">
+            <div style="font-size: 0.8rem; color: #64748b; margin-top: 3px;">
               ${job.location} &bull; <strong>${job.views || 0}</strong> Views &bull; <strong>${job.applyClicks || 0}</strong> Apply Clicks
             </div>
           </div>
-          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
             <button class="btn-sm btn-copy" onclick="copyJobLink('${shareUrl}', this)">Copy Link</button>
             <button class="btn-sm btn-edit" onclick="startEditJob('${job._id}')">Edit</button>
             <button class="btn-sm btn-danger" onclick="deleteJob('${job._id}')">Delete</button>
@@ -280,6 +290,10 @@ const renderJobsList = () => {
     })
     .join('');
 };
+
+if (jobSearchInput) {
+  jobSearchInput.addEventListener('input', renderJobsList);
+}
 
 if (viewDatePicker) {
   viewDatePicker.addEventListener('change', loadPersistentStats);
@@ -299,7 +313,7 @@ const resetFormMode = () => {
 const showDashboard = () => {
   loginSection.style.display = 'none';
   dashboardSection.style.display = 'block';
-  logoutBtn.style.display = 'inline-block';
+  logoutBtn.style.display = 'block';
   loadPersistentStats();
   loadAdminJobs();
 };
@@ -308,7 +322,7 @@ const showLogin = () => {
   sessionStorage.removeItem('techupdates_admin_pw');
   adminPassword = '';
   resetFormMode();
-  loginSection.style.display = 'block';
+  loginSection.style.display = 'flex';
   dashboardSection.style.display = 'none';
   logoutBtn.style.display = 'none';
 };
@@ -358,7 +372,7 @@ if (cancelEditBtn) {
   });
 }
 
-// Smart Paste-to-Autofill (Company, Title, Location, Apply Link + Live On-Demand Google Favicon)
+// Smart Paste-to-Autofill
 const parsePastedJobMatter = (text) => {
   const isIgnoredUrl = (url) =>
     /(whatsapp\.com|wa\.me|t\.me|telegram\.(?:me|org|dog)|youtube\.com|youtu\.be|instagram\.com|techupdates\.me|techupdatesprep\.blogspot\.com|linkedin\.com\/in\/bakinarendar)/i.test(
@@ -526,12 +540,12 @@ jobForm.addEventListener('submit', async (e) => {
     directJobLink.value = directUrl;
     shareLinkBox.style.display = 'block';
 
-    postStatus.style.color = '#16a34a';
-    postStatus.textContent = isEditing ? 'Job updated successfully!' : 'Job published successfully!';
+    postStatus.style.color = '#15803d';
+    postStatus.textContent = isEditing ? 'Job updated successfully.' : 'Job published successfully.';
     resetFormMode();
     loadAdminJobs();
   } catch (err) {
-    postStatus.style.color = '#dc2626';
+    postStatus.style.color = '#b91c1c';
     postStatus.textContent = err.message;
   } finally {
     submitBtn.disabled = false;
@@ -546,7 +560,7 @@ const loadAdminJobs = async () => {
     cachedJobs = Array.isArray(jobs) ? jobs : [];
     renderJobsList();
   } catch {
-    adminJobsList.innerHTML = '<p>Failed to load jobs.</p>';
+    adminJobsList.innerHTML = '<p style="padding:14px 0;">Failed to load jobs.</p>';
   }
 };
 
@@ -569,7 +583,7 @@ window.startEditJob = async (id) => {
       renderJobLogoPreview(job.logoUrl || job.companyImage || '');
     }
 
-    if (formHeading) formHeading.textContent = `Edit Job: ${job.company} —${job.title}`;
+    if (formHeading) formHeading.textContent = `Edit Job: ${job.company} — ${job.title}`;
     submitBtn.textContent = 'Update Job';
     if (cancelEditBtn) cancelEditBtn.style.display = 'inline-block';
     postStatus.textContent = '';

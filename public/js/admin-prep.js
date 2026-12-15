@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const tabPrepBtn = document.getElementById('tabPrepBtn');
   const jobsAdminPanel = document.getElementById('jobsAdminPanel');
   const prepAdminPanel = document.getElementById('prepAdminPanel');
+  const navPrepCount = document.getElementById('navPrepCount');
 
   // Category UI
   const newCatNameInput = document.getElementById('newCatName');
@@ -34,6 +35,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const prepCancelEditBtn = document.getElementById('prepCancelEditBtn');
   const prepPostStatus = document.getElementById('prepPostStatus');
   const adminPrepList = document.getElementById('adminPrepList');
+  const prepSearchInput = document.getElementById('prepSearchInput');
+  const prepFilterCategory = document.getElementById('prepFilterCategory');
 
   if (!prepForm || !tabJobsBtn || !tabPrepBtn) return;
 
@@ -43,36 +46,36 @@ document.addEventListener('DOMContentLoaded', () => {
     const linkGroup = prepLinkPasteInput.closest('.form-group') || prepLinkPasteInput.parentElement;
     const qaGroup = document.createElement('div');
     qaGroup.className = 'form-group full';
-    qaGroup.style.marginTop = '14px';
+    qaGroup.style.marginTop = '12px';
     qaGroup.innerHTML = `
-      <div style="padding:12px 14px; background:#f8fafc; border:1px solid var(--border); border-radius:10px; margin-bottom:10px;">
-        <label for="prepGithubUrlInput" style="display:block; margin-bottom:6px; color:var(--blue); font-weight:700;">
-          Import Questions &amp; Answers Directly from GitHub (.md File or Repo Folder URL)
+      <div style="padding:14px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; margin-bottom:12px;">
+        <label for="prepGithubUrlInput" style="display:block; margin-bottom:6px; color:#1d5ba7; font-weight:700;">
+          Import Study Notes from GitHub (.md File or Repo Folder URL)
         </label>
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <input
             type="text"
             id="prepGithubUrlInput"
-            placeholder="https://github.com/owner/repo/blob/main/OS.md  or  https://github.com/owner/repo/tree/main/Operating-Systems"
+            placeholder="https://github.com/owner/repo/blob/main/OS.md  or  https://github.com/owner/repo/tree/main/Folder"
             style="flex:1; min-width:260px;"
           />
-          <button type="button" id="fetchGithubBtn" class="btn-sm btn-edit" style="padding:9px 14px;">
-            Fetch Q&amp;A from GitHub
+          <button type="button" id="fetchGithubBtn" class="btn-sm btn-edit" style="padding:8px 14px;">
+            Fetch Markdown
           </button>
-          <button type="button" id="bulkPublishGithubBtn" class="btn-sm btn-copy" style="padding:9px 14px;" title="Publishes each .md file in a GitHub folder as its own separate SEO page in the selected category">
-            Bulk Publish Folder as Separate Pages
+          <button type="button" id="bulkPublishGithubBtn" class="btn-sm btn-copy" style="padding:8px 14px;" title="Publishes each .md file in a GitHub folder as its own separate SEO page in the selected category">
+            Bulk Publish Folder
           </button>
         </div>
-        <div id="githubFetchStatus" style="font-size:0.84rem; font-weight:600; margin-top:6px;"></div>
+        <div id="githubFetchStatus" style="font-size:0.82rem; font-weight:600; margin-top:6px;"></div>
       </div>
 
       <label for="prepContentInput">
-        Pure Questions &amp; Answers / Study Notes (Auto-filled from GitHub or editable Markdown/Text)
+        Study Notes / Markdown Content (Auto-filled from GitHub or editable directly)
       </label>
       <textarea
         id="prepContentInput"
-        rows="12"
-        placeholder="Fetched GitHub Markdown Q&A appears here (or paste raw text/Markdown directly)..."
+        rows="10"
+        placeholder="Fetched GitHub Markdown Q&A appears here (or paste Markdown directly)..."
         style="width:100%; font-family:inherit; line-height:1.55;"
       ></textarea>
     `;
@@ -85,65 +88,67 @@ document.addEventListener('DOMContentLoaded', () => {
   const bulkPublishGithubBtn = document.getElementById('bulkPublishGithubBtn');
   const githubFetchStatus = document.getElementById('githubFetchStatus');
 
-  const catCard = categoriesListWrap ? categoriesListWrap.closest('.admin-card') : null;
+  const catCard = categoriesListWrap ? categoriesListWrap.closest('.panel-card') : null;
   let editingCatId = null;
 
   if (catCard && !document.getElementById('catSeoDrawer')) {
-    const seoPanel = document.createElement('div');
+    const seoPanel = document.createElement('details');
     seoPanel.id = 'catSeoDrawer';
     seoPanel.style.cssText =
-      'margin:14px 0; padding:14px 16px; background:#f8fafc; border:1px solid var(--border); border-radius:10px;';
+      'margin:12px 0; padding:12px 16px; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px;';
     seoPanel.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
-        <strong id="catSeoModeLabel" style="font-size:0.9rem; color:var(--blue);">
-          Category Heading &amp; SEO &lt;head&gt; Metadata (Per Category)
-        </strong>
-        <button type="button" id="cancelCatEditBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Category Edit</button>
+      <summary style="cursor:pointer; font-size:0.86rem; font-weight:700; color:#1d5ba7; outline:none;">
+        <span id="catSeoModeLabel">Configure Category Heading &amp; &lt;head&gt; SEO Metadata</span>
+      </summary>
+      <div style="margin-top:14px;">
+        <div style="display:flex; justify-content:flex-end; margin-bottom:8px;">
+          <button type="button" id="cancelCatEditBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Category Edit</button>
+        </div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label for="catH1Input">Page H1 Heading (&lt;h1&gt;)</label>
+            <input type="text" id="catH1Input" placeholder="Main H1 heading displayed on this category page" />
+          </div>
+          <div class="form-group">
+            <label for="catTargetKwInput">Target Keyword (Internal Note)</label>
+            <input type="text" id="catTargetKwInput" placeholder="Target keyword for this category" />
+          </div>
+          <div class="form-group full">
+            <label for="catIntroInput">Page Intro Subtitle (Below &lt;h1&gt;)</label>
+            <input type="text" id="catIntroInput" placeholder="Introductory paragraph shown under the H1" />
+          </div>
+          <div class="form-group">
+            <label for="catSeoTitleInput">SEO Title (&lt;title&gt;)</label>
+            <input type="text" id="catSeoTitleInput" placeholder="Browser & Google search <title>" />
+          </div>
+          <div class="form-group">
+            <label for="catSeoCanonicalInput">Canonical URL (&lt;link rel="canonical"&gt;)</label>
+            <input type="text" id="catSeoCanonicalInput" placeholder="Leave blank for automatic category URL" />
+          </div>
+          <div class="form-group full">
+            <label for="catSeoDescInput">Meta Description (&lt;meta name="description"&gt;)</label>
+            <input type="text" id="catSeoDescInput" placeholder="Google search snippet description" />
+          </div>
+          <div class="form-group">
+            <label for="catOgTitleInput">Open Graph Title (og:title — defaults to SEO Title)</label>
+            <input type="text" id="catOgTitleInput" placeholder="Leave blank to mirror SEO Title" />
+          </div>
+          <div class="form-group">
+            <label for="catOgImageInput">Open Graph Image (og:image)</label>
+            <input type="text" id="catOgImageInput" placeholder="https://techupdates.me/images/logo2.png" />
+          </div>
+          <div class="form-group full">
+            <label for="catOgDescInput">Open Graph Description (og:description — defaults to Meta Description)</label>
+            <input type="text" id="catOgDescInput" placeholder="Leave blank to mirror Meta Description" />
+          </div>
+        </div>
+        <details style="margin-top:8px;">
+          <summary style="cursor:pointer; font-size:0.8rem; font-weight:700; color:#475569;">
+            Preview Generated &lt;head&gt; SEO Tags
+          </summary>
+          <pre id="catHeadPreview" style="margin-top:8px; padding:10px 12px; background:#0f172a; color:#e2e8f0; border-radius:6px; font-size:0.75rem; line-height:1.5; overflow-x:auto; white-space:pre-wrap;"></pre>
+        </details>
       </div>
-      <div class="form-grid">
-        <div class="form-group">
-          <label for="catH1Input">Page H1 Heading (&lt;h1&gt;)</label>
-          <input type="text" id="catH1Input" placeholder="Main H1 heading displayed on this category page" />
-        </div>
-        <div class="form-group">
-          <label for="catTargetKwInput">Target Keyword (Internal Note)</label>
-          <input type="text" id="catTargetKwInput" placeholder="Target keyword for this category" />
-        </div>
-        <div class="form-group full">
-          <label for="catIntroInput">Page Intro Subtitle (Below &lt;h1&gt;)</label>
-          <input type="text" id="catIntroInput" placeholder="Introductory paragraph shown under the H1" />
-        </div>
-        <div class="form-group">
-          <label for="catSeoTitleInput">SEO Title (&lt;title&gt;)</label>
-          <input type="text" id="catSeoTitleInput" placeholder="Browser & Google search <title>" />
-        </div>
-        <div class="form-group">
-          <label for="catSeoCanonicalInput">Canonical URL (&lt;link rel="canonical"&gt;)</label>
-          <input type="text" id="catSeoCanonicalInput" placeholder="Leave blank for automatic category URL" />
-        </div>
-        <div class="form-group full">
-          <label for="catSeoDescInput">Meta Description (&lt;meta name="description"&gt;)</label>
-          <input type="text" id="catSeoDescInput" placeholder="Google search snippet description" />
-        </div>
-        <div class="form-group">
-          <label for="catOgTitleInput">Open Graph Title (og:title — defaults to SEO Title)</label>
-          <input type="text" id="catOgTitleInput" placeholder="Leave blank to mirror SEO Title" />
-        </div>
-        <div class="form-group">
-          <label for="catOgImageInput">Open Graph Image (og:image)</label>
-          <input type="text" id="catOgImageInput" placeholder="https://techupdates.me/images/logo2.png" />
-        </div>
-        <div class="form-group full">
-          <label for="catOgDescInput">Open Graph Description (og:description — defaults to Meta Description)</label>
-          <input type="text" id="catOgDescInput" placeholder="Leave blank to mirror Meta Description" />
-        </div>
-      </div>
-      <details style="margin-top:10px;">
-        <summary style="cursor:pointer; font-size:0.82rem; font-weight:700; color:#4b5563;">
-          Preview Generated &lt;head&gt; SEO Tags for This Category
-        </summary>
-        <pre id="catHeadPreview" style="margin-top:8px; padding:10px 12px; background:#0f172a; color:#e2e8f0; border-radius:8px; font-size:0.76rem; line-height:1.5; overflow-x:auto; white-space:pre-wrap;"></pre>
-      </details>
     `;
     catCard.insertBefore(seoPanel, catStatus);
 
@@ -152,6 +157,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  const catSeoDrawer = document.getElementById('catSeoDrawer');
   const catSeoModeLabel = document.getElementById('catSeoModeLabel');
   const catH1Input = document.getElementById('catH1Input');
   const catTargetKwInput = document.getElementById('catTargetKwInput');
@@ -170,6 +176,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let loadedOnce = false;
   let currentProblems = [];
   let cachedCategories = [];
+  let cachedPrepItems = [];
   let userManuallyEditedPrepLogo = false;
   let prepLogoDebounce = null;
   let prepLogoReqSeq = 0;
@@ -250,10 +257,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (catOgDescInput) catOgDescInput.value = '';
     if (catOgImageInput) catOgImageInput.value = '';
     if (catSeoModeLabel) {
-      catSeoModeLabel.textContent = 'Category Heading & SEO <head> Metadata (Per Category)';
+      catSeoModeLabel.textContent = 'Configure Category Heading & <head> SEO Metadata';
     }
-    addCatBtn.textContent = '+ Add Category';
+    addCatBtn.textContent = 'Add Category';
     if (cancelCatEditBtn) cancelCatEditBtn.style.display = 'none';
+    if (catSeoDrawer) catSeoDrawer.open = false;
     updateCategoryHeadPreview();
   };
 
@@ -332,7 +340,7 @@ document.addEventListener('DOMContentLoaded', () => {
     fetchGithubBtn.addEventListener('click', async () => {
       const url = (prepGithubUrlInput?.value || '').trim();
       if (!url) {
-        githubFetchStatus.style.color = '#dc2626';
+        githubFetchStatus.style.color = '#b91c1c';
         githubFetchStatus.textContent = 'Paste a GitHub .md file or folder URL first.';
         return;
       }
@@ -340,7 +348,7 @@ document.addEventListener('DOMContentLoaded', () => {
       fetchGithubBtn.disabled = true;
       if (bulkPublishGithubBtn) bulkPublishGithubBtn.disabled = true;
       githubFetchStatus.style.color = '#1d5ba7';
-      githubFetchStatus.textContent = 'Fetching Q&A Markdown directly from GitHub...';
+      githubFetchStatus.textContent = 'Fetching Markdown directly from GitHub...';
 
       try {
         const res = await fetch('/api/prep/fetch-github', {
@@ -370,13 +378,13 @@ document.addEventListener('DOMContentLoaded', () => {
           ? `${prepContentInput.value.trim()}\n\n${combinedMd}`
           : combinedMd;
 
-        githubFetchStatus.style.color = '#16a34a';
+        githubFetchStatus.style.color = '#15803d';
         githubFetchStatus.textContent =
           files.length === 1
-            ? `Loaded "${files[0].title}" from GitHub! Review below and click Publish.`
-            : `Merged ${files.length} GitHub files into the Q&A editor! Review below and click Publish.`;
+            ? `Loaded "${files[0].title}" from GitHub.`
+            : `Merged ${files.length} GitHub files into the editor.`;
       } catch (err) {
-        githubFetchStatus.style.color = '#dc2626';
+        githubFetchStatus.style.color = '#b91c1c';
         githubFetchStatus.textContent = err.message;
       } finally {
         fetchGithubBtn.disabled = false;
@@ -390,7 +398,7 @@ document.addEventListener('DOMContentLoaded', () => {
       const url = (prepGithubUrlInput?.value || '').trim();
       const category = prepCategoryInput.value;
       if (!url) {
-        githubFetchStatus.style.color = '#dc2626';
+        githubFetchStatus.style.color = '#b91c1c';
         githubFetchStatus.textContent = 'Paste a GitHub folder/repo URL first.';
         return;
       }
@@ -441,11 +449,11 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         prepGithubUrlInput.value = '';
-        githubFetchStatus.style.color = '#16a34a';
+        githubFetchStatus.style.color = '#15803d';
         githubFetchStatus.textContent = `Bulk import complete: ${published} page(s) published under "${category}"${skipped ? ` (${skipped} already existed)` : ''}.`;
         loadAdminPrepItems();
       } catch (err) {
-        githubFetchStatus.style.color = '#dc2626';
+        githubFetchStatus.style.color = '#b91c1c';
         githubFetchStatus.textContent = err.message;
       } finally {
         bulkPublishGithubBtn.disabled = false;
@@ -458,9 +466,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const renderCategoriesUI = () => {
     const selectedBefore = prepCategoryInput.value;
+    const filterBefore = prepFilterCategory ? prepFilterCategory.value : 'all';
 
     if (!cachedCategories.length) {
-      categoriesListWrap.innerHTML = '<span style="color:#6b7280;">No categories yet. Add one above.</span>';
+      categoriesListWrap.innerHTML = '<span style="color:#64748b;">No categories yet. Add one above.</span>';
       prepCategoryInput.innerHTML = '<option value="company-dsa">Company Wise DSA</option>';
       return;
     }
@@ -471,26 +480,34 @@ document.addEventListener('DOMContentLoaded', () => {
           cat.seoTitle || cat.seoDescription || cat.h1 || cat.intro || cat.seoCanonical
         );
         const seoTag = hasSeo
-          ? ' <small style="color:#16a34a; font-weight:700;">[SEO]</small>'
+          ? ' <small style="color:#15803d; font-weight:700;">[SEO]</small>'
           : '';
         return `
-          <span class="cat-chip" style="gap:6px;">
+          <span class="cat-chip">
             <span>${escapeHtml(cat.name)} <small>(${escapeHtml(cat.group)})</small>${seoTag}</span>
-            <button type="button" title="Move left / up" style="color:#1d5ba7; font-size:0.78rem;" ${idx === 0 ? 'disabled' : ''} onclick="movePrepCategory(${idx}, -1)">&#9664;</button>
-            <button type="button" title="Move right / down" style="color:#1d5ba7; font-size:0.78rem;" ${idx === cachedCategories.length - 1 ? 'disabled' : ''} onclick="movePrepCategory(${idx}, 1)">&#9654;</button>
-            <button type="button" title="Edit Category Heading & SEO" style="color:#0f766e; font-size:0.8rem; font-weight:700;" onclick="startEditCategory('${cat._id}')">&#9998; SEO</button>
-            <button type="button" title="Remove category" onclick="deletePrepCategory('${cat._id}', '${escapeHtml(cat.name)}')">×</button>
+            <button type="button" title="Move left" style="color:#1d5ba7;" ${idx === 0 ? 'disabled' : ''} onclick="movePrepCategory(${idx}, -1)">&larr;</button>
+            <button type="button" title="Move right" style="color:#1d5ba7;" ${idx === cachedCategories.length - 1 ? 'disabled' : ''} onclick="movePrepCategory(${idx}, 1)">&rarr;</button>
+            <button type="button" title="Edit Category Heading & SEO" style="color:#0f766e; font-weight:700;" onclick="startEditCategory('${cat._id}')">SEO</button>
+            <button type="button" title="Remove category" style="color:#b91c1c; font-weight:700;" onclick="deletePrepCategory('${cat._id}', '${escapeHtml(cat.name)}')">&times;</button>
           </span>
         `;
       })
       .join('');
 
-    prepCategoryInput.innerHTML = cachedCategories
+    const optionsHtml = cachedCategories
       .map((cat) => `<option value="${escapeHtml(cat.slug)}">${escapeHtml(cat.name)}</option>`)
       .join('');
 
+    prepCategoryInput.innerHTML = optionsHtml;
     if (selectedBefore && cachedCategories.some((c) => c.slug === selectedBefore)) {
       prepCategoryInput.value = selectedBefore;
+    }
+
+    if (prepFilterCategory) {
+      prepFilterCategory.innerHTML = `<option value="all">All Categories (${cachedPrepItems.length})</option>${optionsHtml}`;
+      if (filterBefore && (filterBefore === 'all' || cachedCategories.some((c) => c.slug === filterBefore))) {
+        prepFilterCategory.value = filterBefore;
+      }
     }
   };
 
@@ -502,7 +519,7 @@ document.addEventListener('DOMContentLoaded', () => {
       renderCategoriesUI();
       updateCategoryHeadPreview();
     } catch {
-      categoriesListWrap.innerHTML = '<span style="color:#dc2626;">Failed to load categories.</span>';
+      categoriesListWrap.innerHTML = '<span style="color:#b91c1c;">Failed to load categories.</span>';
     }
   };
 
@@ -523,10 +540,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (catOgImageInput) catOgImageInput.value = cat.ogImage || '';
 
     if (catSeoModeLabel) {
-      catSeoModeLabel.textContent = `Editing Category SEO & Headings: ${cat.name} (/prep${cat.slug === 'company-dsa' ? '' : `?category=${cat.slug}`})`;
+      catSeoModeLabel.textContent = `Editing SEO & Headings: ${cat.name} (/prep${cat.slug === 'company-dsa' ? '' : `?category=${cat.slug}`})`;
     }
     addCatBtn.textContent = 'Save Category';
     if (cancelCatEditBtn) cancelCatEditBtn.style.display = 'inline-block';
+    if (catSeoDrawer) catSeoDrawer.open = true;
     updateCategoryHeadPreview();
     if (catCard) catCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
     newCatNameInput.focus();
@@ -553,11 +571,11 @@ document.addEventListener('DOMContentLoaded', () => {
       if (res.ok) {
         cachedCategories = await res.json();
         renderCategoriesUI();
-        catStatus.style.color = '#16a34a';
-        catStatus.textContent = 'Category order saved (synced with sidebar & footer).';
+        catStatus.style.color = '#15803d';
+        catStatus.textContent = 'Category order saved.';
       }
     } catch {
-      catStatus.style.color = '#dc2626';
+      catStatus.style.color = '#b91c1c';
       catStatus.textContent = 'Failed to save category order.';
     }
   };
@@ -613,16 +631,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
       const catHref =
         data.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(data.slug)}`;
-      catStatus.style.color = '#16a34a';
+      catStatus.style.color = '#15803d';
       catStatus.innerHTML = `
-        Category "<strong>${escapeHtml(data.name)}</strong>" ${isEdit ? 'updated' : 'added'}!
-        <button type="button" class="btn-sm btn-edit" style="margin-left:8px; padding:4px 10px;" onclick="jumpToCreateSheetInCategory('${escapeHtml(data.slug)}')">
-          + Add Content in "${escapeHtml(data.name)}"
+        Category "<strong>${escapeHtml(data.name)}</strong>" ${isEdit ? 'updated' : 'added'}.
+        <button type="button" class="btn-sm btn-edit" style="margin-left:8px; padding:3px 9px;" onclick="jumpToCreateSheetInCategory('${escapeHtml(data.slug)}')">
+          + Add Content
         </button>
-        <a href="${catHref}" target="_blank" style="margin-left:8px; color:#1d5ba7; text-decoration:underline;">View Page &rarr;</a>
+        <a href="${catHref}" target="_blank" style="margin-left:8px; color:#1d5ba7; text-decoration:underline;">View Page</a>
       `;
     } catch (err) {
-      catStatus.style.color = '#dc2626';
+      catStatus.style.color = '#b91c1c';
       catStatus.textContent = err.message;
     } finally {
       addCatBtn.disabled = false;
@@ -638,7 +656,7 @@ document.addEventListener('DOMContentLoaded', () => {
       });
       if (res.ok) {
         if (String(editingCatId) === String(id)) resetCategoryForm();
-        catStatus.style.color = '#16a34a';
+        catStatus.style.color = '#15803d';
         catStatus.textContent = `Category "${name}" removed.`;
         loadCategories();
       } else {
@@ -668,8 +686,8 @@ document.addEventListener('DOMContentLoaded', () => {
         return `
           <div class="fetched-row">
             <div class="fetched-row-left">
-              <strong style="font-size:0.9rem;">${idx + 1}. ${escapeHtml(p.title)}</strong>
-              <span style="font-size:0.78rem; color:#6b7280;">Topics: ${escapeHtml(topicsText)}</span>
+              <strong style="font-size:0.88rem;">${idx + 1}. ${escapeHtml(p.title)}</strong>
+              <span style="font-size:0.76rem; color:#64748b;">Topics: ${escapeHtml(topicsText)}</span>
             </div>
             <div class="fetched-row-right">
               <select onchange="updateProblemDifficulty(${idx}, this.value)">
@@ -677,7 +695,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 <option value="Medium" ${p.difficulty === 'Medium' ? 'selected' : ''}>Medium</option>
                 <option value="Hard" ${p.difficulty === 'Hard' ? 'selected' : ''}>Hard</option>
               </select>
-              <button type="button" class="btn-sm btn-danger" style="padding:5px 9px;" onclick="removeFetchedProblem(${idx})">×</button>
+              <button type="button" class="btn-sm btn-danger" style="padding:4px 8px;" onclick="removeFetchedProblem(${idx})">&times;</button>
             </div>
           </div>
         `;
@@ -706,7 +724,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     fetchLeetCodeBtn.disabled = true;
     fetchStatus.style.color = '#1d5ba7';
-    fetchStatus.textContent = 'Fetching question titles, difficulties & topics from LeetCode...';
+    fetchStatus.textContent = 'Fetching question details from LeetCode...';
 
     try {
       const res = await fetch('/api/prep/fetch-leetcode', {
@@ -738,11 +756,11 @@ document.addEventListener('DOMContentLoaded', () => {
       prepLinkPasteInput.value = '';
       renderFetchedList();
 
-      fetchStatus.style.color = '#16a34a';
-      fetchStatus.textContent = `Added ${added} question(s) (${autoCount} auto-filled from LeetCode).`;
+      fetchStatus.style.color = '#15803d';
+      fetchStatus.textContent = `Added ${added} question(s) (${autoCount} auto-filled).`;
       return true;
     } catch (err) {
-      fetchStatus.style.color = '#dc2626';
+      fetchStatus.style.color = '#b91c1c';
       fetchStatus.textContent = err.message;
       return false;
     } finally {
@@ -752,7 +770,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   fetchLeetCodeBtn.addEventListener('click', fetchPastedLinks);
 
-  // ---------------- TABS & FORM SUBMIT ----------------
+  // ---------------- TABS, DIRECTORY FILTER & FORM SUBMIT ----------------
 
   const switchTab = (tab) => {
     const isPrep = tab === 'prep';
@@ -782,7 +800,7 @@ document.addEventListener('DOMContentLoaded', () => {
     updateLogoPreview();
     renderFetchedList();
     fetchStatus.textContent = '';
-    prepFormHeading.textContent = 'Add New Prep Sheet / Q&A Guide';
+    prepFormHeading.textContent = 'Create Prep Sheet / Study Guide';
     prepSubmitBtn.textContent = 'Publish Prep Resource';
     prepCancelEditBtn.style.display = 'none';
   };
@@ -792,43 +810,67 @@ document.addEventListener('DOMContentLoaded', () => {
     resetPrepForm();
   });
 
+  const renderAdminPrepItems = () => {
+    if (navPrepCount) navPrepCount.textContent = cachedPrepItems.length;
+
+    const q = (prepSearchInput?.value || '').trim().toLowerCase();
+    const catFilter = prepFilterCategory ? prepFilterCategory.value : 'all';
+
+    const filtered = cachedPrepItems.filter((item) => {
+      if (catFilter !== 'all' && item.category !== catFilter) return false;
+      if (!q) return true;
+      return `${item.title || ''} ${item.companyName || ''} ${item.slug || ''} ${item.category || ''}`
+        .toLowerCase()
+        .includes(q);
+    });
+
+    if (!filtered.length) {
+      adminPrepList.innerHTML = `<p style="color:#64748b; padding:14px 0;">${
+        cachedPrepItems.length ? 'No matching prep resources found.' : 'No prep sheets published yet.'
+      }</p>`;
+      return;
+    }
+
+    adminPrepList.innerHTML = filtered
+      .map((item) => {
+        const url = `${window.location.origin}/prep/${item.slug}`;
+        const countLabel =
+          (item.problemCount || 0) > 0
+            ? `<strong>${item.problemCount}</strong> Questions`
+            : '<strong>Study Guide</strong>';
+        return `
+          <div class="admin-job-item">
+            <div>
+              <strong>${escapeHtml(item.title)}</strong>
+              <div style="font-size:0.8rem; color:#64748b; margin-top:3px;">
+                Category: <strong>${escapeHtml(item.category)}</strong> &bull;
+                ${countLabel} &bull;
+                <strong>${item.views || 0}</strong> Views
+              </div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" class="btn-sm btn-copy" onclick="copyPrepLink('${url}', this)">Copy Link</button>
+              <button type="button" class="btn-sm btn-edit" onclick="startEditPrep('${item._id}')">Edit</button>
+              <button type="button" class="btn-sm btn-danger" onclick="deletePrepItem('${item._id}')">Delete</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  };
+
+  if (prepSearchInput) prepSearchInput.addEventListener('input', renderAdminPrepItems);
+  if (prepFilterCategory) prepFilterCategory.addEventListener('change', renderAdminPrepItems);
+
   const loadAdminPrepItems = async () => {
     try {
       const res = await fetch('/api/prep');
       const items = await res.json();
-      if (!Array.isArray(items) || !items.length) {
-        adminPrepList.innerHTML = '<p style="color:#6b7280;">No prep sheets or Q&A guides published yet.</p>';
-        return;
-      }
-
-      adminPrepList.innerHTML = items
-        .map((item) => {
-          const url = `${window.location.origin}/prep/${item.slug}`;
-          const countLabel =
-            (item.problemCount || 0) > 0
-              ? `<strong>${item.problemCount}</strong> Questions`
-              : '<strong>Q&amp;A Text Guide</strong>';
-          return `
-            <div class="admin-job-item">
-              <div>
-                <strong>${escapeHtml(item.title)}</strong>
-                <div style="font-size:0.82rem; color:#6b7280; margin-top:3px;">
-                  Category: <strong>${escapeHtml(item.category)}</strong> &bull;
-                  ${countLabel} &bull;
-                  <strong>${item.views || 0}</strong> Views
-                </div>
-              </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <button type="button" class="btn-sm btn-copy" onclick="copyPrepLink('${url}', this)">Copy Link</button>
-                <button type="button" class="btn-sm btn-edit" onclick="startEditPrep('${item._id}')">Edit</button>
-                <button type="button" class="btn-sm btn-danger" onclick="deletePrepItem('${item._id}')">Delete</button>
-              </div>
-            </div>
-          `;
-        })
-        .join('');
+      cachedPrepItems = Array.isArray(items) ? items : [];
+      renderCategoriesUI();
+      renderAdminPrepItems();
     } catch {
-      adminPrepList.innerHTML = '<p style="color:#dc2626;">Failed to load prep resources.</p>';
+      adminPrepList.innerHTML = '<p style="color:#b91c1c; padding:14px 0;">Failed to load prep resources.</p>';
     }
   };
 
@@ -843,8 +885,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const contentVal = prepContentInput ? prepContentInput.value : '';
     if (!currentProblems.length && !contentVal.trim()) {
-      prepPostStatus.style.color = '#dc2626';
-      prepPostStatus.textContent = 'Add LeetCode links, fetch from GitHub, or enter Q&A text before publishing.';
+      prepPostStatus.style.color = '#b91c1c';
+      prepPostStatus.textContent = 'Add LeetCode links, fetch from GitHub, or enter study notes before publishing.';
       return;
     }
 
@@ -877,14 +919,14 @@ document.addEventListener('DOMContentLoaded', () => {
       const data = await res.json();
       if (!res.ok) throw new Error(data.message || 'Save failed');
 
-      prepPostStatus.style.color = '#16a34a';
+      prepPostStatus.style.color = '#15803d';
       prepPostStatus.textContent = isEditing
         ? `Updated! Live at /prep/${data.slug}`
         : `Published! Live at /prep/${data.slug}`;
       resetPrepForm();
       loadAdminPrepItems();
     } catch (err) {
-      prepPostStatus.style.color = '#dc2626';
+      prepPostStatus.style.color = '#b91c1c';
       prepPostStatus.textContent = err.message;
     } finally {
       prepSubmitBtn.disabled = false;
@@ -974,6 +1016,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   updateCategoryHeadPreview();
 
+  // Preload prep count in background right after login
   const observer = new MutationObserver(() => {
     if (!loadedOnce && dashboardSection && dashboardSection.style.display !== 'none') {
       loadedOnce = true;

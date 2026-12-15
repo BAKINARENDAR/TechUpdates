@@ -3,12 +3,14 @@ const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
 
-// Update this path if your PrepSheet schema is exported from another file
-const PrepSheet = require('../models/PrepSheet');
-
 const REPO_DIR = path.join(__dirname, '..', 'temp-lc-repo');
 const CATEGORY_SLUG = 'company-dsa';
 const MIN_QUESTIONS = 5; // Set to 1 if you want even 1-question companies
+
+const MONGO_URI =
+  process.env.MONGO_URI ||
+  process.env.MONGODB_URI ||
+  process.env.DATABASE_URL;
 
 function slugify(name) {
   return name
@@ -82,13 +84,37 @@ function parseCompanyCsv(csvPath) {
 }
 
 async function run() {
-  await mongoose.connect(process.env.MONGO_URI);
+  if (!MONGO_URI) {
+    console.error('Error: Could not find MONGO_URI or MONGODB_URI in .env');
+    process.exit(1);
+  }
+
+  if (!fs.existsSync(REPO_DIR)) {
+    console.error('Error: temp-lc-repo folder not found. Run git clone first.');
+    process.exit(1);
+  }
+
+  await mongoose.connect(MONGO_URI);
   console.log('Connected to MongoDB');
 
-  const existingDocs = await PrepSheet.find(
-    { category: CATEGORY_SLUG },
-    { slug: 1, companyName: 1 }
-  ).lean();
+  // Auto-detect the existing collection holding your 80 company-dsa sheets
+  const collections = await mongoose.connection.db.listCollections().toArray();
+  let targetColName = 'prepsheets';
+  for (const c of collections) {
+    const sample = await mongoose.connection.db
+      .collection(c.name)
+      .findOne({ category: CATEGORY_SLUG });
+    if (sample) {
+      targetColName = c.name;
+      break;
+    }
+  }
+  console.log(`Using MongoDB collection: ${targetColName}`);
+  const col = mongoose.connection.db.collection(targetColName);
+
+  const existingDocs = await col
+    .find({ category: CATEGORY_SLUG }, { projection: { slug: 1, companyName: 1 } })
+    .toArray();
 
   const existingSlugs = new Set(existingDocs.map((d) => d.slug));
   const existingNames = new Set(
@@ -111,7 +137,6 @@ async function run() {
     }
 
     const companyDir = path.join(REPO_DIR, entry.name);
-    // Prefer "5. All.csv", fallback to any available CSV in the folder
     const preferred = path.join(companyDir, '5. All.csv');
     let csvFile = fs.existsSync(preferred) ? preferred : null;
     if (!csvFile) {
@@ -128,23 +153,30 @@ async function run() {
     }
 
     const domain = `${slugify(companyName)}.com`;
-    await PrepSheet.create({
+    const now = new Date();
+
+    await col.insertOne({
       title: `${companyName} DSA Interview Questions`,
       slug,
       category: CATEGORY_SLUG,
       companyName,
       logoUrl: `https://www.google.com/s2/favicons?domain=${domain}&sz=128`,
-      summary: `Practice ${problems.length} curated ${companyName} LeetCode DSA interview questions sorted by frequency and difficulty.`,
+      summary: `Practice ${problems.length} curated ${companyName} coding interview questions sorted by frequency and difficulty.`,
       problems,
       problemIds: problems.map((p) => p.pid),
-      problemCount: problems.length
+      problemCount: problems.length,
+      isHiring: false,
+      createdAt: now,
+      updatedAt: now
     });
 
+    existingSlugs.add(slug);
+    existingNames.add(companyName.toLowerCase());
     inserted++;
     console.log(`[+] Added ${companyName} (${problems.length} problems)`);
   }
 
-  console.log(`\nDone! Inserted: ${inserted} new companies | Skipped: ${skipped}`);
+  console.log(`\nDone! Inserted: ${inserted} new companies | Skipped existing/small: ${skipped}`);
   await mongoose.disconnect();
 }
 
