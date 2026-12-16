@@ -91,6 +91,23 @@
     }
   };
 
+  // Per-line Drive Type detector (handles mixed On-Campus + Off-Campus pastes line-by-line)
+  const detectLineOfferType = (lineText, fallbackOfferType) => {
+    if (/\boff[\s-]*campus\b/i.test(lineText)) return 'Off-Campus';
+    if (/\bon[\s-]*campus\b/i.test(lineText)) return 'On-Campus';
+    if (/\breferral\b/i.test(lineText)) return 'Referral';
+    return fallbackOfferType || 'Off-Campus';
+  };
+
+  // Per-line Verdict detector
+  const detectLineVerdict = (lineText, fallbackVerdict) => {
+    if (/\brejected\b/i.test(lineText)) return 'Rejected';
+    if (/\bpending\b/i.test(lineText)) return 'Pending';
+    if (/\b(selected|offer|accepted)\b/i.test(lineText)) return 'Selected';
+    return fallbackVerdict || 'Selected';
+  };
+
+  // Parse bulk lines: supports "https://..." OR "Title | https://... | Tag"
   const parseBulkLines = (rawText, defaults = {}) =>
     String(rawText || '')
       .split(/\r?\n/)
@@ -98,21 +115,23 @@
       .filter(Boolean)
       .map((line) => {
         const parts = line.split('|').map((p) => p.trim());
-        if (parts.length === 1 && /^https?:\/\//i.test(parts[0])) {
-          return {
-            ...defaults,
-            url: parts[0],
-            title: titleFromUrl(parts[0], defaults.defaultTitle || 'Curated Resource')
-          };
-        }
         const urlPart = parts.find((p) => /^https?:\/\//i.test(p));
         if (!urlPart) return null;
-        const titlePart = parts[0] !== urlPart ? parts[0] : titleFromUrl(urlPart, defaults.defaultTitle || 'Curated Resource');
-        const extraPart = parts[2] || '';
+
+        const titlePart =
+          parts.length > 1 && parts[0] !== urlPart
+            ? parts[0]
+            : titleFromUrl(urlPart, defaults.defaultTitle || 'Curated Resource');
+
+        const extraPart = parts.find((p, idx) => idx > 0 && p !== urlPart) || '';
+        const combinedLine = `${titlePart} ${urlPart} ${extraPart}`;
+
         return {
           ...defaults,
           title: titlePart,
           url: urlPart,
+          offerType: detectLineOfferType(combinedLine, defaults.offerType),
+          verdict: detectLineVerdict(combinedLine, defaults.verdict),
           ...(extraPart ? { topic: extraPart, role: extraPart } : {})
         };
       })
@@ -234,7 +253,7 @@
       <div class="ws-topbar">
         <div>
           <h1 class="ws-page-title">Company-Wise Interview Experiences Studio</h1>
-          <p class="ws-page-sub">Gather links from GeeksforGeeks, LeetCode Discuss, Medium, and LinkedIn into company hubs.</p>
+          <p class="ws-page-sub">Each pasted line automatically detects Off-Campus, On-Campus, or Referral from its title/URL (falling back to Drive Type below).</p>
         </div>
       </div>
 
@@ -252,11 +271,11 @@
               <input type="text" id="expBulkCompany" placeholder="Auto-detected on paste (or type e.g. Amazon, Google)" required />
             </div>
             <div class="form-group">
-              <label>Default Role</label>
+              <label>Fallback Role (if not in line)</label>
               <input type="text" id="expBulkRole" value="SDE / Intern" />
             </div>
             <div class="form-group">
-              <label>Default Verdict</label>
+              <label>Fallback Verdict</label>
               <select id="expBulkVerdict">
                 <option value="Selected">Selected</option>
                 <option value="Rejected">Rejected</option>
@@ -264,7 +283,7 @@
               </select>
             </div>
             <div class="form-group">
-              <label>Drive Type</label>
+              <label>Fallback Drive Type (for lines without Off/On-Campus)</label>
               <select id="expBulkOfferType">
                 <option value="Off-Campus">Off-Campus</option>
                 <option value="On-Campus">On-Campus</option>
@@ -273,7 +292,8 @@
             </div>
             <div class="form-group full">
               <label>Paste Interview Experience Links (1 per line) *</label>
-              <textarea id="expBulkLinks" rows="7" placeholder="https://www.geeksforgeeks.org/juspay-interview-experience-...&#10;Amazon SDE-1 Off-Campus (Selected) | https://leetcode.com/discuss/interview-experience/... | SDE-1" required></textarea>
+              <textarea id="expBulkLinks" rows="7" placeholder="Amazon SDE-1 Off-Campus | https://www.geeksforgeeks.org/... | SDE-1&#10;Amazon SDE Intern On-Campus | https://www.geeksforgeeks.org/... | SDE Intern" required></textarea>
+              <p id="expLiveDetectHint" class="helper-note"></p>
             </div>
           </div>
           <button type="submit" class="btn-accent-solid">Save &amp; Append to Company Experiences Hub</button>
@@ -301,11 +321,22 @@
         const detected = detectCompanyFromText(text);
         if (detected) compInput.value = detected;
       }
+
       const offerSelect = document.getElementById('expBulkOfferType');
-      if (/on-campus/i.test(text) && !/off-campus/i.test(text)) {
+      const hintEl = document.getElementById('expLiveDetectHint');
+      const hasOff = /\boff[\s-]*campus\b/i.test(text);
+      const hasOn = /\bon[\s-]*campus\b/i.test(text);
+
+      if (hasOff && hasOn) {
+        hintEl.textContent = 'Mixed batch detected: each line will be tagged individually as Off-Campus or On-Campus based on its title/URL.';
+      } else if (hasOn) {
         offerSelect.value = 'On-Campus';
-      } else if (/off-campus/i.test(text)) {
+        hintEl.textContent = 'Detected On-Campus links.';
+      } else if (hasOff) {
         offerSelect.value = 'Off-Campus';
+        hintEl.textContent = 'Detected Off-Campus links.';
+      } else {
+        hintEl.textContent = '';
       }
     });
 
@@ -340,6 +371,7 @@
       statusEl.textContent = `Saved ${data.links.length} links under https://techupdates.me/experiences/${data.slug}`;
       document.getElementById('expBulkLinks').value = '';
       document.getElementById('expBulkCompany').value = '';
+      document.getElementById('expLiveDetectHint').textContent = '';
       loadAdminExp();
     });
   }
