@@ -37,7 +37,13 @@ const copyDirectLinkBtn = document.getElementById('copyDirectLinkBtn');
 const adminJobsList = document.getElementById('adminJobsList');
 const jobSearchInput = document.getElementById('jobSearchInput');
 
-let adminPassword = sessionStorage.getItem('techupdates_admin_pw') || '';
+// Always clear any old stored password on page load/refresh so login is strictly enforced
+sessionStorage.removeItem('techupdates_admin_pw');
+localStorage.removeItem('techupdates_admin_pw');
+
+let adminPassword = '';
+window.getAdminPassword = () => adminPassword;
+
 let editingJobId = null;
 let cachedJobs = [];
 let trafficChart = null;
@@ -228,6 +234,10 @@ const loadPersistentStats = async () => {
     const res = await fetch(`/api/jobs/stats?date=${encodeURIComponent(selectedDate)}`, {
       headers: { 'x-admin-password': adminPassword }
     });
+    if (res.status === 401) {
+      showLogin();
+      return;
+    }
     if (!res.ok) return;
     const data = await res.json();
 
@@ -316,10 +326,12 @@ const showDashboard = () => {
   logoutBtn.style.display = 'block';
   loadPersistentStats();
   loadAdminJobs();
+  window.dispatchEvent(new CustomEvent('tu:admin-authenticated', { detail: { password: adminPassword } }));
 };
 
 const showLogin = () => {
   sessionStorage.removeItem('techupdates_admin_pw');
+  localStorage.removeItem('techupdates_admin_pw');
   adminPassword = '';
   resetFormMode();
   loginSection.style.display = 'flex';
@@ -327,19 +339,7 @@ const showLogin = () => {
   logoutBtn.style.display = 'none';
 };
 
-const verifyStoredPassword = async () => {
-  if (!adminPassword) return;
-  try {
-    const res = await fetch('/api/jobs/verify-admin', {
-      method: 'POST',
-      headers: { 'x-admin-password': adminPassword }
-    });
-    if (res.ok) showDashboard();
-    else showLogin();
-  } catch {
-    showLogin();
-  }
-};
+window.forceAdminLogout = showLogin;
 
 loginForm.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -354,6 +354,7 @@ loginForm.addEventListener('submit', async (e) => {
     if (res.ok) {
       adminPassword = pw;
       sessionStorage.setItem('techupdates_admin_pw', pw);
+      document.getElementById('adminPassword').value = '';
       showDashboard();
     } else {
       loginError.textContent = 'Invalid admin password.';
@@ -526,6 +527,11 @@ jobForm.addEventListener('submit', async (e) => {
       body: formData
     });
 
+    if (res.status === 401) {
+      showLogin();
+      return;
+    }
+
     const data = await res.json();
     if (!res.ok) {
       throw new Error(data.message || (isEditing ? 'Failed to update job' : 'Failed to publish job'));
@@ -610,6 +616,10 @@ window.deleteJob = async (id) => {
       method: 'DELETE',
       headers: { 'x-admin-password': adminPassword }
     });
+    if (res.status === 401) {
+      showLogin();
+      return;
+    }
     if (res.ok) {
       if (String(editingJobId) === String(id)) resetFormMode();
       loadAdminJobs();
@@ -621,5 +631,3 @@ window.deleteJob = async (id) => {
     alert('Error deleting job.');
   }
 };
-
-verifyStoredPassword();

@@ -1,5 +1,9 @@
 (() => {
-  const getPass = () => sessionStorage.getItem('tu_admin_pass') || localStorage.getItem('adminPassword') || '';
+  const getPass = () =>
+    (typeof window.getAdminPassword === 'function' && window.getAdminPassword()) ||
+    sessionStorage.getItem('techupdates_admin_pw') ||
+    '';
+
   const esc = (s) =>
     String(s || '')
       .replace(/&/g, '&amp;')
@@ -48,7 +52,6 @@
       .find(Boolean);
     if (!firstLine) return '';
 
-    // 1. Check custom title prefix before "|" (e.g. "Amazon Interview Experience...")
     const titlePart = firstLine.split('|')[0].trim();
     if (titlePart && !/^https?:\/\//i.test(titlePart)) {
       const m = titlePart.match(/^([A-Za-z0-9.&+-]+(?:\s+[A-Za-z0-9.&+-]+)?)\s+(?:Interview|SWE|SDE|OA|Online|Off-Campus|On-Campus)/i);
@@ -57,7 +60,6 @@
       if (firstWord && firstWord.length > 1) return firstWord;
     }
 
-    // 2. Fallback: extract first slug word from URL (e.g. .../amazon-interview-experience...)
     const urlMatch = firstLine.match(/https?:\/\/[^\s|]+/i);
     if (urlMatch) {
       try {
@@ -73,7 +75,6 @@
     return '';
   };
 
-  // Turn any URL slug into a clean human-readable title if no custom title was given
   const titleFromUrl = (url, fallback) => {
     try {
       const u = new URL(url);
@@ -90,7 +91,6 @@
     }
   };
 
-  // Parse bulk lines: supports "https://..." OR "Title | https://... | Tag"
   const parseBulkLines = (rawText, defaults = {}) =>
     String(rawText || '')
       .split(/\r?\n/)
@@ -118,7 +118,7 @@
       })
       .filter(Boolean);
 
-  // --- OA PANEL FOR BULK COMPANY LINKS ---
+  // --- OA PANEL ---
   const oaPanel = document.getElementById('oaAdminPanel');
   if (oaPanel) {
     oaPanel.innerHTML = `
@@ -209,6 +209,10 @@
           links
         })
       });
+      if (res.status === 401 && typeof window.forceAdminLogout === 'function') {
+        window.forceAdminLogout();
+        return;
+      }
       const data = await res.json();
       if (!res.ok) {
         statusEl.style.color = 'var(--red)';
@@ -223,7 +227,7 @@
     });
   }
 
-  // --- EXPERIENCES PANEL FOR BULK COMPANY LINKS + PENDING APPROVAL ---
+  // --- EXPERIENCES PANEL ---
   const expPanel = document.getElementById('expAdminPanel');
   if (expPanel) {
     expPanel.innerHTML = `
@@ -280,8 +284,8 @@
       <div class="panel-card">
         <div class="panel-head">
           <div>
-            <h2>Published Company Experience Hubs &amp; Student Submissions</h2>
-            <p>Approve community-submitted links in 1 click or copy company hub URLs.</p>
+            <h2>Published Company Experience Hubs</h2>
+            <p>Copy company hub URLs to share on WhatsApp or Telegram.</p>
           </div>
         </div>
         <div class="directory-scroll">
@@ -322,6 +326,10 @@
         headers: { 'Content-Type': 'application/json', 'x-admin-password': getPass() },
         body: JSON.stringify({ company, links })
       });
+      if (res.status === 401 && typeof window.forceAdminLogout === 'function') {
+        window.forceAdminLogout();
+        return;
+      }
       const data = await res.json();
       if (!res.ok) {
         statusEl.style.color = 'var(--red)';
@@ -369,10 +377,13 @@
   };
 
   const loadAdminExp = async () => {
+    const pass = getPass();
+    if (!pass) return;
     try {
       const res = await fetch('/api/experiences/admin/all', {
-        headers: { 'x-admin-password': getPass() }
+        headers: { 'x-admin-password': pass }
       });
+      if (!res.ok) return;
       const items = await res.json();
       const countEl = document.getElementById('navExpCount');
       if (countEl) countEl.textContent = Array.isArray(items) ? items.length : 0;
@@ -383,30 +394,19 @@
         return;
       }
       wrap.innerHTML = items
-        .map((c) => {
-          const pendingLinks = (c.links || []).filter((l) => l.status === 'pending');
-          const pendingHtml = pendingLinks
-            .map(
-              (pl) => `
-              <div style="margin-top:6px; padding:6px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; font-size:0.8rem; display:flex; justify-content:space-between; align-items:center; gap:8px;">
-                <span>Pending: <a href="${esc(pl.url)}" target="_blank">${esc(pl.title)}</a></span>
-                <button type="button" class="btn-sm btn-copy" onclick="window.__approveExpLink('${c._id}', '${pl._id}')">Approve</button>
-              </div>`
-            )
-            .join('');
-          return `
-          <div class="admin-job-item" style="align-items:flex-start;">
-            <div style="flex:1;">
+        .map(
+          (c) => `
+          <div class="admin-job-item">
+            <div>
               <strong>${esc(c.company)}</strong> — ${(c.links || []).length} Experiences
               <div style="font-size:0.8rem; color:var(--ink-muted);">/experiences/${esc(c.slug)}</div>
-              ${pendingHtml}
             </div>
             <div style="display:flex; gap:6px;">
               <button type="button" class="btn-sm btn-copy" onclick="navigator.clipboard.writeText('https://techupdates.me/experiences/${esc(c.slug)}'); this.textContent='Copied!';">Copy URL</button>
               <button type="button" class="btn-sm btn-danger" onclick="window.__delExpHub('${c._id}')">Delete</button>
             </div>
-          </div>`;
-        })
+          </div>`
+        )
         .join('');
     } catch (e) {
       console.error(e);
@@ -425,18 +425,8 @@
     loadAdminExp();
   };
 
-  window.__approveExpLink = async (hubId, linkId) => {
-    await fetch(`/api/experiences/${hubId}/approve/${linkId}`, {
-      method: 'PATCH',
-      headers: { 'x-admin-password': getPass() }
-    });
+  window.addEventListener('tu:admin-authenticated', () => {
+    loadAdminOa();
     loadAdminExp();
-  };
-
-  setTimeout(() => {
-    if (getPass()) {
-      loadAdminOa();
-      loadAdminExp();
-    }
-  }, 800);
+  });
 })();
