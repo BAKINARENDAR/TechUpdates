@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Real Tech Interview Experiences (Off-Campus &amp; On-Campus) | TechUpdates</title>
+  <meta name="description" content="Read authentic round-by-round software engineering interview experiences from Juspay, Amazon, TCS, Infosys, and top startups—or share your own interview story." />
+  <link rel="canonical" href="https://techupdates.me/experiences" />
+  <link rel="icon" type="image/png" href="/images/logo2.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=6" />
+  <style>
+    .exp-wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+    .exp-header-row { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; }
+    .exp-header-row h1 { font-size: 1.9rem; font-weight: 900; color: #0f172a; margin: 0 0 6px; }
+    .exp-header-row p { color: #475569; font-size: 0.96rem; margin: 0; }
+    .exp-filters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 22px; background: #fff; padding: 14px; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .exp-filters input, .exp-filters select { padding: 10px 14px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.92rem; font-family: inherit; outline: none; }
+    .exp-filters input { flex: 1; min-width: 220px; }
+    .exp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 16px; }
+    .exp-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.15s, border-color 0.15s; }
+    .exp-card:hover { transform: translateY(-2px); border-color: #1d5ba7; }
+    .verdict-pill { font-size: 0.74rem; font-weight: 800; padding: 3px 9px; border-radius: 999px; }
+    .verdict-selected { background: #dcfce7; color: #15803d; }
+    .verdict-rejected { background: #fee2e2; color: #b91c1c; }
+    .verdict-pending { background: #fef3c7; color: #b45309; }
+
+    /* Submission Modal */
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
+    .modal-box { background: #fff; border-radius: 12px; max-width: 620px; width: 100%; max-height: 90vh; overflow-y: auto; padding: 24px; }
+    .m-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+    .m-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .m-field label { font-size: 0.82rem; font-weight: 700; color: #334155; }
+    .m-field input, .m-field select, .m-field textarea { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 7px; font-family: inherit; font-size: 0.9rem; }
+    @media (max-width: 600px) { .m-grid { grid-template-columns: 1fr; } }
+  </style>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <a href="/" class="brand"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+      <div class="nav-links">
+        <a href="/">Home</a>
+        <a href="/jobs.html">Jobs</a>
+        <a href="/prep">Prep Hub</a>
+        <a href="/oa">OA Questions</a>
+        <a href="/experiences" class="active">Interview Experiences</a>
+        <a href="/about.html">About</a>
+        <a href="/contact.html">Contact</a>
+        <a href="/jobs.html" class="btn-orange">Browse Jobs &rarr;</a>
+      </div>
+    </div>
+  </nav>
+
+  <main class="exp-wrap">
+    <div class="exp-header-row">
+      <div>
+        <h1>Candidate Interview Experiences</h1>
+        <p>Round-by-round hiring breakdowns, real questions asked, and preparation tips from recent drives.</p>
+      </div>
+      <button type="button" id="openShareExpBtn" class="btn-orange" style="border:none; cursor:pointer;">+ Share Your Experience</button>
+    </div>
+
+    <div class="exp-filters">
+      <input type="text" id="expPublicSearch" placeholder="Search by company, role (e.g., SDE Intern, Juspay, TCS)..." />
+      <select id="expVerdictFilter">
+        <option value="all">All Verdicts</option>
+        <option value="Selected">Selected</option>
+        <option value="Rejected">Rejected</option>
+        <option value="Pending">Pending</option>
+      </select>
+    </div>
+
+    <div id="expPublicGrid" class="exp-grid">
+      <!-- SSR_EXP_START --><!-- SSR_EXP_END -->
+    </div>
+  </main>
+
+  <!-- Student Submission Modal -->
+  <div id="shareExpModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+        <h2 style="margin:0; font-size:1.25rem;">Share Your Interview Experience</h2>
+        <button type="button" id="closeShareExpBtn" style="background:none; border:none; font-size:1.4rem; cursor:pointer;">&times;</button>
+      </div>
+      <form id="studentExpForm">
+        <div class="m-grid">
+          <div class="m-field">
+            <label>Company Name *</label>
+            <input type="text" id="stCompany" placeholder="e.g., Juspay, Amazon, Infosys" required />
+          </div>
+          <div class="m-field">
+            <label>Role *</label>
+            <input type="text" id="stRole" placeholder="e.g., SDE Intern, SDE-1" required />
+          </div>
+          <div class="m-field">
+            <label>Verdict</label>
+            <select id="stVerdict">
+              <option value="Selected">Selected</option>
+              <option value="Rejected">Rejected</option>
+              <option value="Pending">Pending</option>
+            </select>
+          </div>
+          <div class="m-field">
+            <label>Drive Type</label>
+            <select id="stOfferType">
+              <option value="Off-Campus">Off-Campus</option>
+              <option value="On-Campus">On-Campus</option>
+              <option value="Referral">Referral</option>
+            </select>
+          </div>
+          <div class="m-field">
+            <label>Your Name (or leave blank for Anonymous)</label>
+            <input type="text" id="stName" placeholder="Anonymous Candidate" />
+          </div>
+          <div class="m-field">
+            <label>Graduation Batch</label>
+            <input type="text" id="stBatch" value="2026" />
+          </div>
+        </div>
+        <div class="m-field">
+          <label>Round-by-Round Details (Separate each round with --- on a new line) *</label>
+          <textarea id="stRounds" rows="7" placeholder="Round 1: Online Assessment&#10;2 DSA questions on Graphs & DP...&#10;---&#10;Round 2: Technical Interview&#10;Asked about OS, DBMS, and live coding..." required></textarea>
+        </div>
+        <div class="m-field">
+          <label>Tips for Fellow Students</label>
+          <textarea id="stTips" rows="2" placeholder="What helped you most during prep?"></textarea>
+        </div>
+        <button type="submit" id="stSubmitBtn" class="btn-orange" style="width:100%; border:none; cursor:pointer;">Submit Experience for Review</button>
+        <p id="stSubmitStatus" style="margin-top:10px; font-weight:700; font-size:0.86rem;"></p>
+      </form>
+    </div>
+  </div>
+
+  <footer class="footer-blue">
+    <img src="/images/logo2.png" alt="TechUpdates" class="footer-logo" />
+    <p class="footer-tagline">Daily Verified Tech Jobs, Internships &amp; Interview Prep Hub</p>
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="/jobs.html">Jobs</a>
+      <a href="/prep">Prep Hub</a>
+      <a href="/oa">OA Questions</a>
+      <a href="/experiences">Interview Experiences</a>
+      <a href="/about.html">About Us</a>
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/contact.html">Contact</a>
+    </div>
+    <p class="footer-copy">Made with love by <span>TechUpdates</span> &copy; 2026</p>
+  </footer>
+
+  <!-- EXP_INITIAL_DATA -->
+  <script src="/js/experiences.js?v=1"></script>
+  <script src="/js/footer.js?v=1"></script>
+</body>
+</html>
