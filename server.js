@@ -6,9 +6,13 @@ const mongoose = require('mongoose');
 const connectDB = require('./config/db');
 const jobRoutes = require('./routes/jobRoutes');
 const prepRoutes = require('./routes/prepRoutes');
+const oaRoutes = require('./routes/oaRoutes');
+const experienceRoutes = require('./routes/experienceRoutes');
 const Job = require('./models/Job');
 const PrepItem = require('./models/PrepItem');
 const PrepCategory = require('./models/PrepCategory');
+const OAQuestion = require('./models/OAQuestion');
+const InterviewExperience = require('./models/InterviewExperience');
 
 const app = express();
 const BASE_URL = 'https://techupdates.me';
@@ -26,8 +30,8 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ extended: true, limit: '2mb' }));
+app.use(express.json({ limit: '512kb' }));
+app.use(express.urlencoded({ extended: true, limit: '512kb' }));
 
 // Automatically computes current academic/placement cycle (e.g., "2026-27" -> "2027-28")
 const getCurrentAcademicYear = () => {
@@ -109,14 +113,16 @@ const escapeHtml = (str) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-// Inject crawler-discoverable internal links into static HTML pages (/, /jobs.html, /about.html, etc.)
+// Inject crawler-discoverable internal links into static HTML pages (/, /jobs.html, etc.)
 const renderStaticHtmlWithLinks = async (filePath, res) => {
   try {
     let html = await fs.promises.readFile(filePath, 'utf8');
-    const [jobs, prepItems, prepCategories] = await Promise.all([
-      Job.find({}, '_id title company location').sort({ _id: -1 }).limit(100).lean(),
-      PrepItem.find({}, 'title slug').sort({ order: 1, createdAt: -1 }).limit(100).lean(),
-      getPrepCategories()
+    const [jobs, prepItems, prepCategories, oaItems, expItems] = await Promise.all([
+      Job.find({}, '_id title company location').sort({ _id: -1 }).limit(80).lean(),
+      PrepItem.find({}, 'title slug').sort({ order: 1, createdAt: -1 }).limit(80).lean(),
+      getPrepCategories(),
+      OAQuestion.find({}, 'title slug company').sort({ createdAt: -1 }).limit(40).lean(),
+      InterviewExperience.find({ status: 'published' }, 'title slug company').sort({ createdAt: -1 }).limit(40).lean()
     ]);
 
     const jobLinks = jobs
@@ -137,12 +143,24 @@ const renderStaticHtmlWithLinks = async (filePath, res) => {
       .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(applyDynamicYear(p.title))}</a></li>`)
       .join('');
 
+    const oaLinks = oaItems
+      .map((o) => `<li><a href="/oa/${escapeHtml(o.slug)}">${escapeHtml(o.company)} OA: ${escapeHtml(applyDynamicYear(o.title))}</a></li>`)
+      .join('');
+
+    const expLinks = expItems
+      .map((e) => `<li><a href="/experiences/${escapeHtml(e.slug)}">${escapeHtml(applyDynamicYear(e.title))}</a></li>`)
+      .join('');
+
     const directoryNav = `
 <nav aria-label="Site Directory" style="max-width:1120px;margin:24px auto;padding:18px 20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:0.9rem;">
-  <strong style="display:block;margin-bottom:8px;color:#0f172a;">Latest Verified Jobs &amp; Interview Prep Resources</strong>
+  <strong style="display:block;margin-bottom:8px;color:#0f172a;">Latest Verified Jobs, DSA Sheets, OA Questions &amp; Interview Experiences</strong>
   <ul style="margin:0 0 10px 18px;columns:2;column-gap:24px;line-height:1.7;">
+    <li><a href="/oa">Company Online Assessment (OA) Questions</a></li>
+    <li><a href="/experiences">Real Candidate Interview Experiences</a></li>
     ${catLinks}
     ${prepLinks}
+    ${oaLinks}
+    ${expLinks}
     ${jobLinks}
   </ul>
 </nav>`;
@@ -162,7 +180,6 @@ const renderStaticHtmlWithLinks = async (filePath, res) => {
   }
 };
 
-// Intercept /, /index.html, and /jobs.html before express.static so crawlers see all job & prep links
 app.get(['/', '/index.html'], (req, res) =>
   renderStaticHtmlWithLinks(path.join(__dirname, 'public', 'index.html'), res)
 );
@@ -171,7 +188,6 @@ app.get('/jobs.html', (req, res) =>
   renderStaticHtmlWithLinks(path.join(__dirname, 'public', 'jobs.html'), res)
 );
 
-// Cache static images for 1 day, always revalidate HTML/JS/CSS so updates go live immediately
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: '1d',
   etag: true,
@@ -377,7 +393,6 @@ const renderJobPage = async (req, res, job) => {
     year: 'numeric'
   });
 
-  // Fetch all recent jobs so every job page links to adjacent jobs + latest jobs (zero orphan jobs)
   const allRecentJobs = await Job.find({})
     .select('_id title company location')
     .sort({ _id: -1 })
@@ -410,6 +425,8 @@ const renderJobPage = async (req, res, job) => {
             )
             .join('')}
           <li><a href="/prep" style="color:#1d5ba7;">Company Wise DSA &amp; Interview Prep Hub</a></li>
+          <li><a href="/oa" style="color:#1d5ba7;">Online Assessment (OA) Questions</a></li>
+          <li><a href="/experiences" style="color:#1d5ba7;">Candidate Interview Experiences</a></li>
         </ul>
       </div>`
     : '';
@@ -447,7 +464,7 @@ const renderJobPage = async (req, res, job) => {
   res.send(html);
 };
 
-// Server-Side SEO + Instant Hydration Renderer for /prep/:slug (zero raw-HTML flash)
+// Server-Side SEO + Instant Hydration Renderer for /prep/:slug
 const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [], allPrepLinks = []) => {
   const templatePath = path.join(__dirname, 'public', 'prep-detail.html');
   let html = await fs.promises.readFile(templatePath, 'utf8');
@@ -567,30 +584,42 @@ app.get('/favicon.ico', (req, res) => {
 // AI Search Discovery Endpoint (/llms.txt)
 app.get('/llms.txt', async (req, res) => {
   try {
-    const [cats, items] = await Promise.all([
+    const [cats, items, oaItems, expItems] = await Promise.all([
       getPrepCategories(),
-      PrepItem.find({}, 'title slug category').sort({ order: 1, createdAt: -1 }).limit(150).lean()
+      PrepItem.find({}, 'title slug category').sort({ order: 1, createdAt: -1 }).limit(120).lean(),
+      OAQuestion.find({}, 'title slug company').sort({ createdAt: -1 }).limit(60).lean(),
+      InterviewExperience.find({ status: 'published' }, 'title slug company').sort({ createdAt: -1 }).limit(60).lean()
     ]);
 
     const catLines = cats.map(
       (c) => `- [${c.name}](${BASE_URL}${c.slug === 'company-dsa' ? '/prep' : `/prep?category=${c.slug}`})`
     );
     const itemLines = items.map((i) => `- [${applyDynamicYear(i.title)}](${BASE_URL}/prep/${i.slug})`);
+    const oaLines = oaItems.map((o) => `- [${o.company}: ${applyDynamicYear(o.title)}](${BASE_URL}/oa/${o.slug})`);
+    const expLines = expItems.map((e) => `- [${applyDynamicYear(e.title)}](${BASE_URL}/experiences/${e.slug})`);
 
     const body = [
       '# TechUpdates',
-      '> Verified software engineering jobs, internships, company-wise DSA sheets, and Core CS interview guides.',
+      '> Verified software engineering jobs, internships, company-wise DSA sheets, Online Assessment questions, and real Interview Experiences.',
       '',
       '## Main Sections',
       `- [Home](${BASE_URL}/)`,
       `- [Live Tech Jobs](${BASE_URL}/jobs.html)`,
       `- [Prep & DSA Hub](${BASE_URL}/prep)`,
+      `- [Online Assessment Questions](${BASE_URL}/oa)`,
+      `- [Interview Experiences](${BASE_URL}/experiences)`,
       '',
       '## Prep Categories',
       ...catLines,
       '',
       '## Study Guides & Sheets',
-      ...itemLines
+      ...itemLines,
+      '',
+      '## Online Assessment Questions',
+      ...oaLines,
+      '',
+      '## Interview Experiences',
+      ...expLines
     ].join('\n');
 
     res.set('Content-Type', 'text/plain; charset=utf-8');
@@ -602,69 +631,71 @@ app.get('/llms.txt', async (req, res) => {
   }
 });
 
-// Dynamic XML Sitemap (includes static pages, category pages, clean SEO job URLs, and all Prep Hub URLs)
+// Dynamic XML Sitemap
 app.get('/sitemap.xml', async (req, res) => {
   try {
     const staticPages = [
       '/',
       '/jobs.html',
       '/prep',
+      '/oa',
+      '/experiences',
       '/about.html',
       '/contact.html',
       '/privacy.html'
     ];
 
-    const [jobs, prepItems, prepCategories] = await Promise.all([
-      Job.find({}, '_id title company updatedAt createdAt').sort({ _id: -1 }).limit(40000).lean(),
+    const [jobs, prepItems, prepCategories, oaItems, expItems] = await Promise.all([
+      Job.find({}, '_id title company updatedAt createdAt').sort({ _id: -1 }).limit(35000).lean(),
       PrepItem.find({}, 'slug updatedAt createdAt').sort({ order: 1, _id: -1 }).limit(9000).lean(),
-      PrepCategory.find({}, 'slug updatedAt').sort({ order: 1, createdAt: 1 }).lean()
+      PrepCategory.find({}, 'slug updatedAt').sort({ order: 1, createdAt: 1 }).lean(),
+      OAQuestion.find({}, 'slug updatedAt createdAt').sort({ _id: -1 }).limit(3000).lean(),
+      InterviewExperience.find({ status: 'published' }, 'slug updatedAt createdAt').sort({ _id: -1 }).limit(3000).lean()
     ]);
 
-    const staticUrls = staticPages.map(
-      (page) => `  <url>\n    <loc>${BASE_URL}${page}</loc>\n  </url>`
-    );
+    const formatUrlEntry = (locUrl, rawDate) => {
+      const parsed = rawDate ? new Date(rawDate) : null;
+      const lastmod =
+        parsed && !isNaN(parsed.getTime())
+          ? `\n    <lastmod>${parsed.toISOString().split('T')[0]}</lastmod>`
+          : '';
+      return `  <url>\n    <loc>${escapeXml(locUrl)}</loc>${lastmod}\n  </url>`;
+    };
+
+    const staticUrls = staticPages.map((page) => formatUrlEntry(`${BASE_URL}${page}`, null));
 
     const categoryUrls = prepCategories
       .filter((cat) => cat.slug && cat.slug !== 'company-dsa')
-      .map((cat) => {
-        const loc = escapeXml(`${BASE_URL}/prep?category=${encodeURIComponent(cat.slug)}`);
-        const parsedDate = cat.updatedAt ? new Date(cat.updatedAt) : null;
-        const lastmod =
-          parsedDate && !isNaN(parsedDate.getTime())
-            ? `\n    <lastmod>${parsedDate.toISOString().split('T')[0]}</lastmod>`
-            : '';
-        return `  <url>\n    <loc>${loc}</loc>${lastmod}\n  </url>`;
-      });
+      .map((cat) =>
+        formatUrlEntry(`${BASE_URL}/prep?category=${encodeURIComponent(cat.slug)}`, cat.updatedAt)
+      );
+
+    const prepUrls = prepItems.map((item) =>
+      formatUrlEntry(`${BASE_URL}/prep/${item.slug}`, item.updatedAt || item.createdAt)
+    );
+
+    const oaUrls = oaItems.map((oa) =>
+      formatUrlEntry(`${BASE_URL}/oa/${oa.slug}`, oa.updatedAt || oa.createdAt)
+    );
+
+    const expUrls = expItems.map((exp) =>
+      formatUrlEntry(`${BASE_URL}/experiences/${exp.slug}`, exp.updatedAt || exp.createdAt)
+    );
 
     const jobUrls = jobs.map((job) => {
-      const loc = escapeXml(`${BASE_URL}/job/${createJobSlug(job)}`);
       const rawDate =
         job.updatedAt ||
         job.createdAt ||
         (job._id && typeof job._id.getTimestamp === 'function' ? job._id.getTimestamp() : null);
-      const parsedDate = rawDate ? new Date(rawDate) : null;
-      const lastmod =
-        parsedDate && !isNaN(parsedDate.getTime())
-          ? `\n    <lastmod>${parsedDate.toISOString().split('T')[0]}</lastmod>`
-          : '';
-      return `  <url>\n    <loc>${loc}</loc>${lastmod}\n  </url>`;
-    });
-
-    const prepUrls = prepItems.map((item) => {
-      const loc = escapeXml(`${BASE_URL}/prep/${item.slug}`);
-      const rawDate = item.updatedAt || item.createdAt;
-      const parsedDate = rawDate ? new Date(rawDate) : null;
-      const lastmod =
-        parsedDate && !isNaN(parsedDate.getTime())
-          ? `\n    <lastmod>${parsedDate.toISOString().split('T')[0]}</lastmod>`
-          : '';
-      return `  <url>\n    <loc>${loc}</loc>${lastmod}\n  </url>`;
+      return formatUrlEntry(`${BASE_URL}/job/${createJobSlug(job)}`, rawDate);
     });
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
       ...staticUrls,
       ...categoryUrls,
       ...prepUrls,
+      ...oaUrls,
+      ...expUrls,
       ...jobUrls
     ].join('\n')}\n</urlset>`;
 
@@ -680,14 +711,16 @@ app.get('/sitemap.xml', async (req, res) => {
 // API Routes
 app.use('/api/jobs', jobRoutes);
 app.use('/api/prep', prepRoutes);
+app.use('/api/oa', oaRoutes);
+app.use('/api/experiences', experienceRoutes);
 
-// Clean Page Routes
+// Admin Page
 app.get('/admin', (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
-// Prep Hub Main Page (Dynamic Per-Category SSR SEO + Instant Direct Single-Sheet/Q&A Hydration)
+// Prep Hub Main Page
 app.get('/prep', async (req, res) => {
   try {
     const templatePath = path.join(__dirname, 'public', 'prep.html');
@@ -763,7 +796,6 @@ app.get('/prep', async (req, res) => {
         ? formattedItems
         : formattedItems.filter((item) => item.category === activeCatObj.slug);
 
-    // Preload full single-sheet/Q&A doc when a category has 1 item so it renders directly
     let singleItem = null;
     if (requestedCat !== 'all' && activeCatObj && visibleItems.length === 1) {
       const foundSingle = await PrepItem.findOne({ slug: visibleItems[0].slug }).lean();
@@ -783,7 +815,6 @@ app.get('/prep', async (req, res) => {
       })
       .join(' | ');
 
-    // Render all category & sheet links in SSR markup so search crawlers with JS disabled discover every URL
     let ssrLinks = `<nav aria-label="Prep Categories" style="margin-bottom:14px;">${categoryNavLinks}</nav>` +
       formattedItems
         .map(
@@ -858,7 +889,7 @@ app.get('/prep', async (req, res) => {
   }
 });
 
-// Prep Sheet / Study Guide Detail Route (Instant Hydration + SSR JSON-LD)
+// Prep Sheet / Study Guide Detail Route
 app.get('/prep/:slug', async (req, res) => {
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
@@ -893,6 +924,183 @@ app.get('/prep/:slug', async (req, res) => {
   }
 });
 
+// Online Assessment (OA) Questions Hub & Detail Routes
+app.get('/oa', async (req, res) => {
+  try {
+    const templatePath = path.join(__dirname, 'public', 'oa.html');
+    const [rawHtml, items] = await Promise.all([
+      fs.promises.readFile(templatePath, 'utf8'),
+      OAQuestion.find({}, 'title slug company examName batch topic difficulty logoUrl views createdAt')
+        .sort({ createdAt: -1 })
+        .limit(300)
+        .lean()
+    ]);
+
+    const formatted = items.map((o) => ({ ...o, title: applyDynamicYear(o.title) }));
+    const ssrLinks = formatted
+      .map(
+        (o) =>
+          `<a href="/oa/${escapeHtml(o.slug)}" class="prep-card"><h3>${escapeHtml(o.company)} — ${escapeHtml(o.title)}</h3><p>${escapeHtml(o.examName)} &bull; ${escapeHtml(o.topic)}</p></a>`
+      )
+      .join('');
+
+    const initialScript = `<script>window.__OA_INITIAL_DATA__ = ${safeInlineJson({ items: formatted })};</script>`;
+    const html = rawHtml
+      .replace(/<!-- SSR_OA_START -->[\s\S]*?<!-- SSR_OA_END -->/, () => `<!-- SSR_OA_START -->${ssrLinks}<!-- SSR_OA_END -->`)
+      .replace('<!-- OA_INITIAL_DATA -->', () => initialScript);
+
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
+  } catch (err) {
+    console.error('GET /oa error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'oa.html'));
+  }
+});
+
+app.get('/oa/:slug', async (req, res) => {
+  try {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const templatePath = path.join(__dirname, 'public', 'oa-detail.html');
+    const [rawHtml, item] = await Promise.all([
+      fs.promises.readFile(templatePath, 'utf8'),
+      OAQuestion.findOneAndUpdate({ slug }, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean()
+    ]);
+
+    if (!item) {
+      const notFoundHtml = rawHtml
+        .replace('</head>', '  <meta name="robots" content="noindex" />\n</head>')
+        .replace('<!-- OA_DETAIL_DATA -->', () => `<script>window.__OA_DETAIL__ = null;</script>`);
+      return res.status(404).set('Cache-Control', 'no-cache').send(notFoundHtml);
+    }
+
+    const dynamicTitle = applyDynamicYear(item.title);
+    const pageTitle = `${item.company} OA Question: ${dynamicTitle} | TechUpdates`;
+    const metaDesc = `${item.company} (${item.examName}) Online Assessment coding question: ${dynamicTitle}. Read problem statement, approach, and ${item.language} solution.`.slice(0, 158);
+    const canonicalUrl = `${BASE_URL}/oa/${item.slug}`;
+
+    const seoTags = `
+  <meta name="description" content="${escapeHtml(metaDesc)}" />
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:title" content="${escapeHtml(pageTitle)}" />
+  <meta property="og:description" content="${escapeHtml(metaDesc)}" />
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+</head>`;
+
+    const ssrArticle = `<article><h1>${escapeHtml(item.company)} — ${escapeHtml(dynamicTitle)}</h1><p>${escapeHtml(item.statement)}</p></article>`;
+    const hydrated = { ...item, title: dynamicTitle };
+
+    const html = rawHtml
+      .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)
+      .replace('</head>', () => seoTags)
+      .replace(/<!-- SSR_OA_DETAIL_START -->[\s\S]*?<!-- SSR_OA_DETAIL_END -->/, () => `<!-- SSR_OA_DETAIL_START -->${ssrArticle}<!-- SSR_OA_DETAIL_END -->`)
+      .replace('<!-- OA_DETAIL_DATA -->', () => `<script>window.__OA_DETAIL__ = ${safeInlineJson(hydrated)};</script>`);
+
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
+  } catch (err) {
+    console.error('GET /oa/:slug error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'oa-detail.html'));
+  }
+});
+
+// Interview Experiences Hub & Detail Routes
+app.get('/experiences', async (req, res) => {
+  try {
+    const templatePath = path.join(__dirname, 'public', 'experiences.html');
+    const [rawHtml, items] = await Promise.all([
+      fs.promises.readFile(templatePath, 'utf8'),
+      InterviewExperience.find(
+        { status: 'published' },
+        'title slug company role verdict offerType batch ctcOrStipend candidateName logoUrl summary rounds views createdAt'
+      )
+        .sort({ createdAt: -1 })
+        .limit(300)
+        .lean()
+    ]);
+
+    const formatted = items.map((e) => ({ ...e, title: applyDynamicYear(e.title) }));
+    const ssrLinks = formatted
+      .map(
+        (e) =>
+          `<a href="/experiences/${escapeHtml(e.slug)}" class="prep-card"><h3>${escapeHtml(e.title)}</h3><p>${escapeHtml(e.summary || '')}</p></a>`
+      )
+      .join('');
+
+    const initialScript = `<script>window.__EXP_INITIAL_DATA__ = ${safeInlineJson({ items: formatted })};</script>`;
+    const html = rawHtml
+      .replace(/<!-- SSR_EXP_START -->[\s\S]*?<!-- SSR_EXP_END -->/, () => `<!-- SSR_EXP_START -->${ssrLinks}<!-- SSR_EXP_END -->`)
+      .replace('<!-- EXP_INITIAL_DATA -->', () => initialScript);
+
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
+  } catch (err) {
+    console.error('GET /experiences error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'experiences.html'));
+  }
+});
+
+app.get('/experiences/:slug', async (req, res) => {
+  try {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const templatePath = path.join(__dirname, 'public', 'experiences-detail.html');
+    const [rawHtml, item] = await Promise.all([
+      fs.promises.readFile(templatePath, 'utf8'),
+      InterviewExperience.findOneAndUpdate(
+        { slug, status: 'published' },
+        { $inc: { views: 1 } },
+        { returnDocument: 'after' }
+      ).lean()
+    ]);
+
+    if (!item) {
+      const notFoundHtml = rawHtml
+        .replace('</head>', '  <meta name="robots" content="noindex" />\n</head>')
+        .replace('<!-- EXP_DETAIL_DATA -->', () => `<script>window.__EXP_DETAIL__ = null;</script>`);
+      return res.status(404).set('Cache-Control', 'no-cache').send(notFoundHtml);
+    }
+
+    const dynamicTitle = applyDynamicYear(item.title);
+    const pageTitle = `${dynamicTitle} | TechUpdates`;
+    const metaDesc = (
+      item.summary ||
+      `Read real ${item.company} ${item.role} interview experience (${item.verdict}), round-by-round questions asked, and preparation tips on TechUpdates.`
+    ).slice(0, 158);
+    const canonicalUrl = `${BASE_URL}/experiences/${item.slug}`;
+
+    const seoTags = `
+  <meta name="description" content="${escapeHtml(metaDesc)}" />
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:title" content="${escapeHtml(pageTitle)}" />
+  <meta property="og:description" content="${escapeHtml(metaDesc)}" />
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+</head>`;
+
+    const ssrRounds = Array.isArray(item.rounds)
+      ? item.rounds
+          .map((r) => `<h2>${escapeHtml(r.roundName)}</h2><p>${escapeHtml(r.details)}</p>`)
+          .join('')
+      : '';
+    const ssrArticle = `<article><h1>${escapeHtml(dynamicTitle)}</h1>${ssrRounds}</article>`;
+    const hydrated = { ...item, title: dynamicTitle };
+
+    const html = rawHtml
+      .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)
+      .replace('</head>', () => seoTags)
+      .replace(/<!-- SSR_EXP_DETAIL_START -->[\s\S]*?<!-- SSR_EXP_DETAIL_END -->/, () => `<!-- SSR_EXP_DETAIL_START -->${ssrArticle}<!-- SSR_EXP_DETAIL_END -->`)
+      .replace('<!-- EXP_DETAIL_DATA -->', () => `<script>window.__EXP_DETAIL__ = ${safeInlineJson(hydrated)};</script>`);
+
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
+  } catch (err) {
+    console.error('GET /experiences/:slug error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'experiences-detail.html'));
+  }
+});
+
 // Legacy /job?id=... URL -> 301 redirect to clean /job/company-role-id URL
 app.get('/job', async (req, res) => {
   try {
@@ -912,7 +1120,7 @@ app.get('/job', async (req, res) => {
   }
 });
 
-// Clean SEO Job Route with Server-Side Meta Tags & JobPosting Schema
+// Clean SEO Job Route
 app.get('/job/:slug', async (req, res) => {
   try {
     const id = extractIdFromSlug(req.params.slug);

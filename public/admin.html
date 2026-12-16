@@ -186,6 +186,7 @@
       font-weight: 600;
       color: var(--ink-secondary);
       background: var(--surface);
+      text-decoration: none;
     }
     .ws-foot-link:hover {
       border-color: var(--brand-blue);
@@ -638,7 +639,7 @@
         <span class="ws-badge-admin">Admin</span>
       </div>
       <h1>Sign in to Workspace</h1>
-      <p>Manage job postings, interview prep sheets, categories, and traffic analytics.</p>
+      <p>Manage job postings, interview prep sheets, OA questions, experiences, and traffic analytics.</p>
       <form id="loginForm">
         <div class="form-group">
           <label for="adminPassword">Admin Password</label>
@@ -670,12 +671,22 @@
             <span>Prep &amp; DSA Hub</span>
             <span class="ws-nav-count" id="navPrepCount">0</span>
           </button>
+          <button type="button" id="tabOaBtn" class="ws-nav-item">
+            <span>OA Questions</span>
+            <span class="ws-nav-count" id="navOaCount">0</span>
+          </button>
+          <button type="button" id="tabExpBtn" class="ws-nav-item">
+            <span>Interview Exp.</span>
+            <span class="ws-nav-count" id="navExpCount">0</span>
+          </button>
         </nav>
 
         <div class="ws-sidebar-foot">
           <div class="ws-foot-links">
             <a href="/jobs.html" target="_blank" class="ws-foot-link">Live Jobs</a>
             <a href="/prep" target="_blank" class="ws-foot-link">Live Prep</a>
+            <a href="/oa" target="_blank" class="ws-foot-link">Live OA</a>
+            <a href="/experiences" target="_blank" class="ws-foot-link">Live Exp.</a>
           </div>
           <button id="logoutBtn" class="ws-logout-btn" style="display:none;">Sign Out</button>
         </div>
@@ -932,11 +943,209 @@
             </div>
           </div>
         </div>
+
+        <!-- OA QUESTIONS STUDIO -->
+        <div id="oaAdminPanel" style="display:none;">
+          <div class="ws-topbar">
+            <div>
+              <h1 class="ws-page-title">Online Assessment (OA) Questions</h1>
+              <p class="ws-page-sub">Publish actual company OA coding &amp; aptitude questions with clean C++/Java/Python solutions.</p>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2 id="oaFormHeading">Publish OA Question</h2>
+                <p>Text-only schema (~2-4 KB/doc) — keep diagrams as GitHub CDN links if needed.</p>
+              </div>
+            </div>
+
+            <form id="oaForm">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="oaCompany">Company Name</label>
+                  <input type="text" id="oaCompany" placeholder="e.g., TCS, Infosys, Juspay, Amazon" required />
+                </div>
+                <div class="form-group">
+                  <label for="oaExamName">Drive / Assessment Name</label>
+                  <input type="text" id="oaExamName" placeholder="e.g., TCS NQT 2026, HackWithInfy, Amazon SDE OA" required />
+                </div>
+                <div class="form-group">
+                  <label for="oaTitle">Problem Title</label>
+                  <input type="text" id="oaTitle" placeholder="e.g., Minimum Operations to Equalize Subarrays" required />
+                </div>
+                <div class="form-group">
+                  <label for="oaTopic">Topic &amp; Difficulty</label>
+                  <div style="display:flex; gap:8px;">
+                    <input type="text" id="oaTopic" placeholder="Arrays / DP / Graphs" style="flex:1;" />
+                    <select id="oaDifficulty" style="width:120px;">
+                      <option value="Easy">Easy</option>
+                      <option value="Medium" selected>Medium</option>
+                      <option value="Hard">Hard</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="oaBatch">Target Batch</label>
+                  <input type="text" id="oaBatch" value="2026 / 2027" />
+                </div>
+                <div class="form-group">
+                  <label for="oaLanguage">Solution Language</label>
+                  <select id="oaLanguage">
+                    <option value="C++">C++</option>
+                    <option value="Java">Java</option>
+                    <option value="Python">Python</option>
+                    <option value="JavaScript">JavaScript</option>
+                  </select>
+                </div>
+                <div class="form-group full">
+                  <label for="oaStatement">Problem Statement</label>
+                  <textarea id="oaStatement" rows="5" placeholder="Describe the OA question clearly..." required></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="oaConstraints">Constraints</label>
+                  <textarea id="oaConstraints" rows="3" placeholder="1 <= N <= 10^5&#10;1 <= A[i] <= 10^9"></textarea>
+                </div>
+                <div class="form-group">
+                  <label for="oaSampleIO">Sample Input &amp; Output</label>
+                  <textarea id="oaSampleIO" rows="3" placeholder="Input:&#10;5&#10;1 2 3 4 5&#10;Output:&#10;6"></textarea>
+                </div>
+                <div class="form-group full">
+                  <label for="oaApproach">Intuition &amp; Time/Space Complexity</label>
+                  <textarea id="oaApproach" rows="3" placeholder="Explain optimal approach and O(N log N) time / O(1) space..."></textarea>
+                </div>
+                <div class="form-group full">
+                  <label for="oaSolutionCode">Clean Solution Code</label>
+                  <textarea id="oaSolutionCode" rows="7" style="font-family:monospace;" placeholder="#include <bits/stdc++.h>&#10;using namespace std;&#10;..."></textarea>
+                </div>
+              </div>
+              <div style="display:flex; gap:10px;">
+                <button type="submit" id="oaSubmitBtn" class="btn-accent-solid">Publish OA Question</button>
+                <button type="button" id="oaCancelBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Edit</button>
+              </div>
+              <p id="oaStatus" style="margin-top:10px; font-weight:600; font-size:0.86rem;"></p>
+            </form>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Published OA Questions Library</h2>
+                <p>Search, copy direct links for WhatsApp/Telegram, edit, or delete.</p>
+              </div>
+            </div>
+            <div class="list-toolbar">
+              <input type="text" id="oaSearchInput" placeholder="Filter by company, drive name, or problem title..." />
+            </div>
+            <div class="directory-scroll">
+              <div id="adminOaList"><p style="color:var(--ink-muted); padding:14px 0;">Loading OA questions...</p></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INTERVIEW EXPERIENCES STUDIO -->
+        <div id="expAdminPanel" style="display:none;">
+          <div class="ws-topbar">
+            <div>
+              <h1 class="ws-page-title">Interview Experiences Studio</h1>
+              <p class="ws-page-sub">Publish round-by-round interview stories and approve student submissions in one click.</p>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2 id="expFormHeading">Publish Interview Experience</h2>
+                <p>Use Smart Paste below to auto-split messy Telegram/LinkedIn posts into clean rounds.</p>
+              </div>
+            </div>
+
+            <div class="form-group full">
+              <label for="expRawPaste">Smart Paste Raw Experience (Optional Auto-Splitter)</label>
+              <textarea id="expRawPaste" rows="3" placeholder="Paste any raw LinkedIn/Telegram interview experience here and click Auto-Fill Rounds..."></textarea>
+              <button type="button" id="expSmartParseBtn" class="btn-sm btn-edit" style="margin-top:6px;">Auto-Fill Rounds from Text</button>
+            </div>
+
+            <form id="expForm">
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="expCompany">Company Name</label>
+                  <input type="text" id="expCompany" placeholder="e.g., Juspay, Amazon, TCS Digital" required />
+                </div>
+                <div class="form-group">
+                  <label for="expRole">Role</label>
+                  <input type="text" id="expRole" placeholder="e.g., SDE-1, SDE Intern, Systems Engineer" required />
+                </div>
+                <div class="form-group">
+                  <label for="expVerdict">Final Verdict</label>
+                  <select id="expVerdict">
+                    <option value="Selected">Selected</option>
+                    <option value="Rejected">Rejected</option>
+                    <option value="Pending">Pending</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="expOfferType">Drive Type &amp; CTC/Stipend</label>
+                  <div style="display:flex; gap:8px;">
+                    <select id="expOfferType" style="width:130px;">
+                      <option value="Off-Campus">Off-Campus</option>
+                      <option value="On-Campus">On-Campus</option>
+                      <option value="Referral">Referral</option>
+                    </select>
+                    <input type="text" id="expCtc" placeholder="e.g., 12 LPA / 30K/mo" style="flex:1;" />
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label for="expCandidate">Candidate Name (or Anonymous)</label>
+                  <input type="text" id="expCandidate" placeholder="Anonymous Candidate" />
+                </div>
+                <div class="form-group">
+                  <label for="expBatch">Graduation Batch</label>
+                  <input type="text" id="expBatch" value="2026" />
+                </div>
+                <div class="form-group full">
+                  <label for="expTitle">Page Title (Leave blank to auto-generate)</label>
+                  <input type="text" id="expTitle" placeholder="Juspay SDE Intern Interview Experience (Selected)" />
+                </div>
+                <div class="form-group full">
+                  <label for="expRoundsText">Rounds Breakdown (Separate rounds using --- on a new line)</label>
+                  <textarea id="expRoundsText" rows="8" placeholder="Round 1: Online Assessment&#10;3 DSA questions on Graphs and DP...&#10;---&#10;Round 2: Technical Interview 1&#10;Asked about OS deadlocks, C++ mutex locking, and 2 live coding problems...&#10;---&#10;Round 3: HR & Managerial&#10;Discussed projects and relocation..." required></textarea>
+                </div>
+                <div class="form-group full">
+                  <label for="expTips">Preparation Tips for Juniors</label>
+                  <textarea id="expTips" rows="3" placeholder="Focus on trees, graphs, and explaining time complexity clearly..."></textarea>
+                </div>
+              </div>
+              <div style="display:flex; gap:10px;">
+                <button type="submit" id="expSubmitBtn" class="btn-accent-solid">Publish Experience</button>
+                <button type="button" id="expCancelBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Edit</button>
+              </div>
+              <p id="expStatus" style="margin-top:10px; font-weight:600; font-size:0.86rem;"></p>
+            </form>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-head">
+              <div>
+                <h2>Experiences Directory &amp; Student Submissions</h2>
+                <p>Pending student submissions appear at the top with a 1-click Approve button.</p>
+              </div>
+            </div>
+            <div class="list-toolbar">
+              <input type="text" id="expSearchInput" placeholder="Filter by company, role, or verdict..." />
+            </div>
+            <div class="directory-scroll">
+              <div id="adminExpList"><p style="color:var(--ink-muted); padding:14px 0;">Loading experiences...</p></div>
+            </div>
+          </div>
+        </div>
       </main>
     </div>
   </section>
 
   <script src="/js/admin.js?v=8"></script>
   <script src="/js/admin-prep.js?v=5"></script>
+  <script src="/js/admin-oa-exp.js?v=1"></script>
 </body>
 </html>
