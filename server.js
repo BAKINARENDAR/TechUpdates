@@ -115,79 +115,11 @@ const escapeHtml = (str) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-// Inject crawler-discoverable internal links into static HTML pages (/, /blog)
-const renderStaticHtmlWithLinks = async (filePath, res) => {
-  try {
-    let html = await fs.promises.readFile(filePath, 'utf8');
-    const [jobs, prepItems, prepCategories, oaItems, expItems] = await Promise.all([
-      Job.find({}, '_id title company location').sort({ _id: -1 }).limit(80).lean(),
-      PrepItem.find({}, 'title slug').sort({ order: 1, createdAt: -1 }).limit(80).lean(),
-      getPrepCategories(),
-      OAQuestion.find({}, 'title slug company').sort({ company: 1 }).limit(60).lean(),
-      InterviewExperience.find({}, 'title slug company links.status').sort({ company: 1 }).limit(60).lean()
-    ]);
-
-    const jobLinks = jobs
-      .map(
-        (j) =>
-          `<li><a href="/job/${createJobSlug(j)}">${escapeHtml(j.company)} - ${escapeHtml(j.title)} (${escapeHtml(j.location || 'India')})</a></li>`
-      )
-      .join('');
-
-    const catLinks = prepCategories
-      .map((c) => {
-        const href = c.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(c.slug)}`;
-        return `<li><a href="${href}">${escapeHtml(c.name)}</a></li>`;
-      })
-      .join('');
-
-    const prepLinks = prepItems
-      .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(applyDynamicYear(p.title))}</a></li>`)
-      .join('');
-
-    const oaLinks = oaItems
-      .map((o) => `<li><a href="/oa/${escapeHtml(o.slug)}">${escapeHtml(applyDynamicYear(o.title))}</a></li>`)
-      .join('');
-
-    const expLinks = expItems
-      .filter((e) => Array.isArray(e.links) && e.links.some((l) => l.status !== 'pending'))
-      .map((e) => `<li><a href="/experiences/${escapeHtml(e.slug)}">${escapeHtml(applyDynamicYear(e.title))}</a></li>`)
-      .join('');
-
-    const directoryNav = `
-<nav aria-label="Site Directory" class="seo-directory-nav">
-  <strong>Latest Verified Jobs, DSA Sheets, OA Questions &amp; Interview Experiences</strong>
-  <ul>
-    <li><a href="/blog">TechUpdates Blog &amp; Placement Guide</a></li>
-    <li><a href="/oa">Company-Wise Online Assessment (OA) Questions</a></li>
-    <li><a href="/experiences">Company-Wise Interview Experiences</a></li>
-    ${catLinks}
-    ${prepLinks}
-    ${oaLinks}
-    ${expLinks}
-    ${jobLinks}
-  </ul>
-</nav>`;
-
-    if (/<\/footer>/i.test(html)) {
-      html = html.replace(/<\/footer>/i, () => `${directoryNav}\n</footer>`);
-    } else if (/<\/body>/i.test(html)) {
-      html = html.replace(/<\/body>/i, () => `${directoryNav}\n</body>`);
-    }
-
-    res.set('Cache-Control', 'no-cache');
-    res.send(html);
-  } catch (err) {
-    console.error('Static HTML render error:', err);
-    res.set('Cache-Control', 'no-cache');
-    res.sendFile(filePath);
-  }
-};
-
 // Direct Job-Feed Home Page
-app.get(['/', '/index.html'], (req, res) =>
-  renderStaticHtmlWithLinks(path.join(__dirname, 'public', 'index.html'), res)
-);
+app.get(['/', '/index.html'], (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
 
 // Legacy /jobs.html -> 301 redirect to /
 app.get(['/jobs', '/jobs.html'], (req, res) => {
@@ -195,9 +127,10 @@ app.get(['/jobs', '/jobs.html'], (req, res) => {
 });
 
 // Previous Landing Page moved to /blog
-app.get(['/blog', '/blog.html'], (req, res) =>
-  renderStaticHtmlWithLinks(path.join(__dirname, 'public', 'blog.html'), res)
-);
+app.get(['/blog', '/blog.html'], (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.sendFile(path.join(__dirname, 'public', 'blog.html'));
+});
 
 // Clean Sign-In Page
 app.get(['/signin', '/signin.html'], (req, res) => {
