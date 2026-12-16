@@ -40,7 +40,40 @@
     })
   );
 
-  // Helper: turn any URL slug into a clean human-readable title if no custom title was given
+  // Auto-detect Company Name from pasted titles or URL slugs
+  const detectCompanyFromText = (rawText) => {
+    const firstLine = String(rawText || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .find(Boolean);
+    if (!firstLine) return '';
+
+    // 1. Check custom title prefix before "|" (e.g. "Amazon Interview Experience...")
+    const titlePart = firstLine.split('|')[0].trim();
+    if (titlePart && !/^https?:\/\//i.test(titlePart)) {
+      const m = titlePart.match(/^([A-Za-z0-9.&+-]+(?:\s+[A-Za-z0-9.&+-]+)?)\s+(?:Interview|SWE|SDE|OA|Online|Off-Campus|On-Campus)/i);
+      if (m && m[1]) return m[1].trim();
+      const firstWord = titlePart.split(/\s+/)[0];
+      if (firstWord && firstWord.length > 1) return firstWord;
+    }
+
+    // 2. Fallback: extract first slug word from URL (e.g. .../amazon-interview-experience...)
+    const urlMatch = firstLine.match(/https?:\/\/[^\s|]+/i);
+    if (urlMatch) {
+      try {
+        const u = new URL(urlMatch[0]);
+        const parts = u.pathname.split('/').filter(Boolean);
+        const slug = parts[parts.length - 1] || '';
+        const slugWord = slug.split('-')[0];
+        if (slugWord && slugWord.length > 1 && !['problems', 'discuss', 'article'].includes(slugWord.toLowerCase())) {
+          return slugWord.charAt(0).toUpperCase() + slugWord.slice(1);
+        }
+      } catch {}
+    }
+    return '';
+  };
+
+  // Turn any URL slug into a clean human-readable title if no custom title was given
   const titleFromUrl = (url, fallback) => {
     try {
       const u = new URL(url);
@@ -85,7 +118,7 @@
       })
       .filter(Boolean);
 
-  // --- REWIRE OA PANEL FOR BULK COMPANY LINKS ---
+  // --- OA PANEL FOR BULK COMPANY LINKS ---
   const oaPanel = document.getElementById('oaAdminPanel');
   if (oaPanel) {
     oaPanel.innerHTML = `
@@ -107,7 +140,7 @@
           <div class="form-grid">
             <div class="form-group">
               <label>Company Name *</label>
-              <input type="text" id="oaBulkCompany" placeholder="e.g., Amazon, Juspay, TCS, Infosys" required />
+              <input type="text" id="oaBulkCompany" placeholder="Auto-detected on paste (or type e.g. Amazon, Juspay)" required />
             </div>
             <div class="form-group">
               <label>Drive / Exam Tag</label>
@@ -148,6 +181,14 @@
       </div>
     `;
 
+    document.getElementById('oaBulkLinks').addEventListener('input', (e) => {
+      const compInput = document.getElementById('oaBulkCompany');
+      if (!compInput.value.trim()) {
+        const detected = detectCompanyFromText(e.target.value);
+        if (detected) compInput.value = detected;
+      }
+    });
+
     document.getElementById('oaBulkForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const statusEl = document.getElementById('oaBulkStatus');
@@ -177,11 +218,12 @@
       statusEl.style.color = 'var(--green)';
       statusEl.textContent = `Saved ${data.links.length} links under https://techupdates.me/oa/${data.slug}`;
       document.getElementById('oaBulkLinks').value = '';
+      document.getElementById('oaBulkCompany').value = '';
       loadAdminOa();
     });
   }
 
-  // --- REWIRE EXPERIENCES PANEL FOR BULK COMPANY LINKS + PENDING APPROVAL ---
+  // --- EXPERIENCES PANEL FOR BULK COMPANY LINKS + PENDING APPROVAL ---
   const expPanel = document.getElementById('expAdminPanel');
   if (expPanel) {
     expPanel.innerHTML = `
@@ -203,7 +245,7 @@
           <div class="form-grid">
             <div class="form-group">
               <label>Company Name *</label>
-              <input type="text" id="expBulkCompany" placeholder="e.g., Juspay, Amazon, Google, TCS" required />
+              <input type="text" id="expBulkCompany" placeholder="Auto-detected on paste (or type e.g. Amazon, Google)" required />
             </div>
             <div class="form-group">
               <label>Default Role</label>
@@ -248,6 +290,21 @@
       </div>
     `;
 
+    document.getElementById('expBulkLinks').addEventListener('input', (e) => {
+      const text = e.target.value;
+      const compInput = document.getElementById('expBulkCompany');
+      if (!compInput.value.trim()) {
+        const detected = detectCompanyFromText(text);
+        if (detected) compInput.value = detected;
+      }
+      const offerSelect = document.getElementById('expBulkOfferType');
+      if (/on-campus/i.test(text) && !/off-campus/i.test(text)) {
+        offerSelect.value = 'On-Campus';
+      } else if (/off-campus/i.test(text)) {
+        offerSelect.value = 'Off-Campus';
+      }
+    });
+
     document.getElementById('expBulkForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const statusEl = document.getElementById('expBulkStatus');
@@ -274,6 +331,7 @@
       statusEl.style.color = 'var(--green)';
       statusEl.textContent = `Saved ${data.links.length} links under https://techupdates.me/experiences/${data.slug}`;
       document.getElementById('expBulkLinks').value = '';
+      document.getElementById('expBulkCompany').value = '';
       loadAdminExp();
     });
   }
