@@ -13,9 +13,9 @@
   <link rel="stylesheet" href="/css/style.css?v=6" />
   <style>
     .hub-wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
-    .hub-top-row { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 16px; margin-bottom: 22px; }
-    .hub-top-row h1 { font-size: 1.9rem; font-weight: 900; color: #0f172a; margin: 0 0 6px; }
-    .hub-top-row p { color: #475569; font-size: 0.96rem; margin: 0; }
+    .hub-hero { margin-bottom: 22px; }
+    .hub-hero h1 { font-size: 1.9rem; font-weight: 900; color: #0f172a; margin: 0 0 8px; }
+    .hub-hero p { color: #475569; font-size: 0.98rem; margin: 0; line-height: 1.6; }
     .hub-search-bar { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; margin-bottom: 22px; }
     .hub-search-bar input { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 14px; font-size: 0.94rem; outline: none; }
     .comp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
@@ -24,13 +24,6 @@
     .comp-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
     .comp-card-logo { width: 40px; height: 40px; border-radius: 9px; border: 1px solid #e2e8f0; object-fit: contain; padding: 4px; background: #f8fafc; }
     .comp-count-pill { display: inline-block; font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #f0fdf4; color: #15803d; margin-top: 8px; }
-
-    /* Submit Link Modal */
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 999; }
-    .modal-box { background: #fff; border-radius: 12px; max-width: 520px; width: 100%; padding: 24px; }
-    .m-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
-    .m-field label { font-size: 0.82rem; font-weight: 700; color: #334155; }
-    .m-field input, .m-field select { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 7px; font-family: inherit; font-size: 0.9rem; }
   </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
 </head>
@@ -52,12 +45,9 @@
   </nav>
 
   <main class="hub-wrap">
-    <div class="hub-top-row">
-      <div>
-        <h1>Company-Wise Interview Experiences</h1>
-        <p>Curated real candidate interview stories gathered from GeeksforGeeks, LeetCode Discuss, Medium, and LinkedIn—grouped by company.</p>
-      </div>
-      <button type="button" id="openShareExpBtn" class="btn-orange" style="border:none; cursor:pointer;">+ Submit Experience Link</button>
+    <div class="hub-hero">
+      <h1>Company-Wise Interview Experiences</h1>
+      <p>Curated real candidate interview stories gathered from GeeksforGeeks, LeetCode Discuss, Medium, and LinkedIn—grouped by company.</p>
     </div>
 
     <div class="hub-search-bar">
@@ -68,46 +58,6 @@
       <!-- SSR_EXP_START --><!-- SSR_EXP_END -->
     </div>
   </main>
-
-  <!-- Student Link Submission Modal -->
-  <div id="shareExpModal" class="modal-backdrop">
-    <div class="modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <h2 style="margin:0; font-size:1.2rem;">Submit an Interview Experience Link</h2>
-        <button type="button" id="closeShareExpBtn" style="background:none; border:none; font-size:1.4rem; cursor:pointer;">&times;</button>
-      </div>
-      <form id="studentExpForm">
-        <div class="m-field">
-          <label>Company Name *</label>
-          <input type="text" id="stCompany" placeholder="e.g., Juspay, Amazon, TCS" required />
-        </div>
-        <div class="m-field">
-          <label>Experience Title *</label>
-          <input type="text" id="stTitle" placeholder="e.g., Juspay SDE Intern Off-Campus Interview Experience (Selected)" required />
-        </div>
-        <div class="m-field">
-          <label>Link to Full Experience (GFG / LeetCode / Medium / LinkedIn / Blog) *</label>
-          <input type="url" id="stUrl" placeholder="https://www.geeksforgeeks.org/..." required />
-        </div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
-          <div class="m-field">
-            <label>Role</label>
-            <input type="text" id="stRole" placeholder="SDE Intern / SDE-1" />
-          </div>
-          <div class="m-field">
-            <label>Verdict</label>
-            <select id="stVerdict">
-              <option value="Selected">Selected</option>
-              <option value="Rejected">Rejected</option>
-              <option value="Pending">Pending</option>
-            </select>
-          </div>
-        </div>
-        <button type="submit" class="btn-orange" style="width:100%; border:none; cursor:pointer;">Submit Link for Review</button>
-        <p id="stSubmitStatus" style="margin-top:10px; font-weight:700; font-size:0.86rem;"></p>
-      </form>
-    </div>
-  </div>
 
   <footer class="footer-blue">
     <img src="/images/logo2.png" alt="TechUpdates" class="footer-logo" />
@@ -126,7 +76,7 @@
   </footer>
 
   <!-- EXP_INITIAL_DATA -->
-  <script src="/js/experiences.js?v=2"></script>
+  <script src="/js/experiences.js?v=3"></script>
   <script src="/js/footer.js?v=1"></script>
 </body>
 </html>

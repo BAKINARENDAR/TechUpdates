@@ -53,37 +53,6 @@
           renderGrid();
         });
     }
-
-    // Modal handlers
-    const modal = document.getElementById('shareExpModal');
-    document.getElementById('openShareExpBtn')?.addEventListener('click', () => (modal.style.display = 'flex'));
-    document.getElementById('closeShareExpBtn')?.addEventListener('click', () => (modal.style.display = 'none'));
-
-    document.getElementById('studentExpForm')?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const statusEl = document.getElementById('stSubmitStatus');
-      statusEl.textContent = 'Submitting...';
-      const res = await fetch('/api/experiences/submit', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          company: document.getElementById('stCompany').value,
-          title: document.getElementById('stTitle').value,
-          url: document.getElementById('stUrl').value,
-          role: document.getElementById('stRole').value,
-          verdict: document.getElementById('stVerdict').value
-        })
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        statusEl.style.color = '#b91c1c';
-        statusEl.textContent = data.message || 'Submission failed';
-        return;
-      }
-      statusEl.style.color = '#15803d';
-      statusEl.textContent = data.message;
-      document.getElementById('studentExpForm').reset();
-    });
   }
 
   // 2. Company Experiences Link Directory (/experiences/:slug)
