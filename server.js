@@ -121,8 +121,8 @@ const renderStaticHtmlWithLinks = async (filePath, res) => {
       Job.find({}, '_id title company location').sort({ _id: -1 }).limit(80).lean(),
       PrepItem.find({}, 'title slug').sort({ order: 1, createdAt: -1 }).limit(80).lean(),
       getPrepCategories(),
-      OAQuestion.find({}, 'title slug company').sort({ createdAt: -1 }).limit(40).lean(),
-      InterviewExperience.find({ status: 'published' }, 'title slug company').sort({ createdAt: -1 }).limit(40).lean()
+      OAQuestion.find({}, 'title slug company').sort({ company: 1 }).limit(60).lean(),
+      InterviewExperience.find({}, 'title slug company links.status').sort({ company: 1 }).limit(60).lean()
     ]);
 
     const jobLinks = jobs
@@ -144,10 +144,11 @@ const renderStaticHtmlWithLinks = async (filePath, res) => {
       .join('');
 
     const oaLinks = oaItems
-      .map((o) => `<li><a href="/oa/${escapeHtml(o.slug)}">${escapeHtml(o.company)} OA: ${escapeHtml(applyDynamicYear(o.title))}</a></li>`)
+      .map((o) => `<li><a href="/oa/${escapeHtml(o.slug)}">${escapeHtml(applyDynamicYear(o.title))}</a></li>`)
       .join('');
 
     const expLinks = expItems
+      .filter((e) => Array.isArray(e.links) && e.links.some((l) => l.status !== 'pending'))
       .map((e) => `<li><a href="/experiences/${escapeHtml(e.slug)}">${escapeHtml(applyDynamicYear(e.title))}</a></li>`)
       .join('');
 
@@ -155,8 +156,8 @@ const renderStaticHtmlWithLinks = async (filePath, res) => {
 <nav aria-label="Site Directory" style="max-width:1120px;margin:24px auto;padding:18px 20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:0.9rem;">
   <strong style="display:block;margin-bottom:8px;color:#0f172a;">Latest Verified Jobs, DSA Sheets, OA Questions &amp; Interview Experiences</strong>
   <ul style="margin:0 0 10px 18px;columns:2;column-gap:24px;line-height:1.7;">
-    <li><a href="/oa">Company Online Assessment (OA) Questions</a></li>
-    <li><a href="/experiences">Real Candidate Interview Experiences</a></li>
+    <li><a href="/oa">Company-Wise Online Assessment (OA) Questions</a></li>
+    <li><a href="/experiences">Company-Wise Interview Experiences</a></li>
     ${catLinks}
     ${prepLinks}
     ${oaLinks}
@@ -425,8 +426,8 @@ const renderJobPage = async (req, res, job) => {
             )
             .join('')}
           <li><a href="/prep" style="color:#1d5ba7;">Company Wise DSA &amp; Interview Prep Hub</a></li>
-          <li><a href="/oa" style="color:#1d5ba7;">Online Assessment (OA) Questions</a></li>
-          <li><a href="/experiences" style="color:#1d5ba7;">Candidate Interview Experiences</a></li>
+          <li><a href="/oa" style="color:#1d5ba7;">Company-Wise Online Assessment (OA) Questions</a></li>
+          <li><a href="/experiences" style="color:#1d5ba7;">Company-Wise Interview Experiences</a></li>
         </ul>
       </div>`
     : '';
@@ -587,16 +588,18 @@ app.get('/llms.txt', async (req, res) => {
     const [cats, items, oaItems, expItems] = await Promise.all([
       getPrepCategories(),
       PrepItem.find({}, 'title slug category').sort({ order: 1, createdAt: -1 }).limit(120).lean(),
-      OAQuestion.find({}, 'title slug company').sort({ createdAt: -1 }).limit(60).lean(),
-      InterviewExperience.find({ status: 'published' }, 'title slug company').sort({ createdAt: -1 }).limit(60).lean()
+      OAQuestion.find({}, 'title slug company').sort({ company: 1 }).limit(100).lean(),
+      InterviewExperience.find({}, 'title slug company links.status').sort({ company: 1 }).limit(100).lean()
     ]);
 
     const catLines = cats.map(
       (c) => `- [${c.name}](${BASE_URL}${c.slug === 'company-dsa' ? '/prep' : `/prep?category=${c.slug}`})`
     );
     const itemLines = items.map((i) => `- [${applyDynamicYear(i.title)}](${BASE_URL}/prep/${i.slug})`);
-    const oaLines = oaItems.map((o) => `- [${o.company}: ${applyDynamicYear(o.title)}](${BASE_URL}/oa/${o.slug})`);
-    const expLines = expItems.map((e) => `- [${applyDynamicYear(e.title)}](${BASE_URL}/experiences/${e.slug})`);
+    const oaLines = oaItems.map((o) => `- [${applyDynamicYear(o.title)}](${BASE_URL}/oa/${o.slug})`);
+    const expLines = expItems
+      .filter((e) => Array.isArray(e.links) && e.links.some((l) => l.status !== 'pending'))
+      .map((e) => `- [${applyDynamicYear(e.title)}](${BASE_URL}/experiences/${e.slug})`);
 
     const body = [
       '# TechUpdates',
@@ -606,8 +609,8 @@ app.get('/llms.txt', async (req, res) => {
       `- [Home](${BASE_URL}/)`,
       `- [Live Tech Jobs](${BASE_URL}/jobs.html)`,
       `- [Prep & DSA Hub](${BASE_URL}/prep)`,
-      `- [Online Assessment Questions](${BASE_URL}/oa)`,
-      `- [Interview Experiences](${BASE_URL}/experiences)`,
+      `- [Company-Wise Online Assessment Questions](${BASE_URL}/oa)`,
+      `- [Company-Wise Interview Experiences](${BASE_URL}/experiences)`,
       '',
       '## Prep Categories',
       ...catLines,
@@ -649,8 +652,8 @@ app.get('/sitemap.xml', async (req, res) => {
       Job.find({}, '_id title company updatedAt createdAt').sort({ _id: -1 }).limit(35000).lean(),
       PrepItem.find({}, 'slug updatedAt createdAt').sort({ order: 1, _id: -1 }).limit(9000).lean(),
       PrepCategory.find({}, 'slug updatedAt').sort({ order: 1, createdAt: 1 }).lean(),
-      OAQuestion.find({}, 'slug updatedAt createdAt').sort({ _id: -1 }).limit(3000).lean(),
-      InterviewExperience.find({ status: 'published' }, 'slug updatedAt createdAt').sort({ _id: -1 }).limit(3000).lean()
+      OAQuestion.find({}, 'slug updatedAt createdAt').sort({ company: 1 }).limit(3000).lean(),
+      InterviewExperience.find({}, 'slug links.status updatedAt createdAt').sort({ company: 1 }).limit(3000).lean()
     ]);
 
     const formatUrlEntry = (locUrl, rawDate) => {
@@ -678,9 +681,9 @@ app.get('/sitemap.xml', async (req, res) => {
       formatUrlEntry(`${BASE_URL}/oa/${oa.slug}`, oa.updatedAt || oa.createdAt)
     );
 
-    const expUrls = expItems.map((exp) =>
-      formatUrlEntry(`${BASE_URL}/experiences/${exp.slug}`, exp.updatedAt || exp.createdAt)
-    );
+    const expUrls = expItems
+      .filter((exp) => Array.isArray(exp.links) && exp.links.some((l) => l.status !== 'pending'))
+      .map((exp) => formatUrlEntry(`${BASE_URL}/experiences/${exp.slug}`, exp.updatedAt || exp.createdAt));
 
     const jobUrls = jobs.map((job) => {
       const rawDate =
@@ -924,23 +927,29 @@ app.get('/prep/:slug', async (req, res) => {
   }
 });
 
-// Online Assessment (OA) Questions Hub & Detail Routes
+// Company-Wise Online Assessment (OA) Questions Hub & Detail Routes
 app.get('/oa', async (req, res) => {
   try {
     const templatePath = path.join(__dirname, 'public', 'oa.html');
     const [rawHtml, items] = await Promise.all([
       fs.promises.readFile(templatePath, 'utf8'),
-      OAQuestion.find({}, 'title slug company examName batch topic difficulty logoUrl views createdAt')
-        .sort({ createdAt: -1 })
-        .limit(300)
+      OAQuestion.find({}, 'company slug title summary logoUrl links views updatedAt')
+        .sort({ company: 1 })
+        .limit(500)
         .lean()
     ]);
 
-    const formatted = items.map((o) => ({ ...o, title: applyDynamicYear(o.title) }));
+    const formatted = items.map((o) => ({
+      ...o,
+      title: applyDynamicYear(o.title),
+      summary: applyDynamicYear(o.summary),
+      questionCount: Array.isArray(o.links) ? o.links.length : 0
+    }));
+
     const ssrLinks = formatted
       .map(
         (o) =>
-          `<a href="/oa/${escapeHtml(o.slug)}" class="prep-card"><h3>${escapeHtml(o.company)} — ${escapeHtml(o.title)}</h3><p>${escapeHtml(o.examName)} &bull; ${escapeHtml(o.topic)}</p></a>`
+          `<a href="/oa/${escapeHtml(o.slug)}" class="comp-card"><h3>${escapeHtml(o.company)} OA Questions (${o.questionCount})</h3><p>${escapeHtml(o.summary || '')}</p></a>`
       )
       .join('');
 
@@ -975,8 +984,12 @@ app.get('/oa/:slug', async (req, res) => {
     }
 
     const dynamicTitle = applyDynamicYear(item.title);
-    const pageTitle = `${item.company} OA Question: ${dynamicTitle} | TechUpdates`;
-    const metaDesc = `${item.company} (${item.examName}) Online Assessment coding question: ${dynamicTitle}. Read problem statement, approach, and ${item.language} solution.`.slice(0, 158);
+    const dynamicSummary = applyDynamicYear(item.summary || '');
+    const pageTitle = `${dynamicTitle} | TechUpdates`;
+    const metaDesc = (
+      dynamicSummary ||
+      `Curated ${item.company} Online Assessment (OA) coding questions gathered from LeetCode, GeeksforGeeks, and real placement drives.`
+    ).slice(0, 158);
     const canonicalUrl = `${BASE_URL}/oa/${item.slug}`;
 
     const seoTags = `
@@ -987,8 +1000,13 @@ app.get('/oa/:slug', async (req, res) => {
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
 </head>`;
 
-    const ssrArticle = `<article><h1>${escapeHtml(item.company)} — ${escapeHtml(dynamicTitle)}</h1><p>${escapeHtml(item.statement)}</p></article>`;
-    const hydrated = { ...item, title: dynamicTitle };
+    const ssrList = Array.isArray(item.links)
+      ? `<ul>${item.links
+          .map((l) => `<li><a href="${escapeHtml(l.url)}" rel="noopener noreferrer">${escapeHtml(l.title)}</a> (${escapeHtml(l.source || 'External')})</li>`)
+          .join('')}</ul>`
+      : '';
+    const ssrArticle = `<article><h1>${escapeHtml(dynamicTitle)}</h1><p>${escapeHtml(dynamicSummary)}</p>${ssrList}</article>`;
+    const hydrated = { ...item, title: dynamicTitle, summary: dynamicSummary };
 
     const html = rawHtml
       .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)
@@ -1005,26 +1023,39 @@ app.get('/oa/:slug', async (req, res) => {
   }
 });
 
-// Interview Experiences Hub & Detail Routes
+// Company-Wise Interview Experiences Hub & Detail Routes
 app.get('/experiences', async (req, res) => {
   try {
     const templatePath = path.join(__dirname, 'public', 'experiences.html');
     const [rawHtml, items] = await Promise.all([
       fs.promises.readFile(templatePath, 'utf8'),
-      InterviewExperience.find(
-        { status: 'published' },
-        'title slug company role verdict offerType batch ctcOrStipend candidateName logoUrl summary rounds views createdAt'
-      )
-        .sort({ createdAt: -1 })
-        .limit(300)
+      InterviewExperience.find({}, 'company slug title summary logoUrl links views updatedAt')
+        .sort({ company: 1 })
+        .limit(500)
         .lean()
     ]);
 
-    const formatted = items.map((e) => ({ ...e, title: applyDynamicYear(e.title) }));
+    const formatted = items
+      .map((e) => {
+        const pubLinks = (e.links || []).filter((l) => l.status !== 'pending');
+        return {
+          _id: e._id,
+          company: e.company,
+          slug: e.slug,
+          title: applyDynamicYear(e.title),
+          summary: applyDynamicYear(e.summary),
+          logoUrl: e.logoUrl,
+          views: e.views || 0,
+          experienceCount: pubLinks.length,
+          links: pubLinks
+        };
+      })
+      .filter((e) => e.experienceCount > 0);
+
     const ssrLinks = formatted
       .map(
         (e) =>
-          `<a href="/experiences/${escapeHtml(e.slug)}" class="prep-card"><h3>${escapeHtml(e.title)}</h3><p>${escapeHtml(e.summary || '')}</p></a>`
+          `<a href="/experiences/${escapeHtml(e.slug)}" class="comp-card"><h3>${escapeHtml(e.company)} Interview Experiences (${e.experienceCount})</h3><p>${escapeHtml(e.summary || '')}</p></a>`
       )
       .join('');
 
@@ -1048,11 +1079,7 @@ app.get('/experiences/:slug', async (req, res) => {
     const templatePath = path.join(__dirname, 'public', 'experiences-detail.html');
     const [rawHtml, item] = await Promise.all([
       fs.promises.readFile(templatePath, 'utf8'),
-      InterviewExperience.findOneAndUpdate(
-        { slug, status: 'published' },
-        { $inc: { views: 1 } },
-        { returnDocument: 'after' }
-      ).lean()
+      InterviewExperience.findOneAndUpdate({ slug }, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean()
     ]);
 
     if (!item) {
@@ -1062,11 +1089,13 @@ app.get('/experiences/:slug', async (req, res) => {
       return res.status(404).set('Cache-Control', 'no-cache').send(notFoundHtml);
     }
 
+    const publishedLinks = (item.links || []).filter((l) => l.status !== 'pending');
     const dynamicTitle = applyDynamicYear(item.title);
+    const dynamicSummary = applyDynamicYear(item.summary || '');
     const pageTitle = `${dynamicTitle} | TechUpdates`;
     const metaDesc = (
-      item.summary ||
-      `Read real ${item.company} ${item.role} interview experience (${item.verdict}), round-by-round questions asked, and preparation tips on TechUpdates.`
+      dynamicSummary ||
+      `Curated ${item.company} interview experiences gathered from GeeksforGeeks, LeetCode Discuss, Medium, and verified candidates.`
     ).slice(0, 158);
     const canonicalUrl = `${BASE_URL}/experiences/${item.slug}`;
 
@@ -1078,13 +1107,13 @@ app.get('/experiences/:slug', async (req, res) => {
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
 </head>`;
 
-    const ssrRounds = Array.isArray(item.rounds)
-      ? item.rounds
-          .map((r) => `<h2>${escapeHtml(r.roundName)}</h2><p>${escapeHtml(r.details)}</p>`)
-          .join('')
+    const ssrList = publishedLinks.length
+      ? `<ul>${publishedLinks
+          .map((l) => `<li><a href="${escapeHtml(l.url)}" rel="noopener noreferrer">${escapeHtml(l.title)}</a> (${escapeHtml(l.source || 'External')})</li>`)
+          .join('')}</ul>`
       : '';
-    const ssrArticle = `<article><h1>${escapeHtml(dynamicTitle)}</h1>${ssrRounds}</article>`;
-    const hydrated = { ...item, title: dynamicTitle };
+    const ssrArticle = `<article><h1>${escapeHtml(dynamicTitle)}</h1><p>${escapeHtml(dynamicSummary)}</p>${ssrList}</article>`;
+    const hydrated = { ...item, title: dynamicTitle, summary: dynamicSummary, links: publishedLinks };
 
     const html = rawHtml
       .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)

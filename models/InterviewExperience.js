@@ -1,19 +1,10 @@
 const mongoose = require('mongoose');
 
-const roundSchema = new mongoose.Schema(
+const expLinkSchema = new mongoose.Schema(
   {
-    roundName: { type: String, required: true, trim: true }, // e.g., Round 1: Online Assessment
-    details: { type: String, required: true, maxlength: 5000 }
-  },
-  { _id: false }
-);
-
-const interviewExperienceSchema = new mongoose.Schema(
-  {
-    title: { type: String, required: true, trim: true, maxlength: 180 },
-    slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
-    company: { type: String, required: true, trim: true, index: true },
-    role: { type: String, required: true, trim: true }, // e.g., SDE-1, SDE Intern, GET
+    title: { type: String, required: true, trim: true, maxlength: 220 },
+    url: { type: String, required: true, trim: true, maxlength: 500 },
+    role: { type: String, default: 'SDE / Intern', trim: true, maxlength: 100 },
     verdict: {
       type: String,
       enum: ['Selected', 'Rejected', 'Pending'],
@@ -24,19 +15,25 @@ const interviewExperienceSchema = new mongoose.Schema(
       enum: ['Off-Campus', 'On-Campus', 'Referral'],
       default: 'Off-Campus'
     },
-    batch: { type: String, default: '2026', trim: true },
-    ctcOrStipend: { type: String, default: '', trim: true },
-    candidateName: { type: String, default: 'Anonymous Candidate', trim: true },
-    logoUrl: { type: String, default: '', trim: true },
-    summary: { type: String, default: '', maxlength: 600 },
-    rounds: { type: [roundSchema], default: [] },
-    tips: { type: String, default: '', maxlength: 3000 },
+    batch: { type: String, default: '2026', trim: true, maxlength: 40 },
+    source: { type: String, default: 'GeeksforGeeks', trim: true, maxlength: 60 },
     status: {
       type: String,
       enum: ['published', 'pending'],
-      default: 'published',
-      index: true
-    },
+      default: 'published'
+    }
+  },
+  { _id: true }
+);
+
+const interviewExperienceSchema = new mongoose.Schema(
+  {
+    company: { type: String, required: true, trim: true, unique: true },
+    slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
+    title: { type: String, required: true, trim: true, maxlength: 180 },
+    summary: { type: String, default: '', trim: true, maxlength: 400 },
+    logoUrl: { type: String, default: '', trim: true },
+    links: { type: [expLinkSchema], default: [] },
     views: { type: Number, default: 0 }
   },
   { timestamps: true }

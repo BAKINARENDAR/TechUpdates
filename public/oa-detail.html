@@ -3,22 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Online Assessment Question | TechUpdates</title>
+  <title>Company OA Questions | TechUpdates</title>
   <link rel="icon" type="image/png" href="/images/logo2.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=6" />
   <style>
-    .detail-wrap { max-width: 920px; margin: 0 auto; padding: 28px 20px 64px; }
+    .sheet-wrap { max-width: 980px; margin: 0 auto; padding: 28px 20px 64px; }
     .back-link { display: inline-block; color: #1d5ba7; font-weight: 700; text-decoration: none; margin-bottom: 16px; }
-    .oa-box { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 26px; }
-    .oa-meta-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 20px; }
-    .oa-tag { font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 6px; background: #eff6ff; color: #1d5ba7; }
-    .oa-sec-title { font-size: 1.08rem; font-weight: 800; color: #0f172a; margin: 22px 0 8px; border-bottom: 1px solid #f1f5f9; padding-bottom: 6px; }
-    .oa-pre { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; white-space: pre-wrap; font-family: 'Roboto', sans-serif; line-height: 1.65; color: #1e293b; }
-    .oa-code { background: #0f172a; color: #f8fafc; border-radius: 8px; padding: 16px; overflow-x: auto; font-family: monospace; font-size: 0.9rem; line-height: 1.55; position: relative; }
-    .copy-code-btn { float: right; background: #1e293b; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 5px 10px; font-size: 0.78rem; cursor: pointer; }
+    .sheet-header { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 22px; margin-bottom: 18px; display: flex; align-items: center; gap: 16px; }
+    .sheet-logo { width: 52px; height: 52px; border-radius: 10px; border: 1px solid #e2e8f0; object-fit: contain; padding: 5px; background: #f8fafc; }
+    .filter-row { display: flex; gap: 10px; flex-wrap: wrap; background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 12px 16px; margin-bottom: 16px; }
+    .filter-row input, .filter-row select { padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 0.9rem; outline: none; }
+    .filter-row input { flex: 1; min-width: 200px; }
+    .q-row { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 14px 18px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .q-row:hover { border-color: #1d5ba7; }
+    .q-badges { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+    .q-tag { font-size: 0.74rem; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #334155; }
+    .q-tag.src { background: #eff6ff; color: #1d5ba7; }
+    .q-tag.easy { background: #dcfce7; color: #15803d; }
+    .q-tag.medium { background: #fef3c7; color: #b45309; }
+    .q-tag.hard { background: #fee2e2; color: #b91c1c; }
+    .btn-solve { background: #1d5ba7; color: #fff; text-decoration: none; font-weight: 700; font-size: 0.84rem; padding: 8px 14px; border-radius: 7px; white-space: nowrap; }
+    .btn-solve:hover { background: #164886; }
   </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
 </head>
@@ -37,9 +45,9 @@
     </div>
   </nav>
 
-  <main class="detail-wrap">
-    <a href="/oa" class="back-link">&larr; Back to All OA Questions</a>
-    <div id="oaDetailContainer" class="oa-box">
+  <main class="sheet-wrap">
+    <a href="/oa" class="back-link">&larr; All Companies (OA Questions)</a>
+    <div id="oaDetailContainer">
       <!-- SSR_OA_DETAIL_START --><!-- SSR_OA_DETAIL_END -->
     </div>
   </main>
@@ -58,6 +66,6 @@
   </footer>
 
   <!-- OA_DETAIL_DATA -->
-  <script src="/js/oa.js?v=1"></script>
+  <script src="/js/oa.js?v=2"></script>
 </body>
 </html>

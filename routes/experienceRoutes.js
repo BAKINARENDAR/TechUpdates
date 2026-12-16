@@ -13,15 +13,8 @@ const verifyAdmin = (req, res, next) => {
   next();
 };
 
-const makeSlug = (company, role) => {
-  const base = `${company || ''} ${role || ''} interview experience`
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 75);
-  const suffix = Math.random().toString(36).slice(2, 6);
-  return `${base || 'interview-experience'}-${suffix}`;
-};
+const makeCompanySlug = (company) =>
+  `${String(company || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}-interview-experiences`;
 
 const resolveFavicon = (company, providedUrl) => {
   const cleanUrl = String(providedUrl || '').trim();
@@ -30,196 +23,213 @@ const resolveFavicon = (company, providedUrl) => {
       ? cleanUrl
       : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(cleanUrl)}&sz=128`;
   }
-  const domainGuess = String(company || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, '');
-  return domainGuess
-    ? `https://www.google.com/s2/favicons?domain=${domainGuess}.com&sz=128`
-    : '';
+  const domainGuess = String(company || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return domainGuess ? `https://www.google.com/s2/favicons?domain=${domainGuess}.com&sz=128` : '';
 };
 
-const containsBase64 = (obj) => JSON.stringify(obj || {}).includes('data:image/');
+const detectSource = (url) => {
+  const u = String(url || '').toLowerCase();
+  if (u.includes('geeksforgeeks.org')) return 'GeeksforGeeks';
+  if (u.includes('leetcode.com')) return 'LeetCode Discuss';
+  if (u.includes('medium.com')) return 'Medium';
+  if (u.includes('linkedin.com')) return 'LinkedIn';
+  if (u.includes('reddit.com')) return 'Reddit';
+  if (u.includes('github.com')) return 'GitHub';
+  if (u.includes('takeuforward.org')) return 'TakeUforward';
+  if (u.includes('naukri.com') || u.includes('codingninjas.com')) return 'Code360';
+  if (u.includes('glassdoor.')) return 'Glassdoor';
+  if (u.includes('ambitionbox.com')) return 'AmbitionBox';
+  return 'External Blog';
+};
 
-// Public: Published experiences only
+// Public: List all Company Experience Hubs (only published links counted/shown)
 router.get('/', async (req, res) => {
   try {
-    const items = await InterviewExperience.find(
-      { status: 'published' },
-      'title slug company role verdict offerType batch ctcOrStipend candidateName logoUrl summary rounds views createdAt'
-    )
-      .sort({ createdAt: -1 })
+    const items = await InterviewExperience.find({}, 'company slug title summary logoUrl links views updatedAt')
+      .sort({ company: 1 })
       .limit(500)
       .lean();
-    res.json(items);
+
+    const formatted = items
+      .map((item) => {
+        const pubLinks = (item.links || []).filter((l) => l.status !== 'pending');
+        return {
+          _id: item._id,
+          company: item.company,
+          slug: item.slug,
+          title: item.title,
+          summary: item.summary,
+          logoUrl: item.logoUrl,
+          views: item.views || 0,
+          experienceCount: pubLinks.length,
+          links: pubLinks
+        };
+      })
+      .filter((item) => item.experienceCount > 0);
+
+    res.json(formatted);
   } catch (err) {
     console.error('GET /api/experiences error:', err);
     res.status(500).json({ message: 'Failed to load interview experiences' });
   }
 });
 
-// Admin: All experiences (including pending community submissions)
+// Admin: All Company Hubs (including pending community link submissions)
 router.get('/admin/all', verifyAdmin, async (req, res) => {
   try {
-    const items = await InterviewExperience.find({}).sort({ status: -1, createdAt: -1 }).limit(500).lean();
+    const items = await InterviewExperience.find({}).sort({ updatedAt: -1 }).limit(500).lean();
     res.json(items);
   } catch (err) {
     res.status(500).json({ message: 'Failed to load admin experiences' });
   }
 });
 
-// Public: Single published experience
+// Public: Single Company Experience Hub
 router.get('/:slug', async (req, res) => {
   try {
-    const item = await InterviewExperience.findOne({
-      slug: req.params.slug.toLowerCase(),
-      status: 'published'
-    }).lean();
-    if (!item) return res.status(404).json({ message: 'Interview experience not found' });
+    const item = await InterviewExperience.findOne({ slug: req.params.slug.toLowerCase() }).lean();
+    if (!item) return res.status(404).json({ message: 'Company interview experiences not found' });
+    item.links = (item.links || []).filter((l) => l.status !== 'pending');
     res.json(item);
   } catch (err) {
-    res.status(500).json({ message: 'Error fetching interview experience' });
+    res.status(500).json({ message: 'Error loading company experiences' });
   }
 });
 
-// Public Student Submission -> saves as 'pending' for Admin review
+// Public Student Submission: Submit an Interview Experience Link (lands as pending)
 router.post('/submit', async (req, res) => {
   try {
-    if (containsBase64(req.body)) {
-      return res.status(400).json({ message: 'Please submit text only without embedded images.' });
-    }
-    const { company, role, verdict, offerType, batch, ctcOrStipend, candidateName, rounds, tips } = req.body;
-    if (!company || !role || !Array.isArray(rounds) || !rounds.length) {
-      return res.status(400).json({ message: 'Company, Role, and at least one interview round are required.' });
+    const { company, title, url, role, verdict, offerType, batch } = req.body;
+    if (!company || !url || !/^https?:\/\//i.test(url.trim())) {
+      return res.status(400).json({ message: 'Company name and a valid http/https link are required.' });
     }
 
-    const cleanRounds = rounds
-      .filter((r) => r && r.roundName && r.details)
-      .slice(0, 8)
-      .map((r) => ({
-        roundName: String(r.roundName).trim().slice(0, 100),
-        details: String(r.details).trim().slice(0, 4500)
-      }));
-
-    if (!cleanRounds.length) {
-      return res.status(400).json({ message: 'Please fill in round details.' });
-    }
-
-    const title = `${company.trim()} ${role.trim()} Interview Experience (${verdict || 'Selected'})`;
-    const summary = cleanRounds[0].details.replace(/\s+/g, ' ').slice(0, 220);
-
-    await InterviewExperience.create({
-      title,
-      slug: makeSlug(company, role),
-      company: company.trim(),
-      role: role.trim(),
+    const slug = makeCompanySlug(company);
+    const newEntry = {
+      title: String(title || `${company.trim()} ${role || 'SDE'} Interview Experience`).trim().slice(0, 220),
+      url: String(url).trim().slice(0, 500),
+      role: String(role || 'SDE / Intern').trim().slice(0, 100),
       verdict: ['Selected', 'Rejected', 'Pending'].includes(verdict) ? verdict : 'Selected',
       offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(offerType) ? offerType : 'Off-Campus',
-      batch: String(batch || '2026').trim(),
-      ctcOrStipend: String(ctcOrStipend || '').trim(),
-      candidateName: String(candidateName || 'Anonymous Candidate').trim() || 'Anonymous Candidate',
-      logoUrl: resolveFavicon(company, ''),
-      summary,
-      rounds: cleanRounds,
-      tips: String(tips || '').trim().slice(0, 2500),
+      batch: String(batch || '2026').trim().slice(0, 40),
+      source: detectSource(url),
       status: 'pending'
-    });
+    };
+
+    const existing = await InterviewExperience.findOne({ slug });
+    if (existing) {
+      existing.links.push(newEntry);
+      await existing.save();
+    } else {
+      await InterviewExperience.create({
+        company: company.trim(),
+        slug,
+        title: `${company.trim()} Interview Experiences (2026-27)`,
+        summary: `Curated ${company.trim()} interview experiences gathered from verified candidate write-ups.`,
+        logoUrl: resolveFavicon(company, ''),
+        links: [newEntry]
+      });
+    }
 
     res.status(201).json({
       success: true,
-      message: 'Thank you! Your experience has been submitted and will go live after admin verification.'
+      message: 'Submitted! Your link will appear on the company page after quick admin verification.'
     });
   } catch (err) {
     console.error('POST /api/experiences/submit error:', err);
-    res.status(500).json({ message: 'Failed to submit experience' });
+    res.status(500).json({ message: 'Failed to submit link' });
   }
 });
 
-// Admin: Create directly as 'published'
+// Admin: Create or Append Experience Links to a Company Hub
 router.post('/', verifyAdmin, async (req, res) => {
   try {
-    if (containsBase64(req.body)) {
-      return res.status(400).json({ message: 'Base64 images are blocked to save MongoDB storage.' });
-    }
-    const {
-      title,
-      company,
-      role,
-      verdict,
-      offerType,
-      batch,
-      ctcOrStipend,
-      candidateName,
-      logoUrl,
-      summary,
-      rounds,
-      tips
-    } = req.body;
-
-    if (!company || !role) {
-      return res.status(400).json({ message: 'Company and Role are required.' });
+    const { company, title, summary, logoUrl, links, replaceAll } = req.body;
+    if (!company || !Array.isArray(links) || !links.length) {
+      return res.status(400).json({ message: 'Company name and at least one experience link are required.' });
     }
 
-    const cleanRounds = Array.isArray(rounds)
-      ? rounds.filter((r) => r && r.roundName && r.details)
-      : [];
+    const cleanLinks = links
+      .filter((l) => l && l.url && /^https?:\/\//i.test(l.url.trim()))
+      .map((l) => ({
+        title: String(l.title || `${company.trim()} Interview Experience`).trim().slice(0, 220),
+        url: String(l.url).trim().slice(0, 500),
+        role: String(l.role || 'SDE / Intern').trim().slice(0, 100),
+        verdict: ['Selected', 'Rejected', 'Pending'].includes(l.verdict) ? l.verdict : 'Selected',
+        offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(l.offerType) ? l.offerType : 'Off-Campus',
+        batch: String(l.batch || '2026').trim().slice(0, 40),
+        source: String(l.source || detectSource(l.url)).trim(),
+        status: 'published'
+      }));
 
-    const finalTitle =
-      String(title || '').trim() ||
-      `${company.trim()} ${role.trim()} Interview Experience (${verdict || 'Selected'})`;
+    if (!cleanLinks.length) {
+      return res.status(400).json({ message: 'Please provide valid http/https links.' });
+    }
 
-    const doc = await InterviewExperience.create({
-      title: finalTitle,
-      slug: makeSlug(company, role),
+    const slug = makeCompanySlug(company);
+    const existing = await InterviewExperience.findOne({ slug });
+
+    if (existing) {
+      if (title) existing.title = title.trim();
+      if (summary !== undefined) existing.summary = summary.trim();
+      if (logoUrl) existing.logoUrl = resolveFavicon(company, logoUrl);
+
+      if (replaceAll) {
+        existing.links = cleanLinks;
+      } else {
+        const seenUrls = new Set(existing.links.map((x) => x.url.toLowerCase()));
+        cleanLinks.forEach((nl) => {
+          if (!seenUrls.has(nl.url.toLowerCase())) {
+            existing.links.push(nl);
+            seenUrls.add(nl.url.toLowerCase());
+          }
+        });
+      }
+      await existing.save();
+      return res.json(existing);
+    }
+
+    const created = await InterviewExperience.create({
       company: company.trim(),
-      role: role.trim(),
-      verdict: ['Selected', 'Rejected', 'Pending'].includes(verdict) ? verdict : 'Selected',
-      offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(offerType) ? offerType : 'Off-Campus',
-      batch: String(batch || '2026').trim(),
-      ctcOrStipend: String(ctcOrStipend || '').trim(),
-      candidateName: String(candidateName || 'Anonymous Candidate').trim() || 'Anonymous Candidate',
-      logoUrl: resolveFavicon(company, logoUrl),
+      slug,
+      title: String(title || `${company.trim()} Interview Experiences (2026-27)`).trim(),
       summary:
         String(summary || '').trim() ||
-        (cleanRounds[0] ? cleanRounds[0].details.replace(/\s+/g, ' ').slice(0, 220) : ''),
-      rounds: cleanRounds,
-      tips: String(tips || '').trim(),
-      status: 'published'
+        `Curated ${company.trim()} interview experiences gathered across GeeksforGeeks, LeetCode Discuss, Medium, and verified candidates.`,
+      logoUrl: resolveFavicon(company, logoUrl),
+      links: cleanLinks
     });
 
-    res.status(201).json(doc);
+    res.status(201).json(created);
   } catch (err) {
     console.error('POST /api/experiences error:', err);
-    res.status(500).json({ message: err.message || 'Failed to publish interview experience' });
+    res.status(500).json({ message: err.message || 'Failed to save experience links' });
   }
 });
 
-// Admin: Update / Approve pending experience
-router.put('/:id', verifyAdmin, async (req, res) => {
+// Admin: Approve a single pending link inside a company hub
+router.patch('/:id/approve/:linkId', verifyAdmin, async (req, res) => {
   try {
-    if (containsBase64(req.body)) {
-      return res.status(400).json({ message: 'Base64 images are blocked to save MongoDB storage.' });
+    const doc = await InterviewExperience.findById(req.params.id);
+    if (!doc) return res.status(404).json({ message: 'Company hub not found' });
+    const sub = doc.links.id(req.params.linkId);
+    if (sub) {
+      sub.status = 'published';
+      await doc.save();
     }
-    const updates = { ...req.body };
-    delete updates.adminPassword;
-    delete updates.slug;
-    if (updates.company || updates.logoUrl !== undefined) {
-      updates.logoUrl = resolveFavicon(updates.company, updates.logoUrl);
-    }
-    const updated = await InterviewExperience.findByIdAndUpdate(req.params.id, updates, { new: true }).lean();
-    if (!updated) return res.status(404).json({ message: 'Experience not found' });
-    res.json(updated);
+    res.json(doc);
   } catch (err) {
-    res.status(500).json({ message: 'Failed to update experience' });
+    res.status(500).json({ message: 'Failed to approve link' });
   }
 });
 
-// Admin: Delete experience
+// Admin: Delete entire Company Experience Hub
 router.delete('/:id', verifyAdmin, async (req, res) => {
   try {
     await InterviewExperience.findByIdAndDelete(req.params.id);
     res.json({ success: true });
   } catch (err) {
-    res.status(500).json({ message: 'Failed to delete experience' });
+    res.status(500).json({ message: 'Failed to delete experience hub' });
   }
 });
 

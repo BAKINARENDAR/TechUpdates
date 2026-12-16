@@ -6,110 +6,126 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
 
-  // Hub Page Renderer (/oa)
+  // 1. Company Grid (/oa)
   const grid = document.getElementById('oaPublicGrid');
   if (grid) {
-    let items = (window.__OA_INITIAL_DATA__ && window.__OA_INITIAL_DATA__.items) || [];
+    let companies = (window.__OA_INITIAL_DATA__ && window.__OA_INITIAL_DATA__.items) || [];
 
-    const render = () => {
-      const q = (document.getElementById('oaPublicSearch')?.value || '').toLowerCase();
-      const diff = document.getElementById('oaDiffFilter')?.value || 'all';
-      const filtered = items.filter((item) => {
-        const matchDiff = diff === 'all' || item.difficulty === diff;
-        const matchText =
-          !q ||
-          (item.company || '').toLowerCase().includes(q) ||
-          (item.title || '').toLowerCase().includes(q) ||
-          (item.examName || '').toLowerCase().includes(q) ||
-          (item.topic || '').toLowerCase().includes(q);
-        return matchDiff && matchText;
-      });
-
+    const renderGrid = () => {
+      const q = (document.getElementById('oaCompanySearch')?.value || '').toLowerCase();
+      const filtered = companies.filter(
+        (c) => !q || (c.company || '').toLowerCase().includes(q) || (c.title || '').toLowerCase().includes(q)
+      );
       if (!filtered.length) {
-        grid.innerHTML = '<p style="color:#64748b;">No Online Assessment questions found matching your filter.</p>';
+        grid.innerHTML = '<p style="color:#64748b;">No companies added yet. Add company OA links from Admin Workspace.</p>';
         return;
       }
-
       grid.innerHTML = filtered
-        .map(
-          (item) => `
-        <a href="/oa/${esc(item.slug)}" class="oa-card">
-          <div>
-            <div class="oa-card-top">
-              ${item.logoUrl ? `<img src="${esc(item.logoUrl)}" alt="${esc(item.company)}" class="oa-card-logo" />` : ''}
-              <div>
-                <div style="font-size:0.82rem; font-weight:700; color:#1d5ba7;">${esc(item.company)}</div>
-                <div style="font-size:0.78rem; color:#64748b;">${esc(item.examName || 'Online Assessment')}</div>
+        .map((c) => {
+          const count = c.questionCount ?? (Array.isArray(c.links) ? c.links.length : 0);
+          return `
+          <a href="/oa/${esc(c.slug)}" class="comp-card">
+            <div>
+              <div class="comp-card-head">
+                ${c.logoUrl ? `<img src="${esc(c.logoUrl)}" alt="${esc(c.company)}" class="comp-card-logo" />` : ''}
+                <div>
+                  <strong style="font-size:1.1rem; color:#0f172a; display:block;">${esc(c.company)}</strong>
+                  <span style="font-size:0.8rem; color:#64748b;">Online Assessment Sheet</span>
+                </div>
               </div>
+              <p style="font-size:0.85rem; color:#475569; margin:0; line-height:1.5;">${esc(c.summary || '')}</p>
             </div>
-            <h3 style="font-size:1.05rem; margin:0 0 8px; color:#0f172a;">${esc(item.title)}</h3>
-          </div>
-          <div class="oa-badges">
-            <span class="oa-badge ${(item.difficulty || 'medium').toLowerCase()}">${esc(item.difficulty || 'Medium')}</span>
-            <span class="oa-badge">${esc(item.topic || 'DSA')}</span>
-            <span class="oa-badge">Batch ${esc(item.batch || '2026')}</span>
-          </div>
-        </a>`
-        )
+            <div>
+              <span class="comp-count-pill">${count} Curated OA Questions &rarr;</span>
+            </div>
+          </a>`;
+        })
         .join('');
     };
 
-    document.getElementById('oaPublicSearch')?.addEventListener('input', render);
-    document.getElementById('oaDiffFilter')?.addEventListener('change', render);
-
-    if (items.length) {
-      render();
-    } else {
+    document.getElementById('oaCompanySearch')?.addEventListener('input', renderGrid);
+    if (companies.length) renderGrid();
+    else {
       fetch('/api/oa')
         .then((r) => r.json())
-        .then((data) => {
-          items = Array.isArray(data) ? data : [];
-          render();
+        .then((d) => {
+          companies = Array.isArray(d) ? d : [];
+          renderGrid();
         });
     }
   }
 
-  // Detail Page Renderer (/oa/:slug)
+  // 2. Company OA Question List (/oa/:slug)
   const detailBox = document.getElementById('oaDetailContainer');
   if (detailBox && window.__OA_DETAIL__) {
-    const item = window.__OA_DETAIL__;
+    const doc = window.__OA_DETAIL__;
+    const links = Array.isArray(doc.links) ? doc.links : [];
+
     detailBox.innerHTML = `
-      <div style="display:flex; align-items:center; gap:14px;">
-        ${item.logoUrl ? `<img src="${esc(item.logoUrl)}" alt="${esc(item.company)}" style="width:46px;height:46px;border-radius:10px;border:1px solid #e2e8f0;object-fit:contain;padding:4px;" />` : ''}
+      <div class="sheet-header">
+        ${doc.logoUrl ? `<img src="${esc(doc.logoUrl)}" alt="${esc(doc.company)}" class="sheet-logo" />` : ''}
         <div>
-          <div style="color:#1d5ba7; font-weight:800; font-size:0.92rem;">${esc(item.company)} &bull; ${esc(item.examName)}</div>
-          <h1 style="font-size:1.55rem; margin:4px 0 0; color:#0f172a;">${esc(item.title)}</h1>
+          <h1 style="font-size:1.55rem; margin:0 0 4px; color:#0f172a;">${esc(doc.title)}</h1>
+          <p style="margin:0; color:#475569; font-size:0.92rem;">${esc(doc.summary || '')} &bull; <strong>${links.length} Questions</strong></p>
         </div>
       </div>
 
-      <div class="oa-meta-row">
-        <span class="oa-tag">${esc(item.difficulty)}</span>
-        <span class="oa-tag">${esc(item.topic)}</span>
-        <span class="oa-tag">Batch: ${esc(item.batch)}</span>
-        <span class="oa-tag">${item.views || 0} Views</span>
+      <div class="filter-row">
+        <input type="text" id="oaInnerSearch" placeholder="Search problem title, exam (e.g., NQT, SP), or topic..." />
+        <select id="oaInnerDiff">
+          <option value="all">All Difficulties</option>
+          <option value="Easy">Easy</option>
+          <option value="Medium">Medium</option>
+          <option value="Hard">Hard</option>
+        </select>
       </div>
 
-      <div class="oa-sec-title">Problem Statement</div>
-      <div class="oa-pre">${esc(item.statement)}</div>
-
-      ${item.constraints ? `<div class="oa-sec-title">Constraints</div><div class="oa-pre" style="font-family:monospace;">${esc(item.constraints)}</div>` : ''}
-      ${item.sampleIO ? `<div class="oa-sec-title">Sample Input &amp; Output</div><div class="oa-pre" style="font-family:monospace;">${esc(item.sampleIO)}</div>` : ''}
-      ${item.approach ? `<div class="oa-sec-title">Approach &amp; Complexity</div><div class="oa-pre">${esc(item.approach)}</div>` : ''}
-
-      ${
-        item.solutionCode
-          ? `<div class="oa-sec-title">Optimal Solution (${esc(item.language || 'C++')})
-               <button type="button" class="copy-code-btn" id="copyOaCodeBtn">Copy Code</button>
-             </div>
-             <pre class="oa-code"><code id="oaCodeBlock">${esc(item.solutionCode)}</code></pre>`
-          : ''
-      }
+      <div id="oaLinksList"></div>
     `;
 
-    document.getElementById('copyOaCodeBtn')?.addEventListener('click', function () {
-      navigator.clipboard.writeText(item.solutionCode || '');
-      this.textContent = 'Copied!';
-      setTimeout(() => (this.textContent = 'Copy Code'), 2000);
-    });
+    const renderLinks = () => {
+      const q = (document.getElementById('oaInnerSearch')?.value || '').toLowerCase();
+      const diff = document.getElementById('oaInnerDiff')?.value || 'all';
+      const filtered = links.filter((l) => {
+        const matchD = diff === 'all' || l.difficulty === diff;
+        const matchQ =
+          !q ||
+          (l.title || '').toLowerCase().includes(q) ||
+          (l.examName || '').toLowerCase().includes(q) ||
+          (l.topic || '').toLowerCase().includes(q) ||
+          (l.source || '').toLowerCase().includes(q);
+        return matchD && matchQ;
+      });
+
+      const listEl = document.getElementById('oaLinksList');
+      if (!filtered.length) {
+        listEl.innerHTML = '<p style="color:#64748b;">No questions match your filter.</p>';
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map(
+          (l) => `
+        <div class="q-row">
+          <div>
+            <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" style="font-size:1.02rem; font-weight:700; color:#0f172a; text-decoration:none;">
+              ${esc(l.title)}
+            </a>
+            <div class="q-badges">
+              <span class="q-tag src">${esc(l.source || 'External')}</span>
+              <span class="q-tag ${(l.difficulty || 'medium').toLowerCase()}">${esc(l.difficulty || 'Medium')}</span>
+              <span class="q-tag">${esc(l.examName || 'OA')}</span>
+              <span class="q-tag">${esc(l.topic || 'DSA')}</span>
+            </div>
+          </div>
+          <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" class="btn-solve">Solve / View &nearr;</a>
+        </div>`
+        )
+        .join('');
+    };
+
+    document.getElementById('oaInnerSearch')?.addEventListener('input', renderLinks);
+    document.getElementById('oaInnerDiff')?.addEventListener('change', renderLinks);
+    renderLinks();
   }
 })();

@@ -29,317 +29,352 @@
     if (target === 'exp') loadAdminExp();
   };
 
-  if (tabs.oa) tabs.oa.addEventListener('click', () => switchWorkspaceTab('oa'));
-  if (tabs.exp) tabs.exp.addEventListener('click', () => switchWorkspaceTab('exp'));
-  if (tabs.jobs) tabs.jobs.addEventListener('click', () => {
-    if (panels.oa) panels.oa.style.display = 'none';
-    if (panels.exp) panels.exp.style.display = 'none';
-    tabs.oa?.classList.remove('active');
-    tabs.exp?.classList.remove('active');
-  });
-  if (tabs.prep) tabs.prep.addEventListener('click', () => {
-    if (panels.oa) panels.oa.style.display = 'none';
-    if (panels.exp) panels.exp.style.display = 'none';
-    tabs.oa?.classList.remove('active');
-    tabs.exp?.classList.remove('active');
-  });
+  tabs.oa?.addEventListener('click', () => switchWorkspaceTab('oa'));
+  tabs.exp?.addEventListener('click', () => switchWorkspaceTab('exp'));
+  [tabs.jobs, tabs.prep].forEach((btn) =>
+    btn?.addEventListener('click', () => {
+      if (panels.oa) panels.oa.style.display = 'none';
+      if (panels.exp) panels.exp.style.display = 'none';
+      tabs.oa?.classList.remove('active');
+      tabs.exp?.classList.remove('active');
+    })
+  );
 
-  // --- OA QUESTIONS LOGIC ---
-  let allOa = [];
-  let editingOaId = null;
-
-  const loadAdminOa = async () => {
+  // Helper: turn any URL slug into a clean human-readable title if no custom title was given
+  const titleFromUrl = (url, fallback) => {
     try {
-      const res = await fetch('/api/oa');
-      allOa = await res.json();
-      const countEl = document.getElementById('navOaCount');
-      if (countEl) countEl.textContent = allOa.length;
-      renderOaList();
-    } catch (e) {
-      console.error(e);
+      const u = new URL(url);
+      const parts = u.pathname.split('/').filter(Boolean);
+      const slug = parts[parts.length - 1] || '';
+      const clean = slug
+        .replace(/\.[a-z0-9]+$/i, '')
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase())
+        .trim();
+      return clean.length > 3 ? clean : fallback;
+    } catch {
+      return fallback;
     }
   };
 
-  const renderOaList = () => {
-    const wrap = document.getElementById('adminOaList');
-    if (!wrap) return;
-    const q = (document.getElementById('oaSearchInput')?.value || '').toLowerCase();
-    const filtered = allOa.filter(
-      (i) =>
-        !q ||
-        i.company.toLowerCase().includes(q) ||
-        i.title.toLowerCase().includes(q) ||
-        (i.examName || '').toLowerCase().includes(q)
-    );
-    if (!filtered.length) {
-      wrap.innerHTML = '<p style="color:var(--ink-muted); padding:14px 0;">No OA questions yet.</p>';
-      return;
-    }
-    wrap.innerHTML = filtered
-      .map(
-        (item) => `
-      <div class="admin-job-item">
-        <div>
-          <strong>${esc(item.company)}</strong> — ${esc(item.title)}
-          <div style="font-size:0.8rem; color:var(--ink-muted); margin-top:3px;">
-            ${esc(item.examName)} &bull; ${esc(item.topic)} &bull; ${esc(item.difficulty)} &bull; ${item.views || 0} views
-          </div>
-        </div>
-        <div style="display:flex; gap:6px;">
-          <button type="button" class="btn-sm btn-copy" onclick="navigator.clipboard.writeText('https://techupdates.me/oa/${esc(item.slug)}'); this.textContent='Copied!';">Copy URL</button>
-          <button type="button" class="btn-sm btn-edit" onclick="window.__editOa('${esc(item.slug)}')">Edit</button>
-          <button type="button" class="btn-sm btn-danger" onclick="window.__deleteOa('${item._id}')">Delete</button>
-        </div>
-      </div>`
-      )
-      .join('');
-  };
-
-  document.getElementById('oaSearchInput')?.addEventListener('input', renderOaList);
-
-  window.__editOa = async (slug) => {
-    const res = await fetch(`/api/oa/${slug}`);
-    const item = await res.json();
-    editingOaId = item._id;
-    document.getElementById('oaFormHeading').textContent = 'Edit OA Question';
-    document.getElementById('oaSubmitBtn').textContent = 'Update OA Question';
-    document.getElementById('oaCancelBtn').style.display = 'inline-block';
-    document.getElementById('oaCompany').value = item.company || '';
-    document.getElementById('oaExamName').value = item.examName || '';
-    document.getElementById('oaTitle').value = item.title || '';
-    document.getElementById('oaTopic').value = item.topic || '';
-    document.getElementById('oaDifficulty').value = item.difficulty || 'Medium';
-    document.getElementById('oaBatch').value = item.batch || '2026 / 2027';
-    document.getElementById('oaLanguage').value = item.language || 'C++';
-    document.getElementById('oaStatement').value = item.statement || '';
-    document.getElementById('oaConstraints').value = item.constraints || '';
-    document.getElementById('oaSampleIO').value = item.sampleIO || '';
-    document.getElementById('oaApproach').value = item.approach || '';
-    document.getElementById('oaSolutionCode').value = item.solutionCode || '';
-    document.getElementById('oaForm').scrollIntoView({ behavior: 'smooth' });
-  };
-
-  window.__deleteOa = async (id) => {
-    if (!confirm('Delete this OA question?')) return;
-    await fetch(`/api/oa/${id}`, {
-      method: 'DELETE',
-      headers: { 'x-admin-password': getPass() }
-    });
-    loadAdminOa();
-  };
-
-  document.getElementById('oaCancelBtn')?.addEventListener('click', () => {
-    editingOaId = null;
-    document.getElementById('oaForm').reset();
-    document.getElementById('oaFormHeading').textContent = 'Publish OA Question';
-    document.getElementById('oaSubmitBtn').textContent = 'Publish OA Question';
-    document.getElementById('oaCancelBtn').style.display = 'none';
-  });
-
-  document.getElementById('oaForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const statusEl = document.getElementById('oaStatus');
-    statusEl.textContent = 'Saving...';
-    const payload = {
-      company: document.getElementById('oaCompany').value,
-      examName: document.getElementById('oaExamName').value,
-      title: document.getElementById('oaTitle').value,
-      topic: document.getElementById('oaTopic').value,
-      difficulty: document.getElementById('oaDifficulty').value,
-      batch: document.getElementById('oaBatch').value,
-      language: document.getElementById('oaLanguage').value,
-      statement: document.getElementById('oaStatement').value,
-      constraints: document.getElementById('oaConstraints').value,
-      sampleIO: document.getElementById('oaSampleIO').value,
-      approach: document.getElementById('oaApproach').value,
-      solutionCode: document.getElementById('oaSolutionCode').value
-    };
-    const url = editingOaId ? `/api/oa/${editingOaId}` : '/api/oa';
-    const method = editingOaId ? 'PUT' : 'POST';
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json', 'x-admin-password': getPass() },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      statusEl.style.color = 'var(--red)';
-      statusEl.textContent = data.message || 'Error saving';
-      return;
-    }
-    statusEl.style.color = 'var(--green)';
-    statusEl.textContent = editingOaId ? 'Updated!' : `Published: https://techupdates.me/oa/${data.slug}`;
-    document.getElementById('oaCancelBtn').click();
-    loadAdminOa();
-  });
-
-  // --- INTERVIEW EXPERIENCES LOGIC ---
-  let allExp = [];
-  let editingExpId = null;
-
-  const parseRoundsText = (raw) =>
-    String(raw || '')
-      .split(/\n-{3,}\n/)
-      .map((block, idx) => {
-        const lines = block.trim().split('\n');
-        if (!lines.length || !lines[0].trim()) return null;
-        if (lines.length === 1) {
-          return { roundName: `Round ${idx + 1}`, details: lines[0].trim() };
+  // Parse bulk lines: supports "https://..." OR "Title | https://... | Tag"
+  const parseBulkLines = (rawText, defaults = {}) =>
+    String(rawText || '')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .map((line) => {
+        const parts = line.split('|').map((p) => p.trim());
+        if (parts.length === 1 && /^https?:\/\//i.test(parts[0])) {
+          return {
+            ...defaults,
+            url: parts[0],
+            title: titleFromUrl(parts[0], defaults.defaultTitle || 'Curated Resource')
+          };
         }
+        const urlPart = parts.find((p) => /^https?:\/\//i.test(p));
+        if (!urlPart) return null;
+        const titlePart = parts[0] !== urlPart ? parts[0] : titleFromUrl(urlPart, defaults.defaultTitle || 'Curated Resource');
+        const extraPart = parts[2] || '';
         return {
-          roundName: lines[0].trim(),
-          details: lines.slice(1).join('\n').trim()
+          ...defaults,
+          title: titlePart,
+          url: urlPart,
+          ...(extraPart ? { topic: extraPart, role: extraPart } : {})
         };
       })
       .filter(Boolean);
 
-  document.getElementById('expSmartParseBtn')?.addEventListener('click', () => {
-    const raw = document.getElementById('expRawPaste').value.trim();
-    if (!raw) return;
-    const formatted = raw.replace(/(?:^|\n)(Round\s*\d+[^\n]*|Technical\s*Round[^\n]*|HR\s*Round[^\n]*|Online\s*Assessment[^\n]*)/gi, '\n---\n$1');
-    document.getElementById('expRoundsText').value = formatted.replace(/^\n---\n/, '').trim();
-  });
+  // --- REWIRE OA PANEL FOR BULK COMPANY LINKS ---
+  const oaPanel = document.getElementById('oaAdminPanel');
+  if (oaPanel) {
+    oaPanel.innerHTML = `
+      <div class="ws-topbar">
+        <div>
+          <h1 class="ws-page-title">Company-Wise OA Links Studio</h1>
+          <p class="ws-page-sub">Paste LeetCode, GeeksforGeeks, Codeforces, or HackerRank OA links to build each company's OA sheet.</p>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Add / Append Company OA Question Links</h2>
+            <p>Paste 1 URL per line, or format as: <strong>Problem Title | https://link... | Topic</strong></p>
+          </div>
+        </div>
+        <form id="oaBulkForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Company Name *</label>
+              <input type="text" id="oaBulkCompany" placeholder="e.g., Amazon, Juspay, TCS, Infosys" required />
+            </div>
+            <div class="form-group">
+              <label>Drive / Exam Tag</label>
+              <input type="text" id="oaBulkExam" placeholder="e.g., TCS NQT / Amazon SDE OA" value="Online Assessment" />
+            </div>
+            <div class="form-group">
+              <label>Default Difficulty</label>
+              <select id="oaBulkDiff">
+                <option value="Easy">Easy</option>
+                <option value="Medium" selected>Medium</option>
+                <option value="Hard">Hard</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Custom Sheet Title (Optional)</label>
+              <input type="text" id="oaBulkTitle" placeholder="Leave blank for: [Company] Online Assessment (OA) Questions (2026-27)" />
+            </div>
+            <div class="form-group full">
+              <label>Paste OA Question Links (1 per line) *</label>
+              <textarea id="oaBulkLinks" rows="7" placeholder="https://leetcode.com/problems/trapping-rain-water/&#10;Minimum Operations to Equalize | https://www.geeksforgeeks.org/... | DP" required></textarea>
+            </div>
+          </div>
+          <button type="submit" class="btn-accent-solid">Save &amp; Append to Company OA Hub</button>
+          <p id="oaBulkStatus" style="margin-top:10px; font-weight:600; font-size:0.86rem;"></p>
+        </form>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Published Company OA Hubs</h2>
+            <p>Click Copy URL to share a company's complete OA hub on WhatsApp or Telegram.</p>
+          </div>
+        </div>
+        <div class="directory-scroll">
+          <div id="adminOaList"><p style="color:var(--ink-muted); padding:14px 0;">Loading...</p></div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('oaBulkForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('oaBulkStatus');
+      statusEl.textContent = 'Saving...';
+      const company = document.getElementById('oaBulkCompany').value.trim();
+      const links = parseBulkLines(document.getElementById('oaBulkLinks').value, {
+        examName: document.getElementById('oaBulkExam').value.trim() || 'Online Assessment',
+        difficulty: document.getElementById('oaBulkDiff').value,
+        defaultTitle: `${company} OA Question`
+      });
+
+      const res = await fetch('/api/oa', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': getPass() },
+        body: JSON.stringify({
+          company,
+          title: document.getElementById('oaBulkTitle').value.trim(),
+          links
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        statusEl.style.color = 'var(--red)';
+        statusEl.textContent = data.message || 'Error saving OA links';
+        return;
+      }
+      statusEl.style.color = 'var(--green)';
+      statusEl.textContent = `Saved ${data.links.length} links under https://techupdates.me/oa/${data.slug}`;
+      document.getElementById('oaBulkLinks').value = '';
+      loadAdminOa();
+    });
+  }
+
+  // --- REWIRE EXPERIENCES PANEL FOR BULK COMPANY LINKS + PENDING APPROVAL ---
+  const expPanel = document.getElementById('expAdminPanel');
+  if (expPanel) {
+    expPanel.innerHTML = `
+      <div class="ws-topbar">
+        <div>
+          <h1 class="ws-page-title">Company-Wise Interview Experiences Studio</h1>
+          <p class="ws-page-sub">Gather links from GeeksforGeeks, LeetCode Discuss, Medium, and LinkedIn into company hubs.</p>
+        </div>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Add / Append Company Interview Experience Links</h2>
+            <p>Paste 1 URL per line, or format as: <strong>Title | https://link... | Role</strong></p>
+          </div>
+        </div>
+        <form id="expBulkForm">
+          <div class="form-grid">
+            <div class="form-group">
+              <label>Company Name *</label>
+              <input type="text" id="expBulkCompany" placeholder="e.g., Juspay, Amazon, Google, TCS" required />
+            </div>
+            <div class="form-group">
+              <label>Default Role</label>
+              <input type="text" id="expBulkRole" value="SDE / Intern" />
+            </div>
+            <div class="form-group">
+              <label>Default Verdict</label>
+              <select id="expBulkVerdict">
+                <option value="Selected">Selected</option>
+                <option value="Rejected">Rejected</option>
+                <option value="Pending">Pending</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Drive Type</label>
+              <select id="expBulkOfferType">
+                <option value="Off-Campus">Off-Campus</option>
+                <option value="On-Campus">On-Campus</option>
+                <option value="Referral">Referral</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label>Paste Interview Experience Links (1 per line) *</label>
+              <textarea id="expBulkLinks" rows="7" placeholder="https://www.geeksforgeeks.org/juspay-interview-experience-...&#10;Amazon SDE-1 Off-Campus (Selected) | https://leetcode.com/discuss/interview-experience/... | SDE-1" required></textarea>
+            </div>
+          </div>
+          <button type="submit" class="btn-accent-solid">Save &amp; Append to Company Experiences Hub</button>
+          <p id="expBulkStatus" style="margin-top:10px; font-weight:600; font-size:0.86rem;"></p>
+        </form>
+      </div>
+
+      <div class="panel-card">
+        <div class="panel-head">
+          <div>
+            <h2>Published Company Experience Hubs &amp; Student Submissions</h2>
+            <p>Approve community-submitted links in 1 click or copy company hub URLs.</p>
+          </div>
+        </div>
+        <div class="directory-scroll">
+          <div id="adminExpList"><p style="color:var(--ink-muted); padding:14px 0;">Loading...</p></div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById('expBulkForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById('expBulkStatus');
+      statusEl.textContent = 'Saving...';
+      const company = document.getElementById('expBulkCompany').value.trim();
+      const links = parseBulkLines(document.getElementById('expBulkLinks').value, {
+        role: document.getElementById('expBulkRole').value.trim() || 'SDE / Intern',
+        verdict: document.getElementById('expBulkVerdict').value,
+        offerType: document.getElementById('expBulkOfferType').value,
+        defaultTitle: `${company} Interview Experience`
+      });
+
+      const res = await fetch('/api/experiences', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-password': getPass() },
+        body: JSON.stringify({ company, links })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        statusEl.style.color = 'var(--red)';
+        statusEl.textContent = data.message || 'Error saving experience links';
+        return;
+      }
+      statusEl.style.color = 'var(--green)';
+      statusEl.textContent = `Saved ${data.links.length} links under https://techupdates.me/experiences/${data.slug}`;
+      document.getElementById('expBulkLinks').value = '';
+      loadAdminExp();
+    });
+  }
+
+  const loadAdminOa = async () => {
+    try {
+      const res = await fetch('/api/oa');
+      const items = await res.json();
+      const countEl = document.getElementById('navOaCount');
+      if (countEl) countEl.textContent = Array.isArray(items) ? items.length : 0;
+      const wrap = document.getElementById('adminOaList');
+      if (!wrap) return;
+      if (!items.length) {
+        wrap.innerHTML = '<p style="color:var(--ink-muted); padding:14px 0;">No company OA hubs yet.</p>';
+        return;
+      }
+      wrap.innerHTML = items
+        .map(
+          (c) => `
+        <div class="admin-job-item">
+          <div>
+            <strong>${esc(c.company)}</strong> — ${c.questionCount || (c.links || []).length} OA Questions
+            <div style="font-size:0.8rem; color:var(--ink-muted);">/oa/${esc(c.slug)}</div>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button type="button" class="btn-sm btn-copy" onclick="navigator.clipboard.writeText('https://techupdates.me/oa/${esc(c.slug)}'); this.textContent='Copied!';">Copy URL</button>
+            <button type="button" class="btn-sm btn-danger" onclick="window.__delOaHub('${c._id}')">Delete</button>
+          </div>
+        </div>`
+        )
+        .join('');
+    } catch (e) {
+      console.error(e);
+    }
+  };
 
   const loadAdminExp = async () => {
     try {
       const res = await fetch('/api/experiences/admin/all', {
         headers: { 'x-admin-password': getPass() }
       });
-      allExp = await res.json();
+      const items = await res.json();
       const countEl = document.getElementById('navExpCount');
-      if (countEl) countEl.textContent = Array.isArray(allExp) ? allExp.length : 0;
-      renderExpList();
+      if (countEl) countEl.textContent = Array.isArray(items) ? items.length : 0;
+      const wrap = document.getElementById('adminExpList');
+      if (!wrap || !Array.isArray(items)) return;
+      if (!items.length) {
+        wrap.innerHTML = '<p style="color:var(--ink-muted); padding:14px 0;">No company experience hubs yet.</p>';
+        return;
+      }
+      wrap.innerHTML = items
+        .map((c) => {
+          const pendingLinks = (c.links || []).filter((l) => l.status === 'pending');
+          const pendingHtml = pendingLinks
+            .map(
+              (pl) => `
+              <div style="margin-top:6px; padding:6px 10px; background:#fffbeb; border:1px solid #fde68a; border-radius:6px; font-size:0.8rem; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <span>Pending: <a href="${esc(pl.url)}" target="_blank">${esc(pl.title)}</a></span>
+                <button type="button" class="btn-sm btn-copy" onclick="window.__approveExpLink('${c._id}', '${pl._id}')">Approve</button>
+              </div>`
+            )
+            .join('');
+          return `
+          <div class="admin-job-item" style="align-items:flex-start;">
+            <div style="flex:1;">
+              <strong>${esc(c.company)}</strong> — ${(c.links || []).length} Experiences
+              <div style="font-size:0.8rem; color:var(--ink-muted);">/experiences/${esc(c.slug)}</div>
+              ${pendingHtml}
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn-sm btn-copy" onclick="navigator.clipboard.writeText('https://techupdates.me/experiences/${esc(c.slug)}'); this.textContent='Copied!';">Copy URL</button>
+              <button type="button" class="btn-sm btn-danger" onclick="window.__delExpHub('${c._id}')">Delete</button>
+            </div>
+          </div>`;
+        })
+        .join('');
     } catch (e) {
       console.error(e);
     }
   };
 
-  const renderExpList = () => {
-    const wrap = document.getElementById('adminExpList');
-    if (!wrap || !Array.isArray(allExp)) return;
-    const q = (document.getElementById('expSearchInput')?.value || '').toLowerCase();
-    const filtered = allExp.filter(
-      (i) =>
-        !q ||
-        i.company.toLowerCase().includes(q) ||
-        i.role.toLowerCase().includes(q) ||
-        i.verdict.toLowerCase().includes(q)
-    );
-    if (!filtered.length) {
-      wrap.innerHTML = '<p style="color:var(--ink-muted); padding:14px 0;">No experiences yet.</p>';
-      return;
-    }
-    wrap.innerHTML = filtered
-      .map(
-        (item) => `
-      <div class="admin-job-item">
-        <div>
-          <strong>${esc(item.company)}</strong> — ${esc(item.role)}
-          <span style="font-size:0.74rem; padding:2px 7px; border-radius:4px; margin-left:6px; background:${item.status === 'pending' ? '#fef3c7' : '#dcfce7'}; color:${item.status === 'pending' ? '#b45309' : '#15803d'};">
-            ${item.status === 'pending' ? 'PENDING REVIEW' : esc(item.verdict)}
-          </span>
-          <div style="font-size:0.8rem; color:var(--ink-muted); margin-top:3px;">
-            ${esc(item.offerType)} &bull; Batch ${esc(item.batch)} &bull; By ${esc(item.candidateName)}
-          </div>
-        </div>
-        <div style="display:flex; gap:6px;">
-          ${item.status === 'pending' ? `<button type="button" class="btn-sm btn-copy" onclick="window.__approveExp('${item._id}')">Approve &amp; Publish</button>` : `<button type="button" class="btn-sm btn-copy" onclick="navigator.clipboard.writeText('https://techupdates.me/experiences/${esc(item.slug)}'); this.textContent='Copied!';">Copy URL</button>`}
-          <button type="button" class="btn-sm btn-edit" onclick="window.__editExp('${item._id}')">Edit</button>
-          <button type="button" class="btn-sm btn-danger" onclick="window.__deleteExp('${item._id}')">Delete</button>
-        </div>
-      </div>`
-      )
-      .join('');
+  window.__delOaHub = async (id) => {
+    if (!confirm('Delete this company OA hub?')) return;
+    await fetch(`/api/oa/${id}`, { method: 'DELETE', headers: { 'x-admin-password': getPass() } });
+    loadAdminOa();
   };
 
-  document.getElementById('expSearchInput')?.addEventListener('input', renderExpList);
-
-  window.__approveExp = async (id) => {
-    await fetch(`/api/experiences/${id}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json', 'x-admin-password': getPass() },
-      body: JSON.stringify({ status: 'published' })
-    });
+  window.__delExpHub = async (id) => {
+    if (!confirm('Delete this company experiences hub?')) return;
+    await fetch(`/api/experiences/${id}`, { method: 'DELETE', headers: { 'x-admin-password': getPass() } });
     loadAdminExp();
   };
 
-  window.__editExp = (id) => {
-    const item = allExp.find((e) => e._id === id);
-    if (!item) return;
-    editingExpId = item._id;
-    document.getElementById('expFormHeading').textContent = 'Edit Interview Experience';
-    document.getElementById('expSubmitBtn').textContent = 'Update Experience';
-    document.getElementById('expCancelBtn').style.display = 'inline-block';
-    document.getElementById('expCompany').value = item.company || '';
-    document.getElementById('expRole').value = item.role || '';
-    document.getElementById('expVerdict').value = item.verdict || 'Selected';
-    document.getElementById('expOfferType').value = item.offerType || 'Off-Campus';
-    document.getElementById('expCtc').value = item.ctcOrStipend || '';
-    document.getElementById('expCandidate').value = item.candidateName || '';
-    document.getElementById('expBatch').value = item.batch || '2026';
-    document.getElementById('expTitle').value = item.title || '';
-    document.getElementById('expTips').value = item.tips || '';
-    document.getElementById('expRoundsText').value = (item.rounds || [])
-      .map((r) => `${r.roundName}\n${r.details}`)
-      .join('\n---\n');
-    document.getElementById('expForm').scrollIntoView({ behavior: 'smooth' });
-  };
-
-  window.__deleteExp = async (id) => {
-    if (!confirm('Delete this interview experience?')) return;
-    await fetch(`/api/experiences/${id}`, {
-      method: 'DELETE',
+  window.__approveExpLink = async (hubId, linkId) => {
+    await fetch(`/api/experiences/${hubId}/approve/${linkId}`, {
+      method: 'PATCH',
       headers: { 'x-admin-password': getPass() }
     });
     loadAdminExp();
   };
 
-  document.getElementById('expCancelBtn')?.addEventListener('click', () => {
-    editingExpId = null;
-    document.getElementById('expForm').reset();
-    document.getElementById('expFormHeading').textContent = 'Publish Interview Experience';
-    document.getElementById('expSubmitBtn').textContent = 'Publish Experience';
-    document.getElementById('expCancelBtn').style.display = 'none';
-  });
-
-  document.getElementById('expForm')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const statusEl = document.getElementById('expStatus');
-    statusEl.textContent = 'Saving...';
-    const rounds = parseRoundsText(document.getElementById('expRoundsText').value);
-    const payload = {
-      company: document.getElementById('expCompany').value,
-      role: document.getElementById('expRole').value,
-      verdict: document.getElementById('expVerdict').value,
-      offerType: document.getElementById('expOfferType').value,
-      ctcOrStipend: document.getElementById('expCtc').value,
-      candidateName: document.getElementById('expCandidate').value,
-      batch: document.getElementById('expBatch').value,
-      title: document.getElementById('expTitle').value,
-      tips: document.getElementById('expTips').value,
-      rounds,
-      status: 'published'
-    };
-    const url = editingExpId ? `/api/experiences/${editingExpId}` : '/api/experiences';
-    const method = editingExpId ? 'PUT' : 'POST';
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json', 'x-admin-password': getPass() },
-      body: JSON.stringify(payload)
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      statusEl.style.color = 'var(--red)';
-      statusEl.textContent = data.message || 'Error saving';
-      return;
-    }
-    statusEl.style.color = 'var(--green)';
-    statusEl.textContent = editingExpId ? 'Updated!' : `Published: https://techupdates.me/experiences/${data.slug}`;
-    document.getElementById('expCancelBtn').click();
-    loadAdminExp();
-  });
-
-  // Initial badge count load once logged in
   setTimeout(() => {
     if (getPass()) {
       loadAdminOa();
