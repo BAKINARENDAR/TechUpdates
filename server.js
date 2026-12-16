@@ -1,5 +1,6 @@
 require('dotenv').config();
 const express = require('express');
+const compression = require('compression');
 const fs = require('fs');
 const path = require('path');
 const mongoose = require('mongoose');
@@ -13,6 +14,7 @@ const PrepItem = require('./models/PrepItem');
 const PrepCategory = require('./models/PrepCategory');
 const OAQuestion = require('./models/OAQuestion');
 const InterviewExperience = require('./models/InterviewExperience');
+const { resolveCompanyFavicon } = require('./utils/companyLogo');
 
 const app = express();
 const BASE_URL = 'https://techupdates.me';
@@ -20,6 +22,7 @@ const BASE_URL = 'https://techupdates.me';
 connectDB();
 
 app.set('trust proxy', 1);
+app.use(compression());
 
 // Enforce HSTS and redirect www.techupdates.me -> techupdates.me
 app.use((req, res, next) => {
@@ -41,7 +44,6 @@ const getCurrentAcademicYear = () => {
   return `${year}-${nextShort}`;
 };
 
-// Replaces {{YEAR}} or hardcoded 20XX-XX ranges in SEO titles, H1s, and meta descriptions
 const applyDynamicYear = (text = '') => {
   const str = String(text || '');
   if (!str) return '';
@@ -113,7 +115,7 @@ const escapeHtml = (str) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
-// Inject crawler-discoverable internal links into static HTML pages (/, /jobs.html, etc.)
+// Inject crawler-discoverable internal links into static HTML pages (/, /blog)
 const renderStaticHtmlWithLinks = async (filePath, res) => {
   try {
     let html = await fs.promises.readFile(filePath, 'utf8');
@@ -153,9 +155,10 @@ const renderStaticHtmlWithLinks = async (filePath, res) => {
       .join('');
 
     const directoryNav = `
-<nav aria-label="Site Directory" style="max-width:1120px;margin:24px auto;padding:18px 20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:0.9rem;">
-  <strong style="display:block;margin-bottom:8px;color:#0f172a;">Latest Verified Jobs, DSA Sheets, OA Questions &amp; Interview Experiences</strong>
-  <ul style="margin:0 0 10px 18px;columns:2;column-gap:24px;line-height:1.7;">
+<nav aria-label="Site Directory" class="seo-directory-nav">
+  <strong>Latest Verified Jobs, DSA Sheets, OA Questions &amp; Interview Experiences</strong>
+  <ul>
+    <li><a href="/blog">TechUpdates Blog &amp; Placement Guide</a></li>
     <li><a href="/oa">Company-Wise Online Assessment (OA) Questions</a></li>
     <li><a href="/experiences">Company-Wise Interview Experiences</a></li>
     ${catLinks}
@@ -181,13 +184,26 @@ const renderStaticHtmlWithLinks = async (filePath, res) => {
   }
 };
 
+// Direct Job-Feed Home Page
 app.get(['/', '/index.html'], (req, res) =>
   renderStaticHtmlWithLinks(path.join(__dirname, 'public', 'index.html'), res)
 );
 
-app.get('/jobs.html', (req, res) =>
-  renderStaticHtmlWithLinks(path.join(__dirname, 'public', 'jobs.html'), res)
+// Legacy /jobs.html -> 301 redirect to /
+app.get(['/jobs', '/jobs.html'], (req, res) => {
+  res.redirect(301, '/');
+});
+
+// Previous Landing Page moved to /blog
+app.get(['/blog', '/blog.html'], (req, res) =>
+  renderStaticHtmlWithLinks(path.join(__dirname, 'public', 'blog.html'), res)
 );
+
+// Clean Sign-In Page
+app.get(['/signin', '/signin.html'], (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.sendFile(path.join(__dirname, 'public', 'signin.html'));
+});
 
 app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: '1d',
@@ -198,6 +214,18 @@ app.use(express.static(path.join(__dirname, 'public'), {
     }
   }
 }));
+
+// Live Company Favicon Resolver for Admin Workspace
+app.get('/api/logo/resolve', async (req, res) => {
+  try {
+    const company = String(req.query.company || '').trim();
+    const applyLink = String(req.query.applyLink || '').trim();
+    const result = await resolveCompanyFavicon(company, applyLink);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ domain: '', logoUrl: '' });
+  }
+});
 
 const cleanJobContent = (rawContent, applyLink = '') => {
   const normalizedApply = String(applyLink || '').trim().replace(/\/+$/, '').toLowerCase();
@@ -416,18 +444,18 @@ const renderJobPage = async (req, res, job) => {
   const linkedJobs = [...neighborJobs, ...extraJobs];
 
   const relatedLinksHtml = linkedJobs.length
-    ? `<div style="margin-top:26px; padding-top:18px; border-top:1px solid #e5e7eb;">
-        <h2 style="font-size:1.05rem; margin-bottom:10px; color:#0f172a;">More Latest Tech Jobs &amp; Prep Guides</h2>
-        <ul style="margin:0 0 10px 18px; line-height:1.8;">
+    ? `<div class="related-links-box">
+        <h2>More Latest Tech Jobs &amp; Prep Guides</h2>
+        <ul>
           ${linkedJobs
             .map(
               (rj) =>
-                `<li><a href="/job/${createJobSlug(rj)}" style="color:#1d5ba7;">${escapeHtml(rj.company)} - ${escapeHtml(rj.title)} (${escapeHtml(rj.location || 'India')})</a></li>`
+                `<li><a href="/job/${createJobSlug(rj)}">${escapeHtml(rj.company)} - ${escapeHtml(rj.title)} (${escapeHtml(rj.location || 'India')})</a></li>`
             )
             .join('')}
-          <li><a href="/prep" style="color:#1d5ba7;">Company Wise DSA &amp; Interview Prep Hub</a></li>
-          <li><a href="/oa" style="color:#1d5ba7;">Company-Wise Online Assessment (OA) Questions</a></li>
-          <li><a href="/experiences" style="color:#1d5ba7;">Company-Wise Interview Experiences</a></li>
+          <li><a href="/prep">Company Wise DSA &amp; Interview Prep Hub</a></li>
+          <li><a href="/oa">Company-Wise Online Assessment (OA) Questions</a></li>
+          <li><a href="/experiences">Company-Wise Interview Experiences</a></li>
         </ul>
       </div>`
     : '';
@@ -441,8 +469,8 @@ const renderJobPage = async (req, res, job) => {
       ${ssrLogo}
       <div class="detail-header">
         <h1 style="font-size: 1.65rem; margin-bottom: 6px;">${escapeHtml(job.title)}</h1>
-        <p style="color: #1d5ba7; font-weight: 700;">${escapeHtml(job.company)} &bull; ${escapeHtml(job.location || 'India / Remote')}</p>
-        <p style="font-size: 0.85rem; color: #6b7280; margin-top: 4px;">Posted on ${escapeHtml(postedDate)}</p>
+        <p style="color: var(--blue); font-weight: 700;">${escapeHtml(job.company)} &bull; ${escapeHtml(job.location || 'India / Remote')}</p>
+        <p style="font-size: 0.85rem; color: var(--muted); margin-top: 4px;">Posted on ${escapeHtml(postedDate)}</p>
       </div>
       <div class="detail-content">${escapeHtml(cleanedContent)}</div>
       <div class="apply-box">
@@ -606,8 +634,8 @@ app.get('/llms.txt', async (req, res) => {
       '> Verified software engineering jobs, internships, company-wise DSA sheets, Online Assessment questions, and real Interview Experiences.',
       '',
       '## Main Sections',
-      `- [Home](${BASE_URL}/)`,
-      `- [Live Tech Jobs](${BASE_URL}/jobs.html)`,
+      `- [Live Tech Jobs](${BASE_URL}/)`,
+      `- [Blog & Placement Guide](${BASE_URL}/blog)`,
       `- [Prep & DSA Hub](${BASE_URL}/prep)`,
       `- [Company-Wise Online Assessment Questions](${BASE_URL}/oa)`,
       `- [Company-Wise Interview Experiences](${BASE_URL}/experiences)`,
@@ -639,7 +667,7 @@ app.get('/sitemap.xml', async (req, res) => {
   try {
     const staticPages = [
       '/',
-      '/jobs.html',
+      '/blog',
       '/prep',
       '/oa',
       '/experiences',

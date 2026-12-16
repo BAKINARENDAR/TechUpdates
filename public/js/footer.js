@@ -2,11 +2,11 @@
   const footer = document.querySelector('footer.footer-blue');
   if (!footer) return;
 
-  const CACHE_KEY = 'techupdates_footer_cats_v1';
+  const CACHE_KEY = 'techupdates_footer_cats_v2';
 
   const DEFAULT_CATEGORIES = [
     { name: 'Company Wise DSA', slug: 'company-dsa', group: 'Sheets' },
-    { name: '20 DSA Patterns', slug: 'dsa-patterns', group: 'Sheets' },
+    { name: 'DSA Pattern Wise', slug: 'dsa-pattern-wise', group: 'Sheets' },
     { name: 'SQL Sheet', slug: 'sql', group: 'Sheets' },
     { name: 'System Design', slug: 'system-design', group: 'Sheets' },
     { name: 'Operating Systems', slug: 'os', group: 'Core CS & AI' },
@@ -17,42 +17,12 @@
   ];
 
   const SOCIAL_LINKS = [
-    {
-      title: 'WhatsApp Channel',
-      href: 'https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N',
-      img: '/images/whatsapp.png',
-      external: true
-    },
-    {
-      title: 'Telegram Channel',
-      href: 'https://t.me/TechUpdates949',
-      img: '/images/telegram.png',
-      external: true
-    },
-    {
-      title: 'YouTube Channel',
-      href: 'https://www.youtube.com/@techupdates-x2t',
-      img: '/images/youtube.png',
-      external: true
-    },
-    {
-      title: 'LinkedIn',
-      href: 'https://www.linkedin.com/in/bakinarendar/',
-      img: '/images/linkedin.png',
-      external: true
-    },
-    {
-      title: 'Topmate',
-      href: 'https://topmate.io/bakinarendar',
-      img: '/images/topmate.png',
-      external: true
-    },
-    {
-      title: 'Email Us',
-      href: 'mailto:bakinarendar@gmail.com',
-      img: '/images/email.png',
-      external: false
-    }
+    { title: 'WhatsApp Channel', href: 'https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N', img: '/images/whatsapp.png', external: true },
+    { title: 'Telegram Channel', href: 'https://t.me/TechUpdates949', img: '/images/telegram.png', external: true },
+    { title: 'YouTube Channel', href: 'https://www.youtube.com/@techupdates-x2t', img: '/images/youtube.png', external: true },
+    { title: 'LinkedIn', href: 'https://www.linkedin.com/in/bakinarendar/', img: '/images/linkedin.png', external: true },
+    { title: 'Topmate', href: 'https://topmate.io/bakinarendar', img: '/images/topmate.png', external: true },
+    { title: 'Email Us', href: 'mailto:bakinarendar@gmail.com', img: '/images/email.png', external: false }
   ];
 
   const escapeHtml = (str) =>
@@ -205,12 +175,10 @@
 
   const renderFooter = (categories) => {
     const safeCats = Array.isArray(categories) && categories.length ? categories : [];
-
     const sheetsCats = safeCats.filter((c) => (c.group || 'Sheets') === 'Sheets');
     const coreCats = safeCats.filter((c) => c.group === 'Core CS & AI');
     const otherCats = safeCats.filter((c) => c.group && c.group !== 'Sheets' && c.group !== 'Core CS & AI');
 
-    // Merge "Other" categories into the shorter dynamic column so every admin category displays cleanly
     const col3Cats = sheetsCats.length <= coreCats.length ? [...sheetsCats, ...otherCats] : [...sheetsCats];
     const col4Cats = sheetsCats.length <= coreCats.length ? [...coreCats] : [...coreCats, ...otherCats];
 
@@ -224,16 +192,16 @@
     }).join('');
 
     const col3Html = col3Cats.length
-      ? col3Cats
-          .map((c) => `<li><a href="${categoryHref(c.slug)}">${escapeHtml(c.name)}</a></li>`)
-          .join('')
+      ? col3Cats.map((c) => `<li><a href="${categoryHref(c.slug)}">${escapeHtml(c.name)}</a></li>`).join('')
       : '<li><a href="/prep">Explore Prep Hub</a></li>';
 
     const col4Html = col4Cats.length
-      ? col4Cats
-          .map((c) => `<li><a href="${categoryHref(c.slug)}">${escapeHtml(c.name)}</a></li>`)
-          .join('')
+      ? col4Cats.map((c) => `<li><a href="${categoryHref(c.slug)}">${escapeHtml(c.name)}</a></li>`).join('')
       : '<li><a href="/prep?category=all">All Prep Resources</a></li>';
+
+    // Preserve any SSR SEO directory nav injected by server.js
+    const existingSeoNav = footer.querySelector('.seo-directory-nav');
+    const seoNavHtml = existingSeoNav ? existingSeoNav.outerHTML : '';
 
     injectStyles();
     footer.classList.add('tu-footer-enhanced');
@@ -256,9 +224,11 @@
         <div class="tu-footer-col">
           <h4>Quick Links</h4>
           <ul class="tu-footer-list">
-            <li><a href="/">Home</a></li>
-            <li><a href="/jobs.html">Live Tech Jobs</a></li>
+            <li><a href="/">Live Tech Jobs</a></li>
             <li><a href="/prep">Prep Hub</a></li>
+            <li><a href="/oa">OA Questions</a></li>
+            <li><a href="/experiences">Interview Experiences</a></li>
+            <li><a href="/blog">Blog &amp; Guide</a></li>
             <li><a href="/about.html">About Us</a></li>
             <li><a href="/contact.html">Contact Us</a></li>
             <li><a href="/privacy.html">Privacy Policy</a></li>
@@ -281,6 +251,8 @@
         </div>
       </div>
 
+      ${seoNavHtml}
+
       <div class="tu-footer-bottom">
         <span>Made with love by <strong>TechUpdates</strong> &copy; 2026</span>
         <span>One Community. Opportunities Across India.</span>
@@ -288,15 +260,10 @@
     `;
   };
 
-  // 1. Instant zero-flash render using inline Prep data or session cache
   const boot = window.__PREP_INITIAL_DATA__;
   if (boot && Array.isArray(boot.categories)) {
     renderFooter(boot.categories);
-    try {
-      sessionStorage.setItem(CACHE_KEY, JSON.stringify(boot.categories));
-    } catch {
-      // Ignore storage quota errors
-    }
+    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(boot.categories)); } catch {}
     return;
   }
 
@@ -304,22 +271,15 @@
   try {
     const raw = JSON.parse(sessionStorage.getItem(CACHE_KEY) || 'null');
     if (Array.isArray(raw) && raw.length) cached = raw;
-  } catch {
-    cached = null;
-  }
+  } catch {}
   renderFooter(cached || DEFAULT_CATEGORIES);
 
-  // 2. Always fetch live categories from MongoDB so Admin additions/removals reflect immediately
   fetch('/api/prep/categories', { cache: 'no-store' })
     .then((res) => (res.ok ? res.json() : null))
     .then((freshCats) => {
       if (!Array.isArray(freshCats)) return;
       renderFooter(freshCats);
-      try {
-        sessionStorage.setItem(CACHE_KEY, JSON.stringify(freshCats));
-      } catch {
-        // Ignore storage quota errors
-      }
+      try { sessionStorage.setItem(CACHE_KEY, JSON.stringify(freshCats)); } catch {}
     })
     .catch(() => {});
 })();

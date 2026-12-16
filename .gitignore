@@ -1,5 +1,4 @@
 node_modules/
-.envservice-account.json 
-service-account.json 
-service-account.json 
-.env 
+.env
+service-account.json
+temp-lc-repo/

@@ -13,6 +13,42 @@ const verifyAdmin = (req, res, next) => {
   next();
 };
 
+const ALIAS_MAP = {
+  goldman: 'Goldman Sachs',
+  goldmansachs: 'Goldman Sachs',
+  intel: 'Intel',
+  intelcorporation: 'Intel',
+  capital: 'Capital One',
+  electronic: 'Electronic Arts',
+  epic: 'Epic Systems',
+  five: 'Five Rings',
+  hewlett: 'Hewlett Packard Enterprise',
+  hudson: 'Hudson River Trading',
+  jane: 'Jane Street',
+  josh: 'Josh Technology Group',
+  lockheed: 'Lockheed Martin',
+  magic: 'Magic Leap',
+  mercado: 'Mercado Libre',
+  palo: 'Palo Alto Networks',
+  pocket: 'Pocket Gems',
+  riot: 'Riot Games',
+  tower: 'Tower Research Capital',
+  two: 'Two Sigma',
+  virtu: 'Virtu Financial'
+};
+
+const normalizeCompanyKey = (company) =>
+  String(company || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+const canonicalCompanyName = (company) => {
+  const trimmed = String(company || '').trim();
+  const key = normalizeCompanyKey(trimmed);
+  return ALIAS_MAP[key] || trimmed;
+};
+
+const normalizeUrl = (url) =>
+  String(url || '').trim().toLowerCase().replace(/\/+$/, '');
+
 const makeCompanySlug = (company) =>
   `${String(company || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}-interview-experiences`;
 
@@ -42,7 +78,19 @@ const detectSource = (url) => {
   return 'External Blog';
 };
 
-// Public: List all Company Experience Hubs (only published links counted/shown)
+// Helper: Find existing company hub by slug OR normalized company name
+async function findExistingHub(companyName) {
+  const canonical = canonicalCompanyName(companyName);
+  const slug = makeCompanySlug(canonical);
+  let existing = await InterviewExperience.findOne({ slug });
+  if (existing) return existing;
+
+  const targetKey = normalizeCompanyKey(canonical);
+  const candidates = await InterviewExperience.find({});
+  return candidates.find((doc) => normalizeCompanyKey(doc.company) === targetKey) || null;
+}
+
+// Public: List all Company Experience Hubs (deduplicated & only published links counted/shown)
 router.get('/', async (req, res) => {
   try {
     const items = await InterviewExperience.find({}, 'company slug title summary logoUrl links views updatedAt')
@@ -50,10 +98,23 @@ router.get('/', async (req, res) => {
       .limit(500)
       .lean();
 
-    const formatted = items
-      .map((item) => {
-        const pubLinks = (item.links || []).filter((l) => l.status !== 'pending');
-        return {
+    const dedupedMap = new Map();
+
+    for (const item of items) {
+      const pubLinks = (item.links || []).filter((l) => l.status !== 'pending');
+      if (!pubLinks.length) continue;
+
+      const key = normalizeCompanyKey(item.company);
+      if (!dedupedMap.has(key)) {
+        const seenUrls = new Set();
+        const uniqueLinks = pubLinks.filter((l) => {
+          const u = normalizeUrl(l.url);
+          if (seenUrls.has(u)) return false;
+          seenUrls.add(u);
+          return true;
+        });
+
+        dedupedMap.set(key, {
           _id: item._id,
           company: item.company,
           slug: item.slug,
@@ -61,12 +122,25 @@ router.get('/', async (req, res) => {
           summary: item.summary,
           logoUrl: item.logoUrl,
           views: item.views || 0,
-          experienceCount: pubLinks.length,
-          links: pubLinks
-        };
-      })
-      .filter((item) => item.experienceCount > 0);
+          experienceCount: uniqueLinks.length,
+          links: uniqueLinks,
+          _seenUrls: seenUrls
+        });
+      } else {
+        const existing = dedupedMap.get(key);
+        for (const l of pubLinks) {
+          const u = normalizeUrl(l.url);
+          if (!existing._seenUrls.has(u)) {
+            existing._seenUrls.add(u);
+            existing.links.push(l);
+          }
+        }
+        existing.experienceCount = existing.links.length;
+        existing.views += item.views || 0;
+      }
+    }
 
+    const formatted = Array.from(dedupedMap.values()).map(({ _seenUrls, ...rest }) => rest);
     res.json(formatted);
   } catch (err) {
     console.error('GET /api/experiences error:', err);
@@ -104,9 +178,10 @@ router.post('/submit', async (req, res) => {
       return res.status(400).json({ message: 'Company name and a valid http/https link are required.' });
     }
 
-    const slug = makeCompanySlug(company);
+    const cleanCompany = canonicalCompanyName(company);
+    const slug = makeCompanySlug(cleanCompany);
     const newEntry = {
-      title: String(title || `${company.trim()} ${role || 'SDE'} Interview Experience`).trim().slice(0, 220),
+      title: String(title || `${cleanCompany} ${role || 'SDE'} Interview Experience`).trim().slice(0, 220),
       url: String(url).trim().slice(0, 500),
       role: String(role || 'SDE / Intern').trim().slice(0, 100),
       verdict: ['Selected', 'Rejected', 'Pending'].includes(verdict) ? verdict : 'Selected',
@@ -116,17 +191,20 @@ router.post('/submit', async (req, res) => {
       status: 'pending'
     };
 
-    const existing = await InterviewExperience.findOne({ slug });
+    const existing = await findExistingHub(cleanCompany);
     if (existing) {
-      existing.links.push(newEntry);
-      await existing.save();
+      const seenUrls = new Set(existing.links.map((x) => normalizeUrl(x.url)));
+      if (!seenUrls.has(normalizeUrl(newEntry.url))) {
+        existing.links.push(newEntry);
+        await existing.save();
+      }
     } else {
       await InterviewExperience.create({
-        company: company.trim(),
+        company: cleanCompany,
         slug,
-        title: `${company.trim()} Interview Experiences (2026-27)`,
-        summary: `Curated ${company.trim()} interview experiences gathered from verified candidate write-ups.`,
-        logoUrl: resolveFavicon(company, ''),
+        title: `${cleanCompany} Interview Experiences (2026-27)`,
+        summary: `Curated ${cleanCompany} interview experiences gathered from verified candidate write-ups.`,
+        logoUrl: resolveFavicon(cleanCompany, ''),
         links: [newEntry]
       });
     }
@@ -149,10 +227,12 @@ router.post('/', verifyAdmin, async (req, res) => {
       return res.status(400).json({ message: 'Company name and at least one experience link are required.' });
     }
 
+    const cleanCompany = canonicalCompanyName(company);
+
     const cleanLinks = links
       .filter((l) => l && l.url && /^https?:\/\//i.test(l.url.trim()))
       .map((l) => ({
-        title: String(l.title || `${company.trim()} Interview Experience`).trim().slice(0, 220),
+        title: String(l.title || `${cleanCompany} Interview Experience`).trim().slice(0, 220),
         url: String(l.url).trim().slice(0, 500),
         role: String(l.role || 'SDE / Intern').trim().slice(0, 100),
         verdict: ['Selected', 'Rejected', 'Pending'].includes(l.verdict) ? l.verdict : 'Selected',
@@ -166,22 +246,23 @@ router.post('/', verifyAdmin, async (req, res) => {
       return res.status(400).json({ message: 'Please provide valid http/https links.' });
     }
 
-    const slug = makeCompanySlug(company);
-    const existing = await InterviewExperience.findOne({ slug });
+    const slug = makeCompanySlug(cleanCompany);
+    const existing = await findExistingHub(cleanCompany);
 
     if (existing) {
       if (title) existing.title = title.trim();
       if (summary !== undefined) existing.summary = summary.trim();
-      if (logoUrl) existing.logoUrl = resolveFavicon(company, logoUrl);
+      if (logoUrl) existing.logoUrl = resolveFavicon(cleanCompany, logoUrl);
 
       if (replaceAll) {
         existing.links = cleanLinks;
       } else {
-        const seenUrls = new Set(existing.links.map((x) => x.url.toLowerCase()));
+        const seenUrls = new Set(existing.links.map((x) => normalizeUrl(x.url)));
         cleanLinks.forEach((nl) => {
-          if (!seenUrls.has(nl.url.toLowerCase())) {
+          const normU = normalizeUrl(nl.url);
+          if (!seenUrls.has(normU)) {
             existing.links.push(nl);
-            seenUrls.add(nl.url.toLowerCase());
+            seenUrls.add(normU);
           }
         });
       }
@@ -190,13 +271,13 @@ router.post('/', verifyAdmin, async (req, res) => {
     }
 
     const created = await InterviewExperience.create({
-      company: company.trim(),
+      company: cleanCompany,
       slug,
-      title: String(title || `${company.trim()} Interview Experiences (2026-27)`).trim(),
+      title: String(title || `${cleanCompany} Interview Experiences (2026-27)`).trim(),
       summary:
         String(summary || '').trim() ||
-        `Curated ${company.trim()} interview experiences gathered across GeeksforGeeks, LeetCode Discuss, Medium, and verified candidates.`,
-      logoUrl: resolveFavicon(company, logoUrl),
+        `Curated ${cleanCompany} interview experiences gathered across GeeksforGeeks, LeetCode Discuss, Medium, and verified candidates.`,
+      logoUrl: resolveFavicon(cleanCompany, logoUrl),
       links: cleanLinks
     });
 

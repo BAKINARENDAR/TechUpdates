@@ -9,6 +9,75 @@ const { notifyGoogleIndexing } = require('../utils/googleIndexing');
 const router = express.Router();
 const SITE_URL = (process.env.SITE_URL || 'https://techupdates.me').replace(/\/$/, '');
 
+const SKILL_MATCHERS = [
+  ['Python', /\bpython\b/i],
+  ['Java', /\bjava\b(?!script)/i],
+  ['C++', /(?:^|[\s,/(])c\+\+(?:$|[\s,/.)])/i],
+  ['JavaScript', /\b(?:javascript|js)\b/i],
+  ['TypeScript', /\b(?:typescript|ts)\b/i],
+  ['React', /\breact(?:\.?js)?\b/i],
+  ['Node.js', /\bnode(?:\.?js)?\b/i],
+  ['Next.js', /\bnext(?:\.?js)?\b/i],
+  ['SQL', /\b(?:sql|mysql|postgresql|postgres)\b/i],
+  ['MongoDB', /\bmongodb\b/i],
+  ['AWS', /\baws\b/i],
+  ['Docker', /\bdocker\b/i],
+  ['Kubernetes', /\b(?:kubernetes|k8s)\b/i],
+  ['Git', /\bgit\b/i],
+  ['Go', /\bgolang\b/i],
+  ['Spring Boot', /\bspring\s*boot\b/i],
+  ['GenAI / ML', /\b(?:genai|llm|machine learning|deep learning|pytorch|tensorflow|nlp)\b/i],
+  ['APIs', /\b(?:rest\s*api|graphql|apis?)\b/i],
+  ['DSA', /\b(?:dsa|data structures|algorithms)\b/i],
+  ['Cloud', /\b(?:gcp|azure|cloud)\b/i],
+  ['Testing', /\b(?:selenium|qa|automation testing|manual testing)\b/i]
+];
+
+const extractCardMeta = (job) => {
+  const title = String(job.title || '');
+  const loc = String(job.location || '');
+  const raw = String(job.content || '');
+  const combined = `${title} ${loc} ${raw}`;
+
+  const isIntern = /\b(intern|internship|trainee|apprentice)\b/i.test(`${title} ${raw.slice(0, 260)}`);
+
+  let domainCategory = 'software';
+  if (/\b(ai|ml|machine learning|data\s*(?:science|scientist|analyst|engineer)|genai|llm|analytics)\b/i.test(title)) {
+    domainCategory = 'ai-data';
+  } else if (!/\b(software|sde|swe|developer|engineer|full[\s-]?stack|frontend|backend|web|mobile|android|ios|cloud|devops|qa|test|cyber|security|java|python|react|node)\b/i.test(title)) {
+    domainCategory = 'misc';
+  }
+
+  let workMode = '';
+  if (/\b(remote|work from home|wfh)\b/i.test(combined)) workMode = 'Remote';
+  else if (/\bhybrid\b/i.test(combined)) workMode = 'Hybrid';
+  else if (/\b(on[\s-]?site|in[\s-]?office|office)\b/i.test(combined)) workMode = 'On-site';
+
+  const skills = [];
+  for (const [label, regex] of SKILL_MATCHERS) {
+    if (regex.test(combined)) {
+      skills.push(label);
+      if (skills.length >= 4) break;
+    }
+  }
+
+  const highlights = [];
+  const lines = raw.split(/\r?\n/);
+  for (const line of lines) {
+    const clean = line
+      .replace(/^[\s\p{Emoji}\p{Extended_Pictographic}\uFE0F\u200D•▪▫▸►▻➤➢➔➜\-*#_=|>]+/gu, '')
+      .replace(/\*/g, '')
+      .trim();
+    if (!clean || clean.length < 22 || clean.length > 165) continue;
+    if (/https?:\/\//i.test(clean)) continue;
+    if (/^(?:company|role|title|location|apply|join|follow|whatsapp|telegram|youtube|linkedin|subscribe)\b/i.test(clean)) continue;
+    highlights.push(clean);
+    if (highlights.length >= 2) break;
+  }
+
+  return { isIntern, domainCategory, workMode, skills, highlights };
+};
+
 const slugify = (text = '') =>
   String(text)
     .toLowerCase()
@@ -133,7 +202,7 @@ router.get('/stats', checkAdmin, async (req, res) => {
   }
 });
 
-// GET all jobs (direct Google Favicon CDN URL when saved)
+// GET all jobs with lightweight extracted card metadata
 router.get('/', async (req, res) => {
   try {
     const search = (req.query.search || '').trim();
@@ -149,15 +218,28 @@ router.get('/', async (req, res) => {
       : {};
 
     const jobs = await Job.find(filter)
-      .select('title company location applyLink logoUrl views applyClicks dailyViews createdAt')
+      .select('title company location content applyLink logoUrl views applyClicks dailyViews createdAt')
       .sort({ createdAt: -1 })
-      .limit(100)
+      .limit(120)
       .lean();
 
-    const formatted = jobs.map((job) => ({
-      ...job,
-      companyImage: job.logoUrl || `/api/jobs/${job._id}/image`
-    }));
+    const formatted = jobs.map((job) => {
+      const meta = extractCardMeta(job);
+      return {
+        _id: job._id,
+        title: job.title,
+        company: job.company,
+        location: job.location,
+        applyLink: job.applyLink,
+        logoUrl: job.logoUrl,
+        views: job.views,
+        applyClicks: job.applyClicks,
+        dailyViews: job.dailyViews,
+        createdAt: job.createdAt,
+        companyImage: job.logoUrl || `/api/jobs/${job._id}/image`,
+        ...meta
+      };
+    });
 
     res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.set('Pragma', 'no-cache');
@@ -169,7 +251,7 @@ router.get('/', async (req, res) => {
   }
 });
 
-// GET company logo image (serves legacy uploads OR auto-resolves & saves Google Favicon on demand)
+// GET company logo image
 router.get('/:id/image', async (req, res) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
@@ -293,7 +375,7 @@ const trackApplyClick = async (req, res) => {
 router.post('/:id/click', trackApplyClick);
 router.patch('/:id/click', trackApplyClick);
 
-// Create new job (auto-collects verified Google Favicon + notifies Google Indexing API)
+// Create new job
 router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
   try {
     let companyImage = '';
@@ -331,7 +413,7 @@ router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
   }
 });
 
-// Update existing job + notify Google Indexing API
+// Update existing job
 router.put('/:id', checkAdmin, handleImageUpload, async (req, res) => {
   try {
     const updates = {
@@ -379,7 +461,7 @@ router.put('/:id', checkAdmin, handleImageUpload, async (req, res) => {
   }
 });
 
-// Delete job (DailyStat counters remain untouched + notifies Google to remove URL)
+// Delete job
 router.delete('/:id', checkAdmin, async (req, res) => {
   try {
     const deleted = await Job.findByIdAndDelete(req.params.id).lean();
