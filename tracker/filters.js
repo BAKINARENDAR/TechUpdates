@@ -7,12 +7,6 @@ const INTERNSHIP_ROLE_REGEX =
 const SENIOR_OR_EXP_BLOCK_REGEX =
   /\b(senior|sr\.?|snr\.?|staff|principal|lead|manager|director|vp|vice\s*president|head\s*of|architect|distinguished|fellow|chief|executive|partner|sde[\s-]?(?:2|3|4|ii|iii|iv)|swe[\s-]?(?:2|3|4|ii|iii|iv)|engineer[\s-]?(?:2|3|4|ii|iii|iv)|level\s*(?:4|5|6|7)|l[4-8]\b|\biii\b|\biv\b|\bv\b|[1-9]\+?\s*(?:\+\s*)?(?:years?|yrs?)(?:\s+of)?(?:\s+(?:non-internship\s+)?(?:professional|relevant|prior|work|software|engineering|industry))?\s+experience)\b/i;
 
-const TECH_ROLE_REGEX =
-  /\b(ai\s*engineer|ai[\s/-]*ml|genai|generative\s*ai|llm|agentic|machine\s*learning|deep\s*learning|nlp|computer\s*vision|data\s*scien|data\s*engineer|data\s*analyst|analytics|software|sde|swe|developer|programmer|coder|engineer|devops|sre|site\s*reliability|cloud|infrastructure|platform|system|systems|qa|quality\s*assurance|sdet|test|testing|automation|frontend|front[\s-]?end|backend|back[\s-]?end|full[\s-]?stack|web\s*dev|android|ios|mobile|flutter|react|node|java|python|c\+\+|golang|rust|security|cyber|infosec|soc\s*analyst|network|embedded|firmware|hardware|asic|vlsi|silicon|fpga|database|dba|sap|servicenow|salesforce|oracle|it\s+(?:intern|trainee|apprentice|analyst|engineer)|technology\s+(?:intern|analyst|trainee|apprentice)|technical\s+intern|computing|blockchain|web3)\b/i;
-
-const NON_TECH_BLOCK_REGEX =
-  /\b(sales|marketing|recruiter|recruiting|talent\s*acquisition|hr|human\s*resources|finance|accounting|accountant|chartered\s*accountant|legal|counsel|attorney|lawyer|graphic\s*design|video\s*editor|content\s*writer|copywriter|social\s*media|customer\s*support|customer\s*service|bpo|telecaller|business\s*development|supply\s*chain|procurement|logistics|retail\s*ops|interior|fashion|brand\s*manager|public\s*relations|hse|chemical\s*eng|civil\s*eng|mechanical\s*sales|audit\s*intern|tax\s*intern|investigation\s*approver|clinical|pharma\s*qa)\b/i;
-
 const SPAM_COMPANY_BLOCK_REGEX =
   /\b(outlier|remotasks|dataannotation|mercor|crossover|mindrift|telus\s*international\s*ai|appen|clickworker|lionbridge|staffing|recruiting\s*agency|manpower|randstad|adecco|kelly\s*services|teamlease|quess|internshala\s*trainings|codsoft|bharat\s*intern|prodigy\s*infotech|oasis\s*infobyte|octanet|cognifyz|technohacks|codesoft|letsgrowmore|sparks\s*foundation)\b/i;
 
@@ -21,7 +15,8 @@ const SKILLS_LIST = [
   'React', 'Node.js', 'Next.js', 'Express', 'MongoDB', 'PostgreSQL', 'MySQL',
   'AWS', 'Azure', 'GCP', 'Docker', 'Kubernetes', 'Linux', 'Git',
   'Machine Learning', 'Deep Learning', 'PyTorch', 'TensorFlow', 'LLM',
-  'Data Structures', 'Algorithms', 'REST API', 'GraphQL', 'CI/CD', 'Selenium'
+  'Data Structures', 'Algorithms', 'REST API', 'GraphQL', 'CI/CD', 'Selenium',
+  'Figma', 'UI/UX', 'Product Design', 'Excel', 'Tableau', 'Power BI'
 ];
 
 const decodeHtmlEntities = (str = '') =>
@@ -92,8 +87,6 @@ const isGenuineTechEntryRole = ({ company, title, location, applyLink, descripti
   if (!INDIA_LOCATION_REGEX.test(loc)) return false;
   if (!isInternshipOpportunity(t, descriptionText)) return false;
   if (SENIOR_OR_EXP_BLOCK_REGEX.test(combined)) return false;
-  if (NON_TECH_BLOCK_REGEX.test(t)) return false;
-  if (!TECH_ROLE_REGEX.test(t)) return false;
 
   return true;
 };
