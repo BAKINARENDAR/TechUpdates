@@ -1,5 +1,5 @@
 const { generateJobCardPng } = require('./cardGenerator');
-const { extractCompensation, getEligibleBatchLabel } = require('./filters');
+const { extractCompensation, getMatchedTargetBatches } = require('./filters');
 
 const SITE_URL = (process.env.SITE_URL || 'https://techupdates.me').replace(/\/$/, '');
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -17,9 +17,15 @@ const createJobSlug = (job) => {
   return raw ? `${raw}-${job._id}` : String(job._id);
 };
 
+const extractSkillsLine = (content = '') => {
+  const match = String(content).match(/^Skills:\s*(.+)$/im);
+  return match ? match[1].trim() : null;
+};
+
 const formatTelegramCaption = (job, techupdatesUrl) => {
   const { stipend, ctc } = extractCompensation(job.content);
-  const batches = getEligibleBatchLabel(`${job.title} ${job.content}`);
+  const batches = getMatchedTargetBatches(`${job.title} ${job.content}`);
+  const skills = extractSkillsLine(job.content);
   const isIntern = /\b(intern|internship|trainee|apprentice)\b/i.test(job.title);
 
   const lines = [
@@ -27,12 +33,12 @@ const formatTelegramCaption = (job, techupdatesUrl) => {
     ``,
     `Role: ${job.title}`,
     `Location: ${job.location}`,
-    `Eligible Batches: ${batches}`
+    `Eligible Batches: ${batches.length ? batches.join(', ') : 'Not specified in JD'}`
   ];
 
   if (stipend) lines.push(`Stipend: ${stipend}`);
   if (ctc) lines.push(`CTC: ${ctc}`);
-  if (!stipend && !ctc) lines.push(`Compensation: Competitive`);
+  if (skills) lines.push(`Skills: ${skills}`);
 
   lines.push(
     ``,
@@ -47,7 +53,11 @@ const formatTelegramCaption = (job, techupdatesUrl) => {
 };
 
 const sendTelegramPhoto = async (chatId, pngBuffer, caption) => {
-  if (!TELEGRAM_BOT_TOKEN || !chatId) return null;
+  if (!TELEGRAM_BOT_TOKEN || !chatId) {
+    console.warn('[Telegram skipped]: Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHANNEL_ID');
+    return null;
+  }
+
   const form = new FormData();
   form.append('chat_id', chatId);
   form.append('caption', caption);
@@ -78,7 +88,10 @@ const deleteTelegramMessage = async (chatId, messageId) => {
 };
 
 const publishJobToTelegram = async (job, chatId = TELEGRAM_CHANNEL_ID) => {
-  if (!TELEGRAM_BOT_TOKEN || !chatId) return null;
+  if (!TELEGRAM_BOT_TOKEN || !chatId) {
+    console.warn('[Telegram skipped]: Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHANNEL_ID');
+    return null;
+  }
   try {
     const jobUrl = `${SITE_URL}/job/${createJobSlug(job)}`;
     const caption = formatTelegramCaption(job, jobUrl);

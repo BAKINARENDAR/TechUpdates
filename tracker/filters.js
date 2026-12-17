@@ -4,8 +4,8 @@ const INDIA_LOCATION_REGEX =
 const ENTRY_LEVEL_REGEX =
   /\b(intern|internship|co-?op|new\s*grad|graduate|fresher|entry[\s-]?level|university\s*grad|campus|trainee|apprentice|junior|jr\.?|sde[\s-]?(?:1|i)\b|swe[\s-]?(?:1|i)\b|software\s*(?:development\s*)?engineer[\s-]?(?:1|i)\b|associate\s*(?:software|sde|swe|engineer|developer|systems|devops|qa|test|data|ai|ml|analyst|cloud|sre)|systems?\s*engineer|qa\s*engineer|quality\s*assurance|test\s*engineer|sdet|devops\s*engineer|site\s*reliability|2026|2027|2028|2029|2030)\b/i;
 
-const SENIOR_BLOCK_REGEX =
-  /\b(senior|sr\.?|snr\.?|staff|principal|lead|manager|director|vp|vice\s*president|head\s*of|architect|distinguished|fellow|chief|executive|partner|sde[\s-]?(?:2|3|4|ii|iii|iv)|swe[\s-]?(?:2|3|4|ii|iii|iv)|engineer[\s-]?(?:2|3|4|ii|iii|iv)|level\s*(?:4|5|6|7)|l[4-8]\b|\biii\b|\biv\b|\bv\b|2\+\s*years|3\+\s*years|4\+\s*years|5\+\s*years|6\+\s*years|7\+\s*years|8\+\s*years|10\+\s*years)\b/i;
+const SENIOR_OR_EXP_BLOCK_REGEX =
+  /\b(senior|sr\.?|snr\.?|staff|principal|lead|manager|director|vp|vice\s*president|head\s*of|architect|distinguished|fellow|chief|executive|partner|sde[\s-]?(?:2|3|4|ii|iii|iv)|swe[\s-]?(?:2|3|4|ii|iii|iv)|engineer[\s-]?(?:2|3|4|ii|iii|iv)|level\s*(?:4|5|6|7)|l[4-8]\b|\biii\b|\biv\b|\bv\b|[1-9]\+?\s*(?:\+\s*)?(?:years?|yrs?)(?:\s+of)?(?:\s+(?:non-internship\s+)?(?:professional|relevant|prior|work|software|engineering|industry))?\s+experience)\b/i;
 
 const TECH_ROLE_REGEX =
   /\b(ai\s*engineer|ai[\s/-]*ml|genai|generative\s*ai|llm|agentic|machine\s*learning|deep\s*learning|nlp|computer\s*vision|data\s*scien|data\s*engineer|data\s*analyst|analytics|software|sde|swe|developer|programmer|coder|engineer|devops|sre|site\s*reliability|cloud|infrastructure|platform|system|systems|qa|quality\s*assurance|sdet|test|testing|automation|frontend|front[\s-]?end|backend|back[\s-]?end|full[\s-]?stack|web\s*dev|android|ios|mobile|flutter|react|node|java|python|c\+\+|golang|rust|security|cyber|infosec|soc\s*analyst|network|embedded|firmware|hardware|asic|vlsi|silicon|fpga|database|dba|sap|servicenow|salesforce|oracle|it\s+(?:intern|trainee|apprentice|analyst|engineer)|technology\s+(?:intern|analyst|trainee|apprentice)|technical\s+intern|computing|blockchain|web3)\b/i;
@@ -48,32 +48,36 @@ const htmlToCleanText = (html = '') =>
     .map((line) => line.replace(/^[\s.,;:•\-*]+/, '').replace(/\s+/g, ' ').trim())
     .filter(Boolean)
     .join('\n')
-    .slice(0, 4000)
+    .slice(0, 4500)
     .trim();
 
-const extractBatchList = (text = '') => {
+const extractMentionedBatches = (text = '') => {
   const matches = String(text || '').match(/\b(202[0-9]|2030)\b/g) || [];
   return [...new Set(matches)].sort();
 };
+
+const getMatchedTargetBatches = (text = '') =>
+  extractMentionedBatches(text).filter((b) => TARGET_BATCHES.includes(b));
 
 const isGenuineTechEntryRole = ({ company, title, location, applyLink, descriptionText = '' }) => {
   const c = String(company || '').trim();
   const t = String(title || '').trim();
   const loc = String(location || '').trim();
   const url = String(applyLink || '').trim();
+  const combined = `${t} ${descriptionText}`;
 
   if (!c || !t || !loc || !/^https?:\/\//i.test(url)) return false;
   if (SPAM_COMPANY_BLOCK_REGEX.test(c)) return false;
   if (!INDIA_LOCATION_REGEX.test(loc)) return false;
-  if (SENIOR_BLOCK_REGEX.test(t)) return false;
+  if (SENIOR_OR_EXP_BLOCK_REGEX.test(combined)) return false;
   if (NON_TECH_BLOCK_REGEX.test(t)) return false;
   if (!ENTRY_LEVEL_REGEX.test(t)) return false;
   if (!TECH_ROLE_REGEX.test(t)) return false;
 
-  const mentionedBatches = extractBatchList(`${t} ${descriptionText}`);
+  const mentionedBatches = extractMentionedBatches(combined);
   if (mentionedBatches.length > 0) {
-    const hasTargetBatch = mentionedBatches.some((b) => TARGET_BATCHES.includes(b));
-    if (!hasTargetBatch) return false;
+    const matchedTargets = mentionedBatches.filter((b) => TARGET_BATCHES.includes(b));
+    if (matchedTargets.length === 0) return false;
   }
 
   return true;
@@ -82,7 +86,7 @@ const isGenuineTechEntryRole = ({ company, title, location, applyLink, descripti
 const extractCompensation = (text = '') => {
   const clean = String(text || '');
   const stipendMatch = clean.match(
-    /(?:₹|rs\.?|inr)\s*[\d,]+(?:\s*[-–to]+\s*(?:₹|rs\.?|inr)?\s*[\d,]+)?\s*(?:\/?\s*(?:month|mo|pm|per\s*month)|k\s*\/?\s*(?:month|mo))/i
+    /(?:₹|rs\.?|inr|\$)\s*[\d,]+(?:\.\d+)?(?:\s*(?:k|lpa))?(?:\s*[-–to]+\s*(?:₹|rs\.?|inr|\$)?\s*[\d,]+(?:\.\d+)?(?:\s*(?:k|lpa))?)?\s*(?:\/?\s*(?:month|mo|pm|per\s*month|hour|hr)|lpa)?/i
   );
   const ctcMatch = clean.match(
     /(?:₹|rs\.?|inr)?\s*\d+(?:\.\d+)?(?:\s*[-–to]+\s*\d+(?:\.\d+)?)?\s*lpa/i
@@ -101,14 +105,29 @@ const extractSkills = (text = '') => {
     const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const rx = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i');
     if (rx.test(lower)) found.push(skill);
-    if (found.length >= 8) break;
+    if (found.length >= 6) break;
   }
   return found;
 };
 
-const getEligibleBatchLabel = (text = '') => {
-  const found = extractBatchList(text).filter((b) => TARGET_BATCHES.includes(b));
-  return found.length ? found.join(', ') : '2026, 2027, 2028, 2029, 2030';
+const extractEligibilityNotes = (text = '') => {
+  const lines = String(text || '')
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^[\s.,;:•\-*]+/, '').trim())
+    .filter((l) => l.length > 12 && l.length < 180);
+
+  const notes = [];
+  for (const line of lines) {
+    if (
+      /\b(b\.?tech|b\.?e\.?|m\.?tech|mca|computer\s*science|information\s*technology|electronics|electrical|cgpa|gpa|graduat|enrolled|pursuing|currently\s+in\s+a)\b/i.test(
+        line
+      )
+    ) {
+      notes.push(line);
+      if (notes.length >= 2) break;
+    }
+  }
+  return notes;
 };
 
 const buildCleanContent = ({ company, title, location, descriptionText }) => {
@@ -118,21 +137,25 @@ const buildCleanContent = ({ company, title, location, descriptionText }) => {
     .filter(
       (l) =>
         l.length > 25 &&
-        !/equal\s*opportunity|accommodation|eeo|privacy\s*policy|cookie/i.test(l)
+        !/official\s+.*\s+career\s+portal\s+opening|equal\s*opportunity|accommodation|eeo|privacy\s*policy|cookie/i.test(
+          l
+        )
     );
 
   const overview =
-    rawLines.find((l) => l.length > 60 && l.length < 350) ||
-    `${company} is hiring for ${title} in ${location}. Join the engineering team to build reliable software and learn from real-world systems.`;
+    rawLines.find((l) => l.length > 55 && l.length < 360) ||
+    `${title} role at ${company} (${location}).`;
 
   const bullets = rawLines
-    .filter((l) => l !== overview && l.length < 220)
+    .filter((l) => l !== overview && l.length > 20 && l.length < 210)
     .slice(0, 4);
 
   const isIntern = /\b(intern|internship|co-?op|trainee|apprentice)\b/i.test(title);
-  const batchLabel = getEligibleBatchLabel(`${title} ${descriptionText}`);
+  const matchedBatches = getMatchedTargetBatches(`${title} ${descriptionText}`);
+  const batchText = matchedBatches.length ? matchedBatches.join(', ') : 'Not specified in JD';
   const skills = extractSkills(`${title} ${descriptionText}`);
   const { stipend, ctc } = extractCompensation(descriptionText);
+  const eligibilityNotes = extractEligibilityNotes(descriptionText);
 
   const sections = [];
   sections.push(`Job Description\n${overview}`);
@@ -142,13 +165,15 @@ const buildCleanContent = ({ company, title, location, descriptionText }) => {
   }
 
   const reqLines = [
-    `Eligible Batches: ${batchLabel}`,
-    `Open to: UG / PG (B.E / B.Tech / M.Tech / MCA)`,
-    `Role Type: ${isIntern ? 'Internship / Fresher Priority' : 'Entry Level (0–1 Years)'}`
+    `Eligible Batches: ${batchText}`,
+    `Role Type: ${isIntern ? 'Internship' : 'Entry-Level Role'}`
   ];
-  if (stipend) reqLines.push(`Stipend: ${stipend}`);
+  if (stipend) reqLines.push(`Stipend / Pay: ${stipend}`);
   if (ctc) reqLines.push(`CTC: ${ctc}`);
   if (skills.length) reqLines.push(`Skills: ${skills.join(', ')}`);
+  for (const note of eligibilityNotes) {
+    reqLines.push(`Note: ${note}`);
+  }
 
   sections.push(`Requirements\n${reqLines.join('\n')}`);
 
@@ -159,6 +184,6 @@ module.exports = {
   htmlToCleanText,
   isGenuineTechEntryRole,
   extractCompensation,
-  getEligibleBatchLabel,
+  getMatchedTargetBatches,
   buildCleanContent
 };
