@@ -1,0 +1,882 @@
+[
+  {
+    "name": "Goldman Sachs",
+    "ats": "custom",
+    "careers_url": "https://www.goldmansachs.com/careers"
+  },
+  {
+    "name": "IBM",
+    "ats": "custom",
+    "careers_url": "https://www.ibm.com/careers/search"
+  },
+  {
+    "name": "TCS",
+    "ats": "custom",
+    "careers_url": "https://www.tcs.com/careers"
+  },
+  {
+    "name": "Infosys",
+    "ats": "custom",
+    "careers_url": "https://www.infosys.com/careers"
+  },
+  {
+    "name": "Texas Instruments",
+    "ats": "custom",
+    "careers_url": "https://careers.ti.com/en/sites/CX"
+  },
+  {
+    "name": "Google",
+    "ats": "custom",
+    "careers_url": "https://www.google.com/about/careers/applications/jobs/results"
+  },
+  {
+    "name": "Morphle Labs",
+    "ats": "custom",
+    "careers_url": "https://morphlelabs.com/"
+  },
+  {
+    "name": "Oracle",
+    "ats": "custom",
+    "careers_url": "https://careers.oracle.com/en/sites/jobsearch"
+  },
+  {
+    "name": "JPMorgan Chase",
+    "ats": "custom",
+    "careers_url": "https://www.jpmorganchase.com/careers?redirect=careers_jpm"
+  },
+  {
+    "name": "HCLTech",
+    "ats": "custom",
+    "careers_url": "https://www.hcltech.com/careers"
+  },
+  {
+    "name": "Cognizant",
+    "ats": "custom",
+    "careers_url": "https://careers.cognizant.com"
+  },
+  {
+    "name": "Tech Mahindra",
+    "ats": "custom",
+    "careers_url": "https://careers.techmahindra.com/"
+  },
+  {
+    "name": "Zoho",
+    "ats": "custom",
+    "careers_url": "https://www.zoho.com/careers/"
+  },
+  {
+    "name": "Flipkart",
+    "ats": "custom",
+    "careers_url": "https://www.flipkartcareers.com/"
+  },
+  {
+    "name": "Capgemini",
+    "ats": "custom",
+    "careers_url": "https://www.capgemini.com/careers/"
+  },
+  {
+    "name": "BNY",
+    "ats": "custom",
+    "careers_url": "https://www.bny.com/corporate/global/en.html/jobs"
+  },
+  {
+    "name": "Value Labs",
+    "ats": "custom",
+    "careers_url": "https://www.valuelabs.com/careers/"
+  },
+  {
+    "name": "Deloitte",
+    "ats": "custom",
+    "careers_url": "https://apply.deloitte.com/en_US/careers"
+  },
+  {
+    "name": "Myntra",
+    "ats": "custom",
+    "careers_url": "https://www.myntra.com/"
+  },
+  {
+    "name": "Forma.ai",
+    "ats": "custom",
+    "careers_url": "https://www.forma.ai/careers"
+  },
+  {
+    "name": "Gartner India",
+    "ats": "custom",
+    "careers_url": "https://www.gartner.com/en"
+  },
+  {
+    "name": "NatWest",
+    "ats": "custom",
+    "careers_url": "https://www.natwest.com/"
+  },
+  {
+    "name": "Booking.com",
+    "ats": "custom",
+    "careers_url": "https://careers.booking.com/"
+  },
+  {
+    "name": "Swym",
+    "ats": "custom",
+    "careers_url": "https://swymcorp.com/"
+  },
+  {
+    "name": "ZS Associates",
+    "ats": "custom",
+    "careers_url": "https://www.zs.com/careers"
+  },
+  {
+    "name": "UBS Business Solutions",
+    "ats": "custom",
+    "careers_url": "https://www.ubs.com/in/en.html/jobs"
+  },
+  {
+    "name": "Tredence",
+    "ats": "custom",
+    "careers_url": "https://www.tredence.com/careers/greatest-of-ai"
+  },
+  {
+    "name": "Bajaj Finserv Health",
+    "ats": "custom",
+    "careers_url": "https://www.bajajfinservhealth.in/"
+  },
+  {
+    "name": "Azentio",
+    "ats": "custom",
+    "careers_url": "https://www.azentio.com/"
+  },
+  {
+    "name": "Genworx",
+    "ats": "custom",
+    "careers_url": "https://www.genworx.ai/"
+  },
+  {
+    "name": "Leap Finance",
+    "ats": "custom",
+    "careers_url": "https://leapfinance.com/jobs"
+  },
+  {
+    "name": "Ford Business Solutions",
+    "ats": "custom",
+    "careers_url": "https://www.india.ford.com/"
+  },
+  {
+    "name": "Codity.ai",
+    "ats": "custom",
+    "careers_url": "https://codity.ai/"
+  },
+  {
+    "name": "PlaySimple Games",
+    "ats": "custom",
+    "careers_url": "https://playsimple.in/"
+  },
+  {
+    "name": "7-Eleven GSC",
+    "ats": "custom",
+    "careers_url": "https://7-elevengsc.com/jobs/"
+  },
+  {
+    "name": "Fractal",
+    "ats": "custom",
+    "careers_url": "https://fractal.ai/"
+  },
+  {
+    "name": "Gigamon",
+    "ats": "custom",
+    "careers_url": "https://www.gigamon.com/company/careers.html"
+  },
+  {
+    "name": "BNP Paribas",
+    "ats": "custom",
+    "careers_url": "https://group.bnpparibas/en/"
+  },
+  {
+    "name": "Fidelity International",
+    "ats": "custom",
+    "careers_url": "https://www.fidelityinternational.com/"
+  },
+  {
+    "name": "EPAM",
+    "ats": "custom",
+    "careers_url": "https://www.epam.com/"
+  },
+  {
+    "name": "Euler Motors",
+    "ats": "custom",
+    "careers_url": "https://www.eulermotors.com/en/"
+  },
+  {
+    "name": "BluBridge Technologies",
+    "ats": "custom",
+    "careers_url": "https://blubridge.com/jobs"
+  },
+  {
+    "name": "Volvo Group India",
+    "ats": "custom",
+    "careers_url": "https://www.volvogroup.com/en/"
+  },
+  {
+    "name": "Rocketlane",
+    "ats": "custom",
+    "careers_url": "https://www.rocketlane.com/"
+  },
+  {
+    "name": "EnggOps",
+    "ats": "custom",
+    "careers_url": "https://enggops.com/"
+  },
+  {
+    "name": "Mr. Cooper",
+    "ats": "custom",
+    "careers_url": "https://www.mrcooper.com/"
+  },
+  {
+    "name": "SLB",
+    "ats": "custom",
+    "careers_url": "https://careers.slb.com/"
+  },
+  {
+    "name": "HashedIn Technologies",
+    "ats": "custom",
+    "careers_url": "https://hashedin.com/careers"
+  },
+  {
+    "name": "TVS Motor",
+    "ats": "custom",
+    "careers_url": "https://www.tvsmotor.com/"
+  },
+  {
+    "name": "Relanto",
+    "ats": "custom",
+    "careers_url": "https://www.relanto.ai/careers"
+  },
+  {
+    "name": "Lexdash",
+    "ats": "custom",
+    "careers_url": "https://lexdash.app/"
+  },
+  {
+    "name": "Esko",
+    "ats": "custom",
+    "careers_url": "https://www.esko.com/en"
+  },
+  {
+    "name": "Facilio",
+    "ats": "custom",
+    "careers_url": "https://facilio.com/careers/"
+  },
+  {
+    "name": "KaptureCX",
+    "ats": "custom",
+    "careers_url": "https://www.kapture.cx/careers/"
+  },
+  {
+    "name": "goML",
+    "ats": "custom",
+    "careers_url": "https://www.goml.io/careers"
+  },
+  {
+    "name": "MathCo",
+    "ats": "custom",
+    "careers_url": "https://mathco.com/careers/"
+  },
+  {
+    "name": "Odessa",
+    "ats": "custom",
+    "careers_url": "https://www.odessainc.com/careers/"
+  },
+  {
+    "name": "Kaar Technologies",
+    "ats": "custom",
+    "careers_url": "https://www.kaartech.com/"
+  },
+  {
+    "name": "SurveySparrow",
+    "ats": "custom",
+    "careers_url": "https://surveysparrow.keka.com/careers"
+  },
+  {
+    "name": "Subscribili",
+    "ats": "custom",
+    "careers_url": "https://subscribili.com/"
+  },
+  {
+    "name": "Tata Electronics",
+    "ats": "custom",
+    "careers_url": "https://www.tataelectronics.com/work-with-us"
+  },
+  {
+    "name": "Nissan Digital",
+    "ats": "custom",
+    "careers_url": "https://www.nissan-global.com/EN/"
+  },
+  {
+    "name": "Virtusa",
+    "ats": "custom",
+    "careers_url": "https://www.virtusa.com/jobs"
+  },
+  {
+    "name": "Atos",
+    "ats": "custom",
+    "careers_url": "https://www.atos.ai/en/careers"
+  },
+  {
+    "name": "Mu Sigma",
+    "ats": "custom",
+    "careers_url": "https://www.mu-sigma.com/"
+  },
+  {
+    "name": "Advantest India",
+    "ats": "custom",
+    "careers_url": "https://www.advantest.com/en/"
+  },
+  {
+    "name": "NSE",
+    "ats": "custom",
+    "careers_url": "https://www.nseindia.com/"
+  },
+  {
+    "name": "LTIMindtree",
+    "ats": "custom",
+    "careers_url": "https://www.ltm.com/careers"
+  },
+  {
+    "name": "Synergech",
+    "ats": "custom",
+    "careers_url": "https://www.synergech.com/jobs"
+  },
+  {
+    "name": "Omnicom Global Solutions",
+    "ats": "custom",
+    "careers_url": "https://omnicomglobalsolutions.com/"
+  },
+  {
+    "name": "Mindsprint",
+    "ats": "custom",
+    "careers_url": "https://www.mindsprint.com/"
+  },
+  {
+    "name": "Bi3 Technologies",
+    "ats": "jsonld",
+    "careers_url": "https://www.bi3technologies.com/careers"
+  },
+  {
+    "name": "UpTroop",
+    "ats": "custom",
+    "careers_url": "https://www.uptroop.io/careers"
+  },
+  {
+    "name": "Intellect Design",
+    "ats": "custom",
+    "careers_url": "https://intellectdesign.com/"
+  },
+  {
+    "name": "GEP Worldwide",
+    "ats": "custom",
+    "careers_url": "https://www.gep.com/careers"
+  },
+  {
+    "name": "Psiog Digital",
+    "ats": "custom",
+    "careers_url": "https://psiog.com/careers/"
+  },
+  {
+    "name": "KPIT Technologies",
+    "ats": "custom",
+    "careers_url": "https://www.kpit.com/careers-overview/"
+  },
+  {
+    "name": "Cognitica AI",
+    "ats": "custom",
+    "careers_url": "https://www.cognitica.ai/"
+  },
+  {
+    "name": "Squash Apps",
+    "ats": "custom",
+    "careers_url": "https://squashapps.com/careers/"
+  },
+  {
+    "name": "Acheron Software Consultancy",
+    "ats": "custom",
+    "careers_url": "https://www.acheron-tech.com/careers"
+  },
+  {
+    "name": "L&T Technology Services",
+    "ats": "custom",
+    "careers_url": "https://www.ltts.com/careers"
+  },
+  {
+    "name": "Webberax",
+    "ats": "custom",
+    "careers_url": "https://webberax.com/careers/"
+  },
+  {
+    "name": "Mitsogo Technologies",
+    "ats": "custom",
+    "careers_url": "https://www.mitsogo.com/careers/"
+  },
+  {
+    "name": "Hexaware",
+    "ats": "custom",
+    "careers_url": "https://jobs.hexaware.com/"
+  },
+  {
+    "name": "DataWeave",
+    "ats": "custom",
+    "careers_url": "https://dataweave.com/"
+  },
+  {
+    "name": "Kovai.co",
+    "ats": "custom",
+    "careers_url": "https://www.kovai.co/careers/"
+  },
+  {
+    "name": "i-exceed",
+    "ats": "custom",
+    "careers_url": "https://www.i-exceed.com/careers/"
+  },
+  {
+    "name": "Tesla",
+    "ats": "custom",
+    "careers_url": "https://www.tesla.com/careers/search"
+  },
+  {
+    "name": "SAP",
+    "ats": "custom",
+    "careers_url": "https://jobs.sap.com"
+  },
+  {
+    "name": "Fortinet",
+    "ats": "custom",
+    "careers_url": "https://www.fortinet.com/corporate/careers"
+  },
+  {
+    "name": "Swiggy",
+    "ats": "custom",
+    "careers_url": "https://careers.swiggy.in/"
+  },
+  {
+    "name": "Samsung",
+    "ats": "custom",
+    "careers_url": "https://www.samsung.com/in/about-us/careers/"
+  },
+  {
+    "name": "Meta",
+    "ats": "custom",
+    "careers_url": "https://www.metacareers.com/jobsearch/"
+  },
+  {
+    "name": "ARTPARK",
+    "ats": "custom",
+    "careers_url": "https://www.artpark.in/careers"
+  },
+  {
+    "name": "Apple",
+    "ats": "custom",
+    "careers_url": "https://jobs.apple.com/en-in/search?location=india-INDC"
+  },
+  {
+    "name": "Gradious",
+    "ats": "custom",
+    "careers_url": "https://gradious.com/jobs/"
+  },
+  {
+    "name": "Bajaj Finance",
+    "ats": "custom",
+    "careers_url": "https://www.bajajfinserv.in/bajaj-finance"
+  },
+  {
+    "name": "Cummins",
+    "ats": "custom",
+    "careers_url": "https://www.cummins.com/en-in"
+  },
+  {
+    "name": "Ather Energy",
+    "ats": "custom",
+    "careers_url": "https://www.atherenergy.com/"
+  },
+  {
+    "name": "Ericsson",
+    "ats": "custom",
+    "careers_url": "https://www.ericsson.com/en"
+  },
+  {
+    "name": "CredResolve",
+    "ats": "custom",
+    "careers_url": "https://credresolve.com/careers"
+  },
+  {
+    "name": "BigBasket",
+    "ats": "custom",
+    "careers_url": "https://careers.bigbasket.com/"
+  },
+  {
+    "name": "Ashok Leyland",
+    "ats": "custom",
+    "careers_url": "https://ashokleyland.com/"
+  },
+  {
+    "name": "Dassault Systemes",
+    "ats": "custom",
+    "careers_url": "https://www.3ds.com/careers"
+  },
+  {
+    "name": "Coditas",
+    "ats": "custom",
+    "careers_url": "https://coditas.com/careers"
+  },
+  {
+    "name": "Celestica",
+    "ats": "custom",
+    "careers_url": "https://www.celestica.com/careers/working-at-celestica"
+  },
+  {
+    "name": "Fujitsu Research India",
+    "ats": "custom",
+    "careers_url": "https://fujitsu.com/"
+  },
+  {
+    "name": "GrayQuest",
+    "ats": "custom",
+    "careers_url": "https://www.grayquest.com/jobs"
+  },
+  {
+    "name": "Flexiloans",
+    "ats": "custom",
+    "careers_url": "https://flexiloans.com/loan/careers"
+  },
+  {
+    "name": "HealthEdge",
+    "ats": "custom",
+    "careers_url": "https://healthedge.com/about-us/careers/"
+  },
+  {
+    "name": "Infineon Technologies",
+    "ats": "custom",
+    "careers_url": "https://jobs.infineon.com/careers"
+  },
+  {
+    "name": "iMerit",
+    "ats": "custom",
+    "careers_url": "https://imerit.net/"
+  },
+  {
+    "name": "IHX",
+    "ats": "custom",
+    "careers_url": "https://www.ihx.in/"
+  },
+  {
+    "name": "Futures First",
+    "ats": "custom",
+    "careers_url": "https://futuresfirst.com/careers/"
+  },
+  {
+    "name": "Ittiam Systems",
+    "ats": "custom",
+    "careers_url": "https://www.ittiam.com/careers/"
+  },
+  {
+    "name": "Infor",
+    "ats": "custom",
+    "careers_url": "https://www.infor.com/about/careers"
+  },
+  {
+    "name": "Keysight",
+    "ats": "custom",
+    "careers_url": "https://www.keysight.com/us/en/home.html"
+  },
+  {
+    "name": "KPMG India",
+    "ats": "custom",
+    "careers_url": "https://kpmg.com/in/en.html"
+  },
+  {
+    "name": "Nokia",
+    "ats": "custom",
+    "careers_url": "https://www.nokia.com/"
+  },
+  {
+    "name": "Microchip Technology",
+    "ats": "custom",
+    "careers_url": "https://microchip.com/"
+  },
+  {
+    "name": "MathWorks",
+    "ats": "custom",
+    "careers_url": "https://mathworks.com/"
+  },
+  {
+    "name": "MediaTek",
+    "ats": "custom",
+    "careers_url": "https://www.mediatek.com/"
+  },
+  {
+    "name": "Mindgrove Technologies",
+    "ats": "custom",
+    "careers_url": "https://mindgrovetech.zohorecruit.in/jobs/Careers"
+  },
+  {
+    "name": "Mercedes-Benz",
+    "ats": "custom",
+    "careers_url": "https://www.mercedes-benz.com/en/"
+  },
+  {
+    "name": "MakeMyTrip",
+    "ats": "custom",
+    "careers_url": "https://www.makemytrip.com/"
+  },
+  {
+    "name": "Orangewood Labs",
+    "ats": "custom",
+    "careers_url": "https://www.orangewood.co/jobs"
+  },
+  {
+    "name": "PwC Acceleration Centre",
+    "ats": "custom",
+    "careers_url": "https://www.pwc.com/gx/en.html"
+  },
+  {
+    "name": "OneBanc",
+    "ats": "custom",
+    "careers_url": "https://onebanc.ai/error?code=404&trace=dcgapx1-sh03r02-d700e4b2c19231ca001cea55b85f69af&url=/jobs&host=onebanc.ai"
+  },
+  {
+    "name": "Samsung Prism",
+    "ats": "custom",
+    "careers_url": "https://www.samsung.com/in/about-us/careers/"
+  },
+  {
+    "name": "SAP Labs",
+    "ats": "custom",
+    "careers_url": "https://www.sap.com/india/index.html"
+  },
+  {
+    "name": "Schneider Electric",
+    "ats": "custom",
+    "careers_url": "https://www.se.com/in/en/"
+  },
+  {
+    "name": "PolyMage Labs",
+    "ats": "custom",
+    "careers_url": "https://www.polymagelabs.com/"
+  },
+  {
+    "name": "Siemens",
+    "ats": "custom",
+    "careers_url": "https://www.siemens.com/en-us/company/jobs/"
+  },
+  {
+    "name": "Securin",
+    "ats": "custom",
+    "careers_url": "https://www.securin.io/jobs"
+  },
+  {
+    "name": "Renault Group",
+    "ats": "custom",
+    "careers_url": "https://www.renaultgroup.com/en/careers/"
+  },
+  {
+    "name": "Zeuron.ai",
+    "ats": "custom",
+    "careers_url": "https://zeuron.ai/"
+  },
+  {
+    "name": "Simplismart",
+    "ats": "custom",
+    "careers_url": "https://simplismarttech.keka.com/careers/"
+  },
+  {
+    "name": "Tata Elxsi",
+    "ats": "custom",
+    "careers_url": "https://www.tataelxsi.com/careers"
+  },
+  {
+    "name": "Mahindra & Mahindra",
+    "ats": "custom",
+    "careers_url": "https://www.mahindra.com/career"
+  },
+  {
+    "name": "ZF Group",
+    "ats": "custom",
+    "careers_url": "https://www.zf.com/mobile/en/careers/careers.html"
+  },
+  {
+    "name": "Tejas Networks",
+    "ats": "custom",
+    "careers_url": "https://www.tejasnetworks.com/careers/"
+  },
+  {
+    "name": "VickyBytes",
+    "ats": "custom",
+    "careers_url": "https://vickybytes.com/jobs"
+  },
+  {
+    "name": "ADP India",
+    "ats": "custom",
+    "careers_url": "https://in.adp.com/"
+  },
+  {
+    "name": "AT&T",
+    "ats": "custom",
+    "careers_url": "https://www.att.com/"
+  },
+  {
+    "name": "Striim",
+    "ats": "custom",
+    "careers_url": "https://www.striim.com/careers/"
+  },
+  {
+    "name": "Codingal",
+    "ats": "custom",
+    "careers_url": "https://www.codingal.com/?utm_source=yc/jobs"
+  },
+  {
+    "name": "Tally Solutions",
+    "ats": "custom",
+    "careers_url": "https://tallysolutions.com/careers/"
+  },
+  {
+    "name": "Adalat AI",
+    "ats": "custom",
+    "careers_url": "https://www.adalat.ai/careers"
+  },
+  {
+    "name": "Material Depot",
+    "ats": "custom",
+    "careers_url": "https://materialdepot.com/careers"
+  },
+  {
+    "name": "Weekday",
+    "ats": "custom",
+    "careers_url": "https://www.weekday.works/jobs"
+  },
+  {
+    "name": "AlgoUniversity",
+    "ats": "custom",
+    "careers_url": "https://www.algouniversity.com/careers/"
+  },
+  {
+    "name": "Inito",
+    "ats": "custom",
+    "careers_url": "https://www.inito.com/careers"
+  },
+  {
+    "name": "Vahan",
+    "ats": "custom",
+    "careers_url": "https://www.vahan.ai/jobs/"
+  },
+  {
+    "name": "Binks",
+    "ats": "custom",
+    "careers_url": "https://getbinks.com/"
+  },
+  {
+    "name": "OneFin",
+    "ats": "custom",
+    "careers_url": "https://www.onefin.in/careers"
+  },
+  {
+    "name": "Infinity",
+    "ats": "custom",
+    "careers_url": "https://www.infinityapp.in/"
+  },
+  {
+    "name": "BusinessOnBot",
+    "ats": "custom",
+    "careers_url": "https://www.businessonbot.com/"
+  },
+  {
+    "name": "Explorex",
+    "ats": "custom",
+    "careers_url": "https://explorex.co/jobs"
+  },
+  {
+    "name": "Betterhalf",
+    "ats": "custom",
+    "careers_url": "https://play.google.com/store/search?q=betterhalf&c=apps&hl=en_IN"
+  },
+  {
+    "name": "PrimeVault",
+    "ats": "custom",
+    "careers_url": "https://www.primevault.com/"
+  },
+  {
+    "name": "SuperKalam",
+    "ats": "custom",
+    "careers_url": "https://www.ycombinator.com/companies/superkalam/jobs"
+  },
+  {
+    "name": "Wifi Dabba, Inc.",
+    "ats": "custom",
+    "careers_url": "https://in.dabba.com/"
+  },
+  {
+    "name": "RocketSDR",
+    "ats": "custom",
+    "careers_url": "https://www.rocketsdr.ai/login?next=%2Fjobs"
+  },
+  {
+    "name": "GoSats",
+    "ats": "custom",
+    "careers_url": "https://gosats.io/jobs"
+  },
+  {
+    "name": "Coulomb AI",
+    "ats": "custom",
+    "careers_url": "https://coulomb.ai/"
+  },
+  {
+    "name": "FrontPage",
+    "ats": "custom",
+    "careers_url": "https://front.page/"
+  },
+  {
+    "name": "Infer",
+    "ats": "custom",
+    "careers_url": "https://www.infer.so/"
+  },
+  {
+    "name": "xPay",
+    "ats": "custom",
+    "careers_url": "https://www.xpaycheckout.com/careers"
+  },
+  {
+    "name": "Orange Health Labs",
+    "ats": "custom",
+    "careers_url": "https://www.orangehealth.in/jobs"
+  },
+  {
+    "name": "Khatabook",
+    "ats": "custom",
+    "careers_url": "https://khatabook.com/hiring/"
+  },
+  {
+    "name": "Rivia.AI",
+    "ats": "custom",
+    "careers_url": "https://rivia.ai/jobs"
+  },
+  {
+    "name": "RamAIn",
+    "ats": "custom",
+    "careers_url": "https://ramain.ai/careers/"
+  },
+  {
+    "name": "ShortLoop",
+    "ats": "custom",
+    "careers_url": "https://shortloop.ai/"
+  },
+  {
+    "name": "Karbon Card",
+    "ats": "custom",
+    "careers_url": "https://www.karboncard.com/"
+  },
+  {
+    "name": "Statiq.",
+    "ats": "custom",
+    "careers_url": "https://www.statiq.in/"
+  },
+  {
+    "name": "Advantage Club",
+    "ats": "custom",
+    "careers_url": "https://www.advantageclub.ai/"
+  }
+]

@@ -5,9 +5,11 @@ const Job = require('../models/Job');
 const DailyStat = require('../models/DailyStat');
 const { resolveCompanyFavicon, resolveLogoInput } = require('../utils/companyLogo');
 const { notifyGoogleIndexing } = require('../utils/googleIndexing');
+const { publishJobToTelegram, deleteTelegramMessage } = require('../tracker/telegramHelper');
 
 const router = express.Router();
 const SITE_URL = (process.env.SITE_URL || 'https://techupdates.me').replace(/\/$/, '');
+const TELEGRAM_CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID || '';
 
 const SKILL_MATCHERS = [
   ['Python', /\bpython\b/i],
@@ -375,7 +377,7 @@ const trackApplyClick = async (req, res) => {
 router.post('/:id/click', trackApplyClick);
 router.patch('/:id/click', trackApplyClick);
 
-// Create new job
+// Create new manual job + post branded card to Telegram
 router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
   try {
     let companyImage = '';
@@ -394,10 +396,17 @@ router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
       content: req.body.content,
       applyLink: req.body.applyLink,
       logoUrl,
-      companyImage
+      companyImage,
+      source: 'manual'
     });
 
     const saved = await newJob.save();
+    const telegramMessageId = await publishJobToTelegram(saved.toObject(), TELEGRAM_CHANNEL_ID);
+    if (telegramMessageId) {
+      saved.telegramMessageId = telegramMessageId;
+      await saved.save();
+    }
+
     const jobObj = saved.toObject();
     delete jobObj.companyImage;
 
@@ -461,12 +470,16 @@ router.put('/:id', checkAdmin, handleImageUpload, async (req, res) => {
   }
 });
 
-// Delete job
+// Delete job + delete from Telegram if posted
 router.delete('/:id', checkAdmin, async (req, res) => {
   try {
     const deleted = await Job.findByIdAndDelete(req.params.id).lean();
     if (!deleted) {
       return res.status(404).json({ message: 'Job not found' });
+    }
+
+    if (deleted.telegramMessageId) {
+      await deleteTelegramMessage(TELEGRAM_CHANNEL_ID, deleted.telegramMessageId);
     }
 
     notifyGoogleIndexing(buildJobUrl(deleted), 'URL_DELETED');

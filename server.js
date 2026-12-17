@@ -408,9 +408,12 @@ const renderJobPage = async (req, res, job) => {
       <div class="detail-content">${escapeHtml(cleanedContent)}</div>
       <div class="apply-box">
         <p style="font-weight: 600;">Ready to apply for this role at ${escapeHtml(job.company)}?</p>
-        <a id="applyNowBtn" href="${escapeHtml(job.applyLink)}" target="_blank" rel="noopener noreferrer" class="btn-apply">
-          Apply Now &rarr;
-        </a>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+          <a href="/prep" class="btn-secondary" style="text-decoration:none;">Prep Hub</a>
+          <a id="applyNowBtn" href="${escapeHtml(job.applyLink)}" target="_blank" rel="noopener noreferrer" class="btn-apply">
+            Apply Now &rarr;
+          </a>
+        </div>
       </div>
       ${relatedLinksHtml}
     </div>`;

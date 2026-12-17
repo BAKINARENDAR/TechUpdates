@@ -47,6 +47,15 @@ const jobSchema = new mongoose.Schema(
     applyClicks: {
       type: Number,
       default: 0
+    },
+    source: {
+      type: String,
+      enum: ['tracker', 'manual'],
+      default: 'manual'
+    },
+    telegramMessageId: {
+      type: Number,
+      default: null
     }
   },
   { timestamps: true }
