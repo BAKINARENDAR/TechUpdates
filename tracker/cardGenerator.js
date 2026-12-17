@@ -102,7 +102,6 @@ const wrapTitle = (title = '', maxChars = 24) => {
 const generateJobCardPng = async ({ company, title, location, logoUrl = '' }) => {
   const W = 1200;
   const H = 630;
-  const isIntern = /\b(intern|internship|trainee|apprentice)\b/i.test(title);
   const titleLines = wrapTitle(title, 24);
   const shortLoc = String(location || 'India').split(',')[0].trim().slice(0, 26);
   const modePill = /remote/i.test(location)
@@ -130,9 +129,9 @@ const generateJobCardPng = async ({ company, title, location, logoUrl = '' }) =>
     <text x="126" y="65" font-family="DejaVu Sans, Arial, sans-serif" font-size="28" font-weight="700" fill="#0f172a">Tech</text>
     <text x="190" y="65" font-family="DejaVu Sans, Arial, sans-serif" font-size="28" font-weight="700" fill="#f97316">Updates</text>
 
-    <rect x="945" y="36" width="185" height="40" rx="20" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
-    <circle cx="967" cy="56" r="6" fill="#f97316"/>
-    <text x="982" y="63" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#ea580c">${isIntern ? 'Internship Alert' : 'Hiring Now'}</text>
+    <rect x="935" y="36" width="195" height="40" rx="20" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
+    <circle cx="957" cy="56" r="6" fill="#f97316"/>
+    <text x="972" y="63" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#ea580c">Internship Alert</text>
 
     <rect x="70" y="102" width="1060" height="468" rx="24" fill="#ffffff" stroke="#e2e8f0" stroke-width="2"/>
 
@@ -142,14 +141,11 @@ const generateJobCardPng = async ({ company, title, location, logoUrl = '' }) =>
     <text x="355" y="210" font-family="DejaVu Sans, Arial, sans-serif" font-size="28" font-weight="700" fill="#2563eb">${escapeXml(company)}</text>
     ${titleSvg}
 
-    <rect x="115" y="458" width="275" height="54" rx="27" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
-    <text x="252" y="492" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="600" fill="#1d4ed8">${escapeXml(shortLoc)}</text>
+    <rect x="115" y="458" width="290" height="54" rx="27" fill="#eff6ff" stroke="#bfdbfe" stroke-width="1.5"/>
+    <text x="260" y="492" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="600" fill="#1d4ed8">${escapeXml(shortLoc)}</text>
 
-    <rect x="406" y="458" width="150" height="54" rx="27" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
-    <text x="481" y="492" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="600" fill="#334155">${escapeXml(modePill)}</text>
-
-    <rect x="572" y="458" width="245" height="54" rx="27" fill="#fff7ed" stroke="#fed7aa" stroke-width="1.5"/>
-    <text x="694" y="492" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="20" font-weight="700" fill="#c2410c">Batch: 2026–2030</text>
+    <rect x="422" y="458" width="155" height="54" rx="27" fill="#f1f5f9" stroke="#cbd5e1" stroke-width="1.5"/>
+    <text x="499" y="492" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="21" font-weight="600" fill="#334155">${escapeXml(modePill)}</text>
 
     <rect x="895" y="454" width="190" height="62" rx="14" fill="#f97316"/>
     <text x="990" y="493" text-anchor="middle" font-family="DejaVu Sans, Arial, sans-serif" font-size="22" font-weight="700" fill="#ffffff">Apply Now</text>

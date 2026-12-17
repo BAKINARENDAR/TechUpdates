@@ -1,5 +1,5 @@
 const { generateJobCardPng } = require('./cardGenerator');
-const { extractCompensation, getMatchedTargetBatches } = require('./filters');
+const { extractCompensation, getEligibilitySummary } = require('./filters');
 
 const SITE_URL = (process.env.SITE_URL || 'https://techupdates.me').replace(/\/$/, '');
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -24,20 +24,25 @@ const extractSkillsLine = (content = '') => {
 
 const formatTelegramCaption = (job, techupdatesUrl) => {
   const { stipend, ctc } = extractCompensation(job.content);
-  const batches = getMatchedTargetBatches(`${job.title} ${job.content}`);
+  const eligibility = getEligibilitySummary(`${job.title} ${job.content}`);
   const skills = extractSkillsLine(job.content);
-  const isIntern = /\b(intern|internship|trainee|apprentice)\b/i.test(job.title);
 
   const lines = [
-    `*${job.company} is Hiring${isIntern ? ' Interns' : ''}*`,
+    `*${job.company} is Hiring Interns*`,
     ``,
     `Role: ${job.title}`,
-    `Location: ${job.location}`,
-    `Eligible Batches: ${batches.length ? batches.join(', ') : 'Not specified in JD'}`
+    `Location: ${job.location}`
   ];
 
+  if (eligibility) {
+    lines.push(
+      eligibility.type === 'batches'
+        ? `Eligible Batches: ${eligibility.value}`
+        : `Eligibility: ${eligibility.value}`
+    );
+  }
   if (stipend) lines.push(`Stipend: ${stipend}`);
-  if (ctc) lines.push(`CTC: ${ctc}`);
+  if (ctc) lines.push(`CTC / PPO Info: ${ctc}`);
   if (skills) lines.push(`Skills: ${skills}`);
 
   lines.push(
