@@ -1,5 +1,5 @@
 const { generateJobCardPng } = require('./cardGenerator');
-const { extractCompensation } = require('./filters');
+const { extractCompensation, getEligibleBatchLabel } = require('./filters');
 
 const SITE_URL = (process.env.SITE_URL || 'https://techupdates.me').replace(/\/$/, '');
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
@@ -19,12 +19,15 @@ const createJobSlug = (job) => {
 
 const formatTelegramCaption = (job, techupdatesUrl) => {
   const { stipend, ctc } = extractCompensation(job.content);
+  const batches = getEligibleBatchLabel(`${job.title} ${job.content}`);
   const isIntern = /\b(intern|internship|trainee|apprentice)\b/i.test(job.title);
+
   const lines = [
     `*${job.company} is Hiring${isIntern ? ' Interns' : ''}*`,
     ``,
     `Role: ${job.title}`,
-    `Location: ${job.location}`
+    `Location: ${job.location}`,
+    `Eligible Batches: ${batches}`
   ];
 
   if (stipend) lines.push(`Stipend: ${stipend}`);

@@ -10,6 +10,7 @@ const MONGO_URI = process.env.MONGO_URI || '';
 const TELEGRAM_CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID || '';
 
 const DRY_RUN = process.argv.includes('--dry-run');
+const RESET_ALL = process.argv.includes('--reset');
 const MAX_POSTS_PER_RUN = Number(process.env.MAX_POSTS_PER_RUN || 15);
 const COMPANIES_PATH = path.join(__dirname, 'companies.json');
 const STATUS_PATH = path.join(__dirname, 'STATUS.md');
@@ -21,6 +22,12 @@ const normalizeUrl = (url = '') =>
 
 const normalizePairKey = (company = '', title = '') =>
   `${String(company).toLowerCase().replace(/[^a-z0-9]/g, '')}::${String(title).toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+
+const isInternshipRole = (job) =>
+  /\b(intern|internship|trainee|apprentice)\b/i.test(`${job.title || ''} ${String(job.content || '').slice(0, 250)}`);
+
+const prioritizeInternships = (jobs) =>
+  [...jobs].sort((a, b) => Number(isInternshipRole(b)) - Number(isInternshipRole(a)));
 
 const isManualLinkExpired = async (url) => {
   try {
@@ -106,16 +113,28 @@ const scanAllOfficialPortals = async () => {
     return true;
   });
 
-  return { uniqueJobs, healthyCompanies };
+  return { uniqueJobs: prioritizeInternships(uniqueJobs), healthyCompanies };
 };
 
 async function run() {
   console.log(`[TechUpdates Official Portal Tracker] Starting (${DRY_RUN ? 'DRY RUN' : 'LIVE'})...`);
   const { uniqueJobs: candidates, healthyCompanies } = await scanAllOfficialPortals();
-  console.log(`Scanned all official portals -> ${candidates.length} genuine India tech roles found.`);
+  console.log(`Scanned all official portals -> ${candidates.length} genuine India tech roles found (internships first).`);
 
   if (!MONGO_URI) throw new Error('MONGO_URI is missing.');
   await mongoose.connect(MONGO_URI);
+
+  if (RESET_ALL && !DRY_RUN) {
+    const allExisting = await Job.find({}).lean();
+    for (const doc of allExisting) {
+      if (doc.telegramMessageId) {
+        await deleteTelegramMessage(TELEGRAM_CHANNEL_ID, doc.telegramMessageId);
+        await sleep(250);
+      }
+    }
+    const delRes = await Job.deleteMany({});
+    console.log(`[Reset Complete] Deleted ${delRes.deletedCount} jobs from MongoDB and Telegram.`);
+  }
 
   const existingDocs = await Job.find({}).lean();
   const liveUrlSet = new Set(candidates.map((j) => normalizeUrl(j.applyLink)));
@@ -126,7 +145,10 @@ async function run() {
   for (const doc of existingDocs) {
     let expired = false;
     if (doc.source === 'tracker') {
-      if (healthyCompanies.has(String(doc.company).toLowerCase()) && !liveUrlSet.has(normalizeUrl(doc.applyLink))) {
+      if (
+        healthyCompanies.has(String(doc.company).toLowerCase()) &&
+        !liveUrlSet.has(normalizeUrl(doc.applyLink))
+      ) {
         expired = true;
       }
     } else {
@@ -148,16 +170,20 @@ async function run() {
   }
   console.log(`Expired jobs cleaned: ${expiredCount}`);
 
-  const freshJobs = candidates.filter(
-    (job) =>
-      !existingUrls.has(normalizeUrl(job.applyLink)) &&
-      !existingPairs.has(normalizePairKey(job.company, job.title))
+  const freshJobs = prioritizeInternships(
+    candidates.filter(
+      (job) =>
+        !existingUrls.has(normalizeUrl(job.applyLink)) &&
+        !existingPairs.has(normalizePairKey(job.company, job.title))
+    )
   );
   console.log(`New roles not yet on techupdates.me: ${freshJobs.length}`);
 
   if (DRY_RUN) {
     freshJobs.slice(0, 25).forEach((j, idx) => {
-      console.log(`${idx + 1}. [${j.company}] ${j.title} — ${j.location}`);
+      console.log(
+        `${idx + 1}. [${isInternshipRole(j) ? 'INTERN' : 'FULL-TIME'}] [${j.company}] ${j.title} — ${j.location}`
+      );
     });
     await mongoose.disconnect();
     return;
