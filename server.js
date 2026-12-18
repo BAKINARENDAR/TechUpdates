@@ -29,6 +29,8 @@ app.set('trust proxy', 1);
 app.use(compression());
 app.use('/api/auth', authRoutes);
 app.use('/api/admin-agent', adminAgentRoutes);
+app.use(express.json({ limit: '15mb' }));
+
 
 
 

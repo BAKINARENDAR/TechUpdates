@@ -1,4 +1,5 @@
 const express = require('express');
+const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Job = require('../models/Job');
 const PrepCategory = require('../models/PrepCategory');
@@ -14,11 +15,87 @@ const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const GITHUB_PAT = process.env.GITHUB_PAT || '';
 const GITHUB_REPO = process.env.GITHUB_REPO || 'BAKINARENDAR/TechUpdates';
 const GITHUB_BRANCH = process.env.GITHUB_BRANCH || 'main';
+const ADMIN_TOTP_SECRET = (process.env.ADMIN_TOTP_SECRET || '').replace(/[\s-]/g, '').toUpperCase();
+const TOKEN_SECRET = process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || 'tu-admin-agent-secret';
+const ADMIN_TOKEN_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+
+// ---------------- TOTP (GOOGLE AUTHENTICATOR) HELPERS ----------------
+
+const base32ToBuffer = (base32) => {
+  const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+  const clean = String(base32 || '').replace(/=+$/, '').toUpperCase();
+  let bits = '';
+  for (let i = 0; i < clean.length; i++) {
+    const val = alphabet.indexOf(clean[i]);
+    if (val === -1) continue;
+    bits += val.toString(2).padStart(5, '0');
+  }
+  const bytes = [];
+  for (let i = 0; i + 8 <= bits.length; i += 8) {
+    bytes.push(parseInt(bits.slice(i, i + 8), 2));
+  }
+  return Buffer.from(bytes);
+};
+
+const generateTotpCode = (secretBase32, counter) => {
+  const key = base32ToBuffer(secretBase32);
+  const buf = Buffer.alloc(8);
+  buf.writeUInt32BE(Math.floor(counter / 0x100000000), 0);
+  buf.writeUInt32BE(counter >>> 0, 4);
+  const hmac = crypto.createHmac('sha1', key).update(buf).digest();
+  const offset = hmac[hmac.length - 1] & 0x0f;
+  const binary =
+    ((hmac[offset] & 0x7f) << 24) |
+    ((hmac[offset + 1] & 0xff) << 16) |
+    ((hmac[offset + 2] & 0xff) << 8) |
+    (hmac[offset + 3] & 0xff);
+  return String(binary % 1000000).padStart(6, '0');
+};
+
+const verifyTotp = (code, secretBase32) => {
+  const cleanCode = String(code || '').replace(/\s+/g, '');
+  if (!/^\d{6}$/.test(cleanCode) || !secretBase32) return false;
+  const currentStep = Math.floor(Date.now() / 1000 / 30);
+  for (let drift = -1; drift <= 1; drift++) {
+    const expected = generateTotpCode(secretBase32, currentStep + drift);
+    const a = Buffer.from(cleanCode);
+    const b = Buffer.from(expected);
+    if (a.length === b.length && crypto.timingSafeEqual(a, b)) {
+      return true;
+    }
+  }
+  return false;
+};
+
+// ---------------- ADMIN SESSION TOKEN HELPERS ----------------
+
+const signAdminToken = () => {
+  const payload = Buffer.from(
+    JSON.stringify({ role: 'admin', exp: Date.now() + ADMIN_TOKEN_TTL_MS })
+  ).toString('base64url');
+  const sig = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+  return `${payload}.${sig}`;
+};
+
+const verifyAdminToken = (token) => {
+  if (!token || !token.includes('.')) return false;
+  const [payload, sig] = token.split('.');
+  const expected = crypto.createHmac('sha256', TOKEN_SECRET).update(payload).digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return false;
+  try {
+    const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    return Boolean(parsed && parsed.role === 'admin' && Date.now() < parsed.exp);
+  } catch {
+    return false;
+  }
+};
 
 const verifyAdmin = (req, res, next) => {
-  const pass = req.headers['x-admin-password'];
-  if (!process.env.ADMIN_PASSWORD || pass !== process.env.ADMIN_PASSWORD) {
-    return res.status(401).json({ message: 'Unauthorized: Invalid admin password.' });
+  const token = req.headers['x-admin-token'];
+  if (!verifyAdminToken(token)) {
+    return res.status(401).json({ message: 'Session expired or unauthorized. Please sign in again.' });
   }
   next();
 };
@@ -31,7 +108,7 @@ const readBody = (req) =>
     let raw = '';
     req.on('data', (chunk) => {
       raw += chunk;
-      if (raw.length > 512 * 1024) req.destroy();
+      if (raw.length > 15 * 1024 * 1024) req.destroy();
     });
     req.on('end', () => {
       if (!raw) return resolve({});
@@ -65,7 +142,6 @@ const detectSource = (url) => {
   return 'External Source';
 };
 
-// Uses the same resolveCompanyFavicon pipeline as the GitHub Actions job fetcher
 const resolveLogo = async (company, referenceUrl = '') => {
   const cleanCompany = String(company || '').trim();
   const cleanUrl = String(referenceUrl || '').trim();
@@ -104,11 +180,7 @@ const fetchWebpageText = async (url) => {
       .replace(/&gt;/gi, '>')
       .replace(/\s+/g, ' ')
       .trim();
-    return {
-      url: cleanUrl,
-      status: resp.status,
-      text: cleaned.slice(0, 14000)
-    };
+    return { url: cleanUrl, status: resp.status, text: cleaned.slice(0, 14000) };
   } finally {
     clearTimeout(timer);
   }
@@ -137,7 +209,7 @@ const ghFetch = async (apiPath, options = {}) => {
   return data;
 };
 
-// ---------------- TOOL DEFINITIONS FOR GEMINI ----------------
+// ---------------- TOOL DEFINITIONS ----------------
 
 const TOOL_DECLARATIONS = [
   {
@@ -147,97 +219,89 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'fetch_webpage_text',
-    description: 'Fetch and extract clean text from a career portal or webpage URL so you can analyze a job description, eligibility, batch, skills, and location before publishing.',
+    description: 'Fetch and extract clean text from a career portal or webpage URL to analyze a job description, eligibility, batch, skills, and location.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        url: { type: 'STRING', description: 'Public http/https URL to fetch' }
-      },
+      properties: { url: { type: 'STRING' } },
       required: ['url']
     }
   },
   {
     name: 'update_company_logo',
-    description: 'Update or auto-resolve a company logo across Jobs, Prep Sheets, OA Hubs, and Interview Experiences using the same favicon pipeline as the automated job fetcher.',
+    description: 'Update or auto-resolve a company logo across Jobs, Prep Sheets, OA Hubs, and Interview Experiences.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        company: { type: 'STRING', description: 'Company name to match (case-insensitive)' },
-        logoUrl: { type: 'STRING', description: 'Optional explicit logo URL. If omitted, auto-resolves using company + referenceUrl.' },
-        referenceUrl: { type: 'STRING', description: 'Optional official company website or career URL to extract the exact favicon.' }
+        company: { type: 'STRING' },
+        logoUrl: { type: 'STRING' },
+        referenceUrl: { type: 'STRING' }
       },
       required: ['company']
     }
   },
-  // ---- JOBS ----
   {
     name: 'list_jobs',
-    description: 'Search or list recent job postings in the database.',
+    description: 'Search or list recent job postings.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        search: { type: 'STRING', description: 'Optional company or title keyword' },
-        limit: { type: 'INTEGER', description: 'Max jobs to return (default 15, max 50)' }
+        search: { type: 'STRING' },
+        limit: { type: 'INTEGER' }
       }
     }
   },
   {
     name: 'get_job',
-    description: 'Fetch full details of a single job by its MongoDB _id.',
+    description: 'Fetch full details of a single job by MongoDB _id.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        id: { type: 'STRING', description: 'MongoDB _id of the job' }
-      },
+      properties: { id: { type: 'STRING' } },
       required: ['id']
     }
   },
   {
     name: 'create_job',
-    description: 'Publish a new job or internship listing to TechUpdates. Automatically resolves the company logo identically to the GitHub Actions job pipeline if logoUrl is omitted.',
+    description: 'Publish a new job or internship listing. Auto-resolves company logo if logoUrl is omitted.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        title: { type: 'STRING', description: 'Clean role title, e.g. Software Engineer Intern' },
-        company: { type: 'STRING', description: 'Company name, e.g. Google' },
-        location: { type: 'STRING', description: 'Location, e.g. Bengaluru / Hyderabad / Remote' },
-        applyLink: { type: 'STRING', description: 'Official application URL starting with http/https' },
-        content: { type: 'STRING', description: 'Cleanly structured job description covering Role Overview, Eligibility & Batch, Skills/Requirements, and Stipend/CTC if available' },
-        logoUrl: { type: 'STRING', description: 'Optional direct logo URL (leave empty to auto-resolve via companyLogo utility)' }
+        title: { type: 'STRING' },
+        company: { type: 'STRING' },
+        location: { type: 'STRING' },
+        applyLink: { type: 'STRING' },
+        content: { type: 'STRING' },
+        logoUrl: { type: 'STRING' }
       },
       required: ['title', 'company', 'applyLink', 'content']
     }
   },
   {
     name: 'update_job',
-    description: 'Update an existing job listing by its MongoDB _id, including refreshing its logo.',
+    description: 'Update an existing job listing by MongoDB _id.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        id: { type: 'STRING', description: 'MongoDB _id of the job' },
+        id: { type: 'STRING' },
         title: { type: 'STRING' },
         company: { type: 'STRING' },
         location: { type: 'STRING' },
         applyLink: { type: 'STRING' },
         content: { type: 'STRING' },
         logoUrl: { type: 'STRING' },
-        refreshLogo: { type: 'BOOLEAN', description: 'Set true to auto-re-resolve the company logo from company & applyLink' }
+        refreshLogo: { type: 'BOOLEAN' }
       },
       required: ['id']
     }
   },
   {
     name: 'delete_job',
-    description: 'Permanently delete a job listing by its MongoDB _id.',
+    description: 'Delete a job listing by MongoDB _id.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        id: { type: 'STRING', description: 'MongoDB _id of the job to delete' }
-      },
+      properties: { id: { type: 'STRING' } },
       required: ['id']
     }
   },
-  // ---- PREP CATEGORIES ----
   {
     name: 'list_prep_categories',
     description: 'List all Prep Hub categories.',
@@ -249,10 +313,10 @@ const TOOL_DECLARATIONS = [
     parameters: {
       type: 'OBJECT',
       properties: {
-        name: { type: 'STRING', description: 'Category display name, e.g. System Design' },
-        group: { type: 'STRING', description: 'One of: Sheets, Core CS & AI, Other' },
-        h1: { type: 'STRING', description: 'Optional page H1 heading' },
-        intro: { type: 'STRING', description: 'Optional short intro subtitle' }
+        name: { type: 'STRING' },
+        group: { type: 'STRING', description: 'Sheets, Core CS & AI, or Other' },
+        h1: { type: 'STRING' },
+        intro: { type: 'STRING' }
       },
       required: ['name']
     }
@@ -265,7 +329,7 @@ const TOOL_DECLARATIONS = [
       properties: {
         slugOrId: { type: 'STRING' },
         name: { type: 'STRING' },
-        group: { type: 'STRING', description: 'Sheets, Core CS & AI, or Other' },
+        group: { type: 'STRING' },
         h1: { type: 'STRING' },
         intro: { type: 'STRING' }
       },
@@ -277,55 +341,49 @@ const TOOL_DECLARATIONS = [
     description: 'Delete a Prep Hub category by slug or _id.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        slugOrId: { type: 'STRING', description: 'Category slug or MongoDB _id' }
-      },
+      properties: { slugOrId: { type: 'STRING' } },
       required: ['slugOrId']
     }
   },
-  // ---- PREP SHEETS & GUIDES ----
   {
     name: 'list_prep_items',
     description: 'List Prep Sheets and Core CS Study Guides.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        category: { type: 'STRING', description: 'Optional category slug filter' },
-        search: { type: 'STRING', description: 'Optional search keyword' }
+        category: { type: 'STRING' },
+        search: { type: 'STRING' }
       }
     }
   },
   {
     name: 'get_prep_item',
-    description: 'Inspect a Prep Sheet or Study Guide by slug or _id, including its problems list (pid, title, difficulty, topic, link).',
+    description: 'Inspect a Prep Sheet or Study Guide by slug or _id, including its problems list.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        slugOrId: { type: 'STRING' }
-      },
+      properties: { slugOrId: { type: 'STRING' } },
       required: ['slugOrId']
     }
   },
   {
     name: 'create_prep_item',
-    description: 'Create a new Prep Sheet (with DSA problems) or Study Guide (with Markdown content). Auto-resolves company logo if companyName is given.',
+    description: 'Create a new Prep Sheet or Study Guide.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        title: { type: 'STRING', description: 'Sheet or guide title' },
-        category: { type: 'STRING', description: 'Category slug, e.g. company-dsa' },
-        companyName: { type: 'STRING', description: 'Optional company name for company sheets' },
-        logoUrl: { type: 'STRING', description: 'Optional explicit logo URL' },
-        summary: { type: 'STRING', description: 'Short summary' },
-        content: { type: 'STRING', description: 'Markdown guide content (for study guides)' },
+        title: { type: 'STRING' },
+        category: { type: 'STRING' },
+        companyName: { type: 'STRING' },
+        logoUrl: { type: 'STRING' },
+        summary: { type: 'STRING' },
+        content: { type: 'STRING' },
         problems: {
           type: 'ARRAY',
-          description: 'Optional list of DSA problems',
           items: {
             type: 'OBJECT',
             properties: {
               title: { type: 'STRING' },
-              difficulty: { type: 'STRING', description: 'Easy, Medium, or Hard' },
+              difficulty: { type: 'STRING' },
               topic: { type: 'STRING' },
               link: { type: 'STRING' }
             },
@@ -338,7 +396,7 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'update_prep_item',
-    description: 'Update metadata, markdown content, or logo of an existing Prep Sheet or Study Guide.',
+    description: 'Update metadata, content, or logo of an existing Prep Sheet or Study Guide.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -356,18 +414,18 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'append_prep_problems',
-    description: 'Append one or more new DSA problems to an existing Prep Sheet (automatically deduplicates by title/link).',
+    description: 'Append new DSA problems to an existing Prep Sheet.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        slugOrId: { type: 'STRING', description: 'Target Prep Sheet slug or MongoDB _id' },
+        slugOrId: { type: 'STRING' },
         problems: {
           type: 'ARRAY',
           items: {
             type: 'OBJECT',
             properties: {
               title: { type: 'STRING' },
-              difficulty: { type: 'STRING', description: 'Easy, Medium, or Hard' },
+              difficulty: { type: 'STRING' },
               topic: { type: 'STRING' },
               family: { type: 'STRING' },
               subtopic: { type: 'STRING' },
@@ -382,56 +440,49 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'delete_prep_problem',
-    description: 'Delete a single problem from an existing Prep Sheet by its pid or title.',
+    description: 'Delete a single problem from a Prep Sheet by pid or title.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        slugOrId: { type: 'STRING', description: 'Prep Sheet slug or MongoDB _id' },
-        pidOrTitle: { type: 'STRING', description: 'Problem pid or exact/case-insensitive title to remove' }
+        slugOrId: { type: 'STRING' },
+        pidOrTitle: { type: 'STRING' }
       },
       required: ['slugOrId', 'pidOrTitle']
     }
   },
   {
     name: 'delete_prep_item',
-    description: 'Delete an entire Prep Sheet or Study Guide by slug or _id.',
+    description: 'Delete an entire Prep Sheet or Study Guide.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        slugOrId: { type: 'STRING', description: 'Item slug or MongoDB _id' }
-      },
+      properties: { slugOrId: { type: 'STRING' } },
       required: ['slugOrId']
     }
   },
-  // ---- OA QUESTION HUBS ----
   {
     name: 'list_oa_hubs',
     description: 'List Company OA Question hubs.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        search: { type: 'STRING', description: 'Optional company search filter' }
-      }
+      properties: { search: { type: 'STRING' } }
     }
   },
   {
     name: 'get_oa_hub',
-    description: 'Inspect all question links inside a specific OA company hub by slug or _id.',
+    description: 'Inspect all question links inside an OA company hub.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        slugOrId: { type: 'STRING' }
-      },
+      properties: { slugOrId: { type: 'STRING' } },
       required: ['slugOrId']
     }
   },
   {
     name: 'upsert_oa_hub',
-    description: 'Create a new OA company hub or append Online Assessment (OA) question links to an existing one. Auto-resolves company logo.',
+    description: 'Create or append OA question links for a company.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        company: { type: 'STRING', description: 'Company name, e.g. Amazon' },
+        company: { type: 'STRING' },
         summary: { type: 'STRING' },
         logoUrl: { type: 'STRING' },
         links: {
@@ -443,7 +494,7 @@ const TOOL_DECLARATIONS = [
               url: { type: 'STRING' },
               examName: { type: 'STRING' },
               topic: { type: 'STRING' },
-              difficulty: { type: 'STRING', description: 'Easy, Medium, or Hard' },
+              difficulty: { type: 'STRING' },
               batch: { type: 'STRING' }
             },
             required: ['title', 'url']
@@ -455,56 +506,49 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'delete_oa_link',
-    description: 'Delete a single OA question link from a company OA hub by link _id, URL, or title.',
+    description: 'Delete a single OA question link from a company hub.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        slugOrId: { type: 'STRING', description: 'OA hub slug or MongoDB _id' },
-        linkIdentifier: { type: 'STRING', description: 'Link _id, exact URL, or title to remove' }
+        slugOrId: { type: 'STRING' },
+        linkIdentifier: { type: 'STRING' }
       },
       required: ['slugOrId', 'linkIdentifier']
     }
   },
   {
     name: 'delete_oa_hub',
-    description: 'Delete an entire OA company hub by slug or _id.',
+    description: 'Delete an entire OA company hub.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        slugOrId: { type: 'STRING' }
-      },
+      properties: { slugOrId: { type: 'STRING' } },
       required: ['slugOrId']
     }
   },
-  // ---- INTERVIEW EXPERIENCES ----
   {
     name: 'list_experiences',
     description: 'List Company Interview Experience hubs.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        search: { type: 'STRING', description: 'Optional company search filter' }
-      }
+      properties: { search: { type: 'STRING' } }
     }
   },
   {
     name: 'get_experience_hub',
-    description: 'Inspect all interview experience links inside a specific company hub by slug or _id.',
+    description: 'Inspect all interview experience links inside a company hub.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        slugOrId: { type: 'STRING' }
-      },
+      properties: { slugOrId: { type: 'STRING' } },
       required: ['slugOrId']
     }
   },
   {
     name: 'upsert_experience',
-    description: 'Create a company Interview Experience hub or append published experience links to it. Auto-resolves company logo.',
+    description: 'Create or append published Interview Experience links for a company.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        company: { type: 'STRING', description: 'Company name, e.g. Juspay' },
+        company: { type: 'STRING' },
         summary: { type: 'STRING' },
         logoUrl: { type: 'STRING' },
         links: {
@@ -515,8 +559,8 @@ const TOOL_DECLARATIONS = [
               title: { type: 'STRING' },
               url: { type: 'STRING' },
               role: { type: 'STRING' },
-              verdict: { type: 'STRING', description: 'Selected, Rejected, or Pending' },
-              offerType: { type: 'STRING', description: 'Off-Campus, On-Campus, or Referral' },
+              verdict: { type: 'STRING' },
+              offerType: { type: 'STRING' },
               batch: { type: 'STRING' }
             },
             required: ['title', 'url']
@@ -528,36 +572,31 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'delete_experience_link',
-    description: 'Delete a single interview experience link from a company hub by link _id, URL, or title.',
+    description: 'Delete a single interview experience link from a company hub.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        slugOrId: { type: 'STRING', description: 'Experience hub slug or MongoDB _id' },
-        linkIdentifier: { type: 'STRING', description: 'Link _id, exact URL, or title to remove' }
+        slugOrId: { type: 'STRING' },
+        linkIdentifier: { type: 'STRING' }
       },
       required: ['slugOrId', 'linkIdentifier']
     }
   },
   {
     name: 'delete_experience',
-    description: 'Delete an entire Company Interview Experience hub by slug or _id.',
+    description: 'Delete an entire Company Interview Experience hub.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        slugOrId: { type: 'STRING' }
-      },
+      properties: { slugOrId: { type: 'STRING' } },
       required: ['slugOrId']
     }
   },
-  // ---- GITHUB REPOSITORY TOOLS ----
   {
     name: 'github_list_files',
-    description: 'List files and folders inside the TechUpdates GitHub repository to inspect codebase structure.',
+    description: 'List files and folders inside the TechUpdates GitHub repository.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        path: { type: 'STRING', description: 'Directory path relative to repo root, e.g. "" or "public" or "routes"' }
-      }
+      properties: { path: { type: 'STRING' } }
     }
   },
   {
@@ -565,33 +604,31 @@ const TOOL_DECLARATIONS = [
     description: 'Read the full text content of a file from the TechUpdates GitHub repository.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        path: { type: 'STRING', description: 'File path relative to repo root, e.g. "server.js" or "public/index.html"' }
-      },
+      properties: { path: { type: 'STRING' } },
       required: ['path']
     }
   },
   {
     name: 'github_commit_file',
-    description: 'Create or update a file in the TechUpdates GitHub repository to build new features or fix bugs. Triggers live auto-deploy.',
+    description: 'Create or update a file in the TechUpdates GitHub repository. Triggers live auto-deploy.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        path: { type: 'STRING', description: 'File path relative to repo root, e.g. "public/salaries.html"' },
-        content: { type: 'STRING', description: 'Complete file content (never partial)' },
-        commitMessage: { type: 'STRING', description: 'Clear git commit message' }
+        path: { type: 'STRING' },
+        content: { type: 'STRING' },
+        commitMessage: { type: 'STRING' }
       },
       required: ['path', 'content', 'commitMessage']
     }
   },
   {
     name: 'github_delete_file',
-    description: 'Permanently delete a file from the TechUpdates GitHub repository. Triggers live auto-deploy.',
+    description: 'Permanently delete a file from the TechUpdates GitHub repository.',
     parameters: {
       type: 'OBJECT',
       properties: {
-        path: { type: 'STRING', description: 'File path relative to repo root to delete' },
-        commitMessage: { type: 'STRING', description: 'Clear git commit message' }
+        path: { type: 'STRING' },
+        commitMessage: { type: 'STRING' }
       },
       required: ['path', 'commitMessage']
     }
@@ -621,15 +658,14 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       return { jobs, categories, prepItems, oaHubs, experiences };
     }
 
-    case 'fetch_webpage_text': {
+    case 'fetch_webpage_text':
       return fetchWebpageText(args.url);
-    }
 
     case 'update_company_logo': {
       const company = String(args.company || '').trim();
       if (!company) return { error: 'company is required.' };
       const nextLogo = String(args.logoUrl || '').trim() || (await resolveLogo(company, args.referenceUrl || ''));
-      if (!nextLogo) return { error: 'Could not resolve a logo URL for this company.' };
+      if (!nextLogo) return { error: 'Could not resolve a logo URL.' };
 
       const rx = new RegExp(`^${company.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
       const [jobsRes, prepRes, oaRes, expRes] = await Promise.all([
@@ -638,7 +674,6 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
         OAQuestion.updateMany({ company: rx }, { $set: { logoUrl: nextLogo } }),
         InterviewExperience.updateMany({ company: rx }, { $set: { logoUrl: nextLogo } })
       ]);
-
       return {
         success: true,
         company,
@@ -652,7 +687,6 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       };
     }
 
-    // ---- JOBS ----
     case 'list_jobs': {
       const q = String(args.search || '').trim();
       const limit = Math.min(Math.max(Number(args.limit) || 15, 1), 50);
@@ -670,8 +704,7 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
     case 'get_job': {
       if (!mongoose.Types.ObjectId.isValid(args.id)) return { error: 'Invalid job ID.' };
       const job = await Job.findById(args.id).lean();
-      if (!job) return { error: 'Job not found.' };
-      return { job };
+      return job ? { job } : { error: 'Job not found.' };
     }
 
     case 'create_job': {
@@ -680,9 +713,7 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const location = String(args.location || 'India').trim();
       const applyLink = String(args.applyLink || '').trim();
       const content = String(args.content || '').trim();
-      if (!title || !company || !applyLink) {
-        return { error: 'title, company, and applyLink are required.' };
-      }
+      if (!title || !company || !applyLink) return { error: 'title, company, and applyLink are required.' };
       const logoUrl = String(args.logoUrl || '').trim() || (await resolveLogo(company, applyLink));
       const created = await Job.create({ title, company, location, applyLink, content, logoUrl });
       return {
@@ -690,7 +721,6 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
         id: String(created._id),
         title: created.title,
         company: created.company,
-        location: created.location,
         logoUrl: created.logoUrl,
         url: `/job/${toSlug(`${company} ${title}`)}-${created._id}`
       };
@@ -703,24 +733,17 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       ['title', 'company', 'location', 'applyLink', 'content', 'logoUrl'].forEach((k) => {
         if (args[k] !== undefined) existing[k] = String(args[k]).trim();
       });
-      if (args.refreshLogo) {
-        existing.logoUrl = await resolveLogo(existing.company, existing.applyLink);
-      }
+      if (args.refreshLogo) existing.logoUrl = await resolveLogo(existing.company, existing.applyLink);
       await existing.save();
-      return {
-        success: true,
-        job: { id: String(existing._id), title: existing.title, company: existing.company, logoUrl: existing.logoUrl }
-      };
+      return { success: true, id: String(existing._id), title: existing.title, logoUrl: existing.logoUrl };
     }
 
     case 'delete_job': {
       if (!mongoose.Types.ObjectId.isValid(args.id)) return { error: 'Invalid job ID.' };
       const deleted = await Job.findByIdAndDelete(args.id).lean();
-      if (!deleted) return { error: 'Job not found.' };
-      return { success: true, deletedTitle: deleted.title, company: deleted.company };
+      return deleted ? { success: true, deletedTitle: deleted.title } : { error: 'Job not found.' };
     }
 
-    // ---- PREP CATEGORIES ----
     case 'list_prep_categories': {
       const cats = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
       return { count: cats.length, categories: cats.map((c) => ({ id: String(c._id), name: c.name, slug: c.slug, group: c.group })) };
@@ -730,19 +753,15 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const name = String(args.name || '').trim();
       if (!name) return { error: 'Category name is required.' };
       const slug = toSlug(name);
-      const exists = await PrepCategory.findOne({ slug }).lean();
-      if (exists) return { error: `Category "${name}" already exists.` };
+      if (await PrepCategory.findOne({ slug }).lean()) return { error: `Category "${name}" already exists.` };
       const group = ['Sheets', 'Core CS & AI', 'Other'].includes(args.group) ? args.group : 'Sheets';
       const count = await PrepCategory.countDocuments();
       const created = await PrepCategory.create({
-        name,
-        slug,
-        group,
-        order: count + 1,
+        name, slug, group, order: count + 1,
         h1: String(args.h1 || '').trim(),
         intro: String(args.intro || '').trim()
       });
-      return { success: true, id: String(created._id), name: created.name, slug: created.slug };
+      return { success: true, id: String(created._id), slug: created.slug };
     }
 
     case 'update_prep_category': {
@@ -753,18 +772,16 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       if (args.h1 !== undefined) cat.h1 = String(args.h1).trim();
       if (args.intro !== undefined) cat.intro = String(args.intro).trim();
       await cat.save();
-      return { success: true, slug: cat.slug, name: cat.name, group: cat.group };
+      return { success: true, slug: cat.slug };
     }
 
     case 'delete_prep_category': {
       const key = String(args.slugOrId || '').trim();
       const query = mongoose.Types.ObjectId.isValid(key) ? { _id: key } : { slug: key.toLowerCase() };
       const deleted = await PrepCategory.findOneAndDelete(query).lean();
-      if (!deleted) return { error: 'Category not found.' };
-      return { success: true, deletedSlug: deleted.slug };
+      return deleted ? { success: true, deletedSlug: deleted.slug } : { error: 'Category not found.' };
     }
 
-    // ---- PREP ITEMS ----
     case 'list_prep_items': {
       const filter = {};
       if (args.category) filter.category = String(args.category).toLowerCase();
@@ -775,18 +792,14 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
         ];
       }
       const items = await PrepItem.find(filter)
-        .select('_id title slug category companyName logoUrl itemType problems.pid')
+        .select('_id title slug category companyName itemType problems.pid')
         .sort({ createdAt: -1 })
         .limit(40)
         .lean();
       return {
         count: items.length,
         items: items.map((i) => ({
-          id: String(i._id),
-          title: i.title,
-          slug: i.slug,
-          category: i.category,
-          companyName: i.companyName,
+          id: String(i._id), title: i.title, slug: i.slug, category: i.category,
           problemCount: Array.isArray(i.problems) ? i.problems.length : 0
         }))
       };
@@ -796,21 +809,12 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const item = await findBySlugOrId(PrepItem, args.slugOrId, true);
       if (!item) return { error: 'Prep item not found.' };
       return {
-        id: String(item._id),
-        title: item.title,
-        slug: item.slug,
-        category: item.category,
-        companyName: item.companyName,
-        logoUrl: item.logoUrl,
-        summary: item.summary,
+        id: String(item._id), title: item.title, slug: item.slug, category: item.category,
+        companyName: item.companyName, logoUrl: item.logoUrl, summary: item.summary,
         contentPreview: String(item.content || '').slice(0, 3000),
         problemCount: Array.isArray(item.problems) ? item.problems.length : 0,
         problems: (item.problems || []).slice(0, 120).map((p) => ({
-          pid: p.pid,
-          title: p.title,
-          difficulty: p.difficulty,
-          topic: p.topic,
-          link: p.link
+          pid: p.pid, title: p.title, difficulty: p.difficulty, topic: p.topic, link: p.link
         }))
       };
     }
@@ -820,39 +824,26 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const category = String(args.category || '').trim().toLowerCase();
       const slug = toSlug(title);
       if (!title || !category || !slug) return { error: 'title and category are required.' };
-      const exists = await PrepItem.findOne({ slug }).lean();
-      if (exists) return { error: `Prep item with slug "${slug}" already exists.` };
-
+      if (await PrepItem.findOne({ slug }).lean()) return { error: `Prep item "${slug}" already exists.` };
       const companyName = String(args.companyName || '').trim();
       const problems = Array.isArray(args.problems)
-        ? args.problems
-            .filter((p) => p && p.title)
-            .map((p, idx) => ({
-              pid: `${slug}-${toSlug(p.title) || idx + 1}`,
-              title: String(p.title).trim(),
-              topic: String(p.topic || 'General').trim(),
-              topics: [String(p.topic || 'General').trim()],
-              difficulty: ['Easy', 'Medium', 'Hard'].includes(p.difficulty) ? p.difficulty : 'Medium',
-              link: String(p.link || '').trim()
-            }))
+        ? args.problems.filter((p) => p && p.title).map((p, idx) => ({
+            pid: `${slug}-${toSlug(p.title) || idx + 1}`,
+            title: String(p.title).trim(),
+            topic: String(p.topic || 'General').trim(),
+            topics: [String(p.topic || 'General').trim()],
+            difficulty: ['Easy', 'Medium', 'Hard'].includes(p.difficulty) ? p.difficulty : 'Medium',
+            link: String(p.link || '').trim()
+          }))
         : [];
-
-      const logoUrl =
-        String(args.logoUrl || '').trim() || (companyName ? await resolveLogo(companyName) : '');
-
+      const logoUrl = String(args.logoUrl || '').trim() || (companyName ? await resolveLogo(companyName) : '');
       const created = await PrepItem.create({
-        title,
-        slug,
-        category,
-        itemType: problems.length ? 'sheet' : 'guide',
-        companyName,
-        logoUrl,
+        title, slug, category, itemType: problems.length ? 'sheet' : 'guide',
+        companyName, logoUrl,
         summary: String(args.summary || `Curated ${title} on TechUpdates.`).trim(),
-        content: String(args.content || ''),
-        problems,
-        order: 100
+        content: String(args.content || ''), problems, order: 100
       });
-      return { success: true, id: String(created._id), slug: created.slug, logoUrl: created.logoUrl, url: `/prep/${created.slug}` };
+      return { success: true, id: String(created._id), slug: created.slug, url: `/prep/${created.slug}` };
     }
 
     case 'update_prep_item': {
@@ -861,35 +852,27 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       ['title', 'category', 'companyName', 'summary', 'content', 'logoUrl'].forEach((k) => {
         if (args[k] !== undefined) item[k] = String(args[k]);
       });
-      if (args.refreshLogo && item.companyName) {
-        item.logoUrl = await resolveLogo(item.companyName);
-      }
+      if (args.refreshLogo && item.companyName) item.logoUrl = await resolveLogo(item.companyName);
       await item.save();
-      return { success: true, slug: item.slug, title: item.title, logoUrl: item.logoUrl };
+      return { success: true, slug: item.slug };
     }
 
     case 'append_prep_problems': {
       const item = await findBySlugOrId(PrepItem, args.slugOrId);
       if (!item) return { error: 'Prep sheet not found.' };
       const incoming = Array.isArray(args.problems) ? args.problems.filter((p) => p && p.title) : [];
-      if (!incoming.length) return { error: 'Provide at least one problem with a title.' };
-
+      if (!incoming.length) return { error: 'Provide at least one problem.' };
       const seenTitles = new Set((item.problems || []).map((p) => String(p.title || '').toLowerCase().trim()));
       const seenLinks = new Set((item.problems || []).map((p) => String(p.link || '').toLowerCase().trim()).filter(Boolean));
-
       let added = 0;
       incoming.forEach((p, idx) => {
         const cleanTitle = String(p.title).trim();
         const cleanLink = String(p.link || '').trim();
-        if (seenTitles.has(cleanTitle.toLowerCase()) || (cleanLink && seenLinks.has(cleanLink.toLowerCase()))) {
-          return;
-        }
+        if (seenTitles.has(cleanTitle.toLowerCase()) || (cleanLink && seenLinks.has(cleanLink.toLowerCase()))) return;
         const topic = String(p.topic || 'General').trim();
         item.problems.push({
           pid: `${item.slug}-${toSlug(cleanTitle) || Date.now() + idx}`,
-          title: cleanTitle,
-          topic,
-          topics: [topic],
+          title: cleanTitle, topic, topics: [topic],
           family: p.family ? String(p.family).trim() : undefined,
           subtopic: p.subtopic ? String(p.subtopic).trim() : undefined,
           difficulty: ['Easy', 'Medium', 'Hard'].includes(p.difficulty) ? p.difficulty : 'Medium',
@@ -899,7 +882,6 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
         if (cleanLink) seenLinks.add(cleanLink.toLowerCase());
         added += 1;
       });
-
       if (item.problems.length > 0) item.itemType = 'sheet';
       await item.save();
       return { success: true, slug: item.slug, added, totalProblems: item.problems.length, url: `/prep/${item.slug}` };
@@ -909,16 +891,12 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const item = await findBySlugOrId(PrepItem, args.slugOrId);
       if (!item) return { error: 'Prep sheet not found.' };
       const target = String(args.pidOrTitle || '').trim().toLowerCase();
-      if (!target) return { error: 'pidOrTitle is required.' };
-
       const before = item.problems.length;
       item.problems = item.problems.filter(
-        (p) =>
-          String(p.pid || '').toLowerCase() !== target &&
-          String(p.title || '').toLowerCase().trim() !== target
+        (p) => String(p.pid || '').toLowerCase() !== target && String(p.title || '').toLowerCase().trim() !== target
       );
       const removed = before - item.problems.length;
-      if (removed === 0) return { error: `No problem matched "${args.pidOrTitle}" in ${item.slug}.` };
+      if (!removed) return { error: `No problem matched "${args.pidOrTitle}".` };
       await item.save();
       return { success: true, slug: item.slug, removed, remainingProblems: item.problems.length };
     }
@@ -927,44 +905,28 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const key = String(args.slugOrId || '').trim();
       const query = mongoose.Types.ObjectId.isValid(key) ? { _id: key } : { slug: key.toLowerCase() };
       const deleted = await PrepItem.findOneAndDelete(query).lean();
-      if (!deleted) return { error: 'Prep item not found.' };
-      return { success: true, deletedSlug: deleted.slug };
+      return deleted ? { success: true, deletedSlug: deleted.slug } : { error: 'Prep item not found.' };
     }
 
-    // ---- OA HUBS ----
     case 'list_oa_hubs': {
       const q = String(args.search || '').trim();
       const filter = q ? { company: { $regex: q, $options: 'i' } } : {};
-      const items = await OAQuestion.find(filter).select('_id company slug logoUrl links').sort({ company: 1 }).limit(40).lean();
-      return {
-        count: items.length,
-        hubs: items.map((o) => ({ id: String(o._id), company: o.company, slug: o.slug, questionCount: (o.links || []).length }))
-      };
+      const items = await OAQuestion.find(filter).select('_id company slug links').sort({ company: 1 }).limit(40).lean();
+      return { count: items.length, hubs: items.map((o) => ({ id: String(o._id), company: o.company, slug: o.slug, questionCount: (o.links || []).length })) };
     }
 
     case 'get_oa_hub': {
       const hub = await findBySlugOrId(OAQuestion, args.slugOrId, true);
       if (!hub) return { error: 'OA hub not found.' };
       return {
-        id: String(hub._id),
-        company: hub.company,
-        slug: hub.slug,
-        logoUrl: hub.logoUrl,
-        links: (hub.links || []).map((l) => ({
-          id: String(l._id),
-          title: l.title,
-          url: l.url,
-          difficulty: l.difficulty,
-          topic: l.topic,
-          examName: l.examName
-        }))
+        id: String(hub._id), company: hub.company, slug: hub.slug, logoUrl: hub.logoUrl,
+        links: (hub.links || []).map((l) => ({ id: String(l._id), title: l.title, url: l.url, difficulty: l.difficulty, topic: l.topic }))
       };
     }
 
     case 'upsert_oa_hub': {
       const company = String(args.company || '').trim();
-      const rawLinks = Array.isArray(args.links) ? args.links : [];
-      const cleanLinks = rawLinks
+      const cleanLinks = (Array.isArray(args.links) ? args.links : [])
         .filter((l) => l && l.url && /^https?:\/\//i.test(l.url.trim()))
         .map((l) => ({
           title: String(l.title || 'OA Coding Problem').trim().slice(0, 200),
@@ -976,7 +938,6 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
           batch: String(l.batch || '2026 / 2027').trim()
         }));
       if (!company || !cleanLinks.length) return { error: 'company and at least one valid link are required.' };
-
       const slug = `${toSlug(company)}-oa-questions`;
       const existing = await OAQuestion.findOne({ slug });
       if (existing) {
@@ -992,36 +953,27 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
         if (args.logoUrl) existing.logoUrl = String(args.logoUrl).trim();
         else if (!existing.logoUrl) existing.logoUrl = await resolveLogo(company);
         await existing.save();
-        return { success: true, slug, added, total: existing.links.length, logoUrl: existing.logoUrl, url: `/oa/${slug}` };
+        return { success: true, slug, added, total: existing.links.length, url: `/oa/${slug}` };
       }
-
       const logoUrl = String(args.logoUrl || '').trim() || (await resolveLogo(company));
       const created = await OAQuestion.create({
-        company,
-        slug,
-        title: `${company} Online Assessment (OA) Questions (2026-27)`,
-        summary: String(args.summary || `Curated ${company} Online Assessment coding questions.`).trim(),
-        logoUrl,
-        links: cleanLinks
+        company, slug, title: `${company} Online Assessment (OA) Questions (2026-27)`,
+        summary: String(args.summary || `Curated ${company} OA coding questions.`).trim(),
+        logoUrl, links: cleanLinks
       });
-      return { success: true, slug: created.slug, added: cleanLinks.length, logoUrl: created.logoUrl, url: `/oa/${created.slug}` };
+      return { success: true, slug: created.slug, added: cleanLinks.length, url: `/oa/${created.slug}` };
     }
 
     case 'delete_oa_link': {
       const hub = await findBySlugOrId(OAQuestion, args.slugOrId);
       if (!hub) return { error: 'OA hub not found.' };
       const target = String(args.linkIdentifier || '').trim().toLowerCase();
-      if (!target) return { error: 'linkIdentifier is required.' };
-
       const before = hub.links.length;
       hub.links = hub.links.filter(
-        (l) =>
-          String(l._id || '').toLowerCase() !== target &&
-          String(l.url || '').toLowerCase().trim() !== target &&
-          String(l.title || '').toLowerCase().trim() !== target
+        (l) => String(l._id || '').toLowerCase() !== target && String(l.url || '').toLowerCase().trim() !== target && String(l.title || '').toLowerCase().trim() !== target
       );
       const removed = before - hub.links.length;
-      if (removed === 0) return { error: `No OA link matched "${args.linkIdentifier}" in ${hub.slug}.` };
+      if (!removed) return { error: `No OA link matched "${args.linkIdentifier}".` };
       await hub.save();
       return { success: true, slug: hub.slug, removed, remainingLinks: hub.links.length };
     }
@@ -1030,45 +982,28 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const key = String(args.slugOrId || '').trim();
       const query = mongoose.Types.ObjectId.isValid(key) ? { _id: key } : { slug: key.toLowerCase() };
       const deleted = await OAQuestion.findOneAndDelete(query).lean();
-      if (!deleted) return { error: 'OA hub not found.' };
-      return { success: true, deletedSlug: deleted.slug };
+      return deleted ? { success: true, deletedSlug: deleted.slug } : { error: 'OA hub not found.' };
     }
 
-    // ---- INTERVIEW EXPERIENCES ----
     case 'list_experiences': {
       const q = String(args.search || '').trim();
       const filter = q ? { company: { $regex: q, $options: 'i' } } : {};
-      const items = await InterviewExperience.find(filter).select('_id company slug logoUrl links').sort({ company: 1 }).limit(40).lean();
-      return {
-        count: items.length,
-        hubs: items.map((e) => ({ id: String(e._id), company: e.company, slug: e.slug, count: (e.links || []).length }))
-      };
+      const items = await InterviewExperience.find(filter).select('_id company slug links').sort({ company: 1 }).limit(40).lean();
+      return { count: items.length, hubs: items.map((e) => ({ id: String(e._id), company: e.company, slug: e.slug, count: (e.links || []).length })) };
     }
 
     case 'get_experience_hub': {
       const hub = await findBySlugOrId(InterviewExperience, args.slugOrId, true);
-      if (!hub) return { error: 'Interview experience hub not found.' };
+      if (!hub) return { error: 'Experience hub not found.' };
       return {
-        id: String(hub._id),
-        company: hub.company,
-        slug: hub.slug,
-        logoUrl: hub.logoUrl,
-        links: (hub.links || []).map((l) => ({
-          id: String(l._id),
-          title: l.title,
-          url: l.url,
-          role: l.role,
-          verdict: l.verdict,
-          batch: l.batch,
-          status: l.status
-        }))
+        id: String(hub._id), company: hub.company, slug: hub.slug, logoUrl: hub.logoUrl,
+        links: (hub.links || []).map((l) => ({ id: String(l._id), title: l.title, url: l.url, role: l.role, verdict: l.verdict, batch: l.batch }))
       };
     }
 
     case 'upsert_experience': {
       const company = String(args.company || '').trim();
-      const rawLinks = Array.isArray(args.links) ? args.links : [];
-      const cleanLinks = rawLinks
+      const cleanLinks = (Array.isArray(args.links) ? args.links : [])
         .filter((l) => l && l.url && /^https?:\/\//i.test(l.url.trim()))
         .map((l) => ({
           title: String(l.title || `${company} Interview Experience`).trim().slice(0, 220),
@@ -1081,7 +1016,6 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
           status: 'published'
         }));
       if (!company || !cleanLinks.length) return { error: 'company and at least one valid link are required.' };
-
       const slug = `${toSlug(company)}-interview-experiences`;
       const existing = await InterviewExperience.findOne({ slug });
       if (existing) {
@@ -1097,36 +1031,27 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
         if (args.logoUrl) existing.logoUrl = String(args.logoUrl).trim();
         else if (!existing.logoUrl) existing.logoUrl = await resolveLogo(company);
         await existing.save();
-        return { success: true, slug, added, total: existing.links.length, logoUrl: existing.logoUrl, url: `/experiences/${slug}` };
+        return { success: true, slug, added, total: existing.links.length, url: `/experiences/${slug}` };
       }
-
       const logoUrl = String(args.logoUrl || '').trim() || (await resolveLogo(company));
       const created = await InterviewExperience.create({
-        company,
-        slug,
-        title: `${company} Interview Experiences (2026-27)`,
+        company, slug, title: `${company} Interview Experiences (2026-27)`,
         summary: String(args.summary || `Curated ${company} interview experiences.`).trim(),
-        logoUrl,
-        links: cleanLinks
+        logoUrl, links: cleanLinks
       });
-      return { success: true, slug: created.slug, added: cleanLinks.length, logoUrl: created.logoUrl, url: `/experiences/${created.slug}` };
+      return { success: true, slug: created.slug, added: cleanLinks.length, url: `/experiences/${created.slug}` };
     }
 
     case 'delete_experience_link': {
       const hub = await findBySlugOrId(InterviewExperience, args.slugOrId);
-      if (!hub) return { error: 'Interview experience hub not found.' };
+      if (!hub) return { error: 'Experience hub not found.' };
       const target = String(args.linkIdentifier || '').trim().toLowerCase();
-      if (!target) return { error: 'linkIdentifier is required.' };
-
       const before = hub.links.length;
       hub.links = hub.links.filter(
-        (l) =>
-          String(l._id || '').toLowerCase() !== target &&
-          String(l.url || '').toLowerCase().trim() !== target &&
-          String(l.title || '').toLowerCase().trim() !== target
+        (l) => String(l._id || '').toLowerCase() !== target && String(l.url || '').toLowerCase().trim() !== target && String(l.title || '').toLowerCase().trim() !== target
       );
       const removed = before - hub.links.length;
-      if (removed === 0) return { error: `No experience link matched "${args.linkIdentifier}" in ${hub.slug}.` };
+      if (!removed) return { error: `No experience link matched "${args.linkIdentifier}".` };
       await hub.save();
       return { success: true, slug: hub.slug, removed, remainingLinks: hub.links.length };
     }
@@ -1135,21 +1060,14 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const key = String(args.slugOrId || '').trim();
       const query = mongoose.Types.ObjectId.isValid(key) ? { _id: key } : { slug: key.toLowerCase() };
       const deleted = await InterviewExperience.findOneAndDelete(query).lean();
-      if (!deleted) return { error: 'Interview experience hub not found.' };
-      return { success: true, deletedSlug: deleted.slug };
+      return deleted ? { success: true, deletedSlug: deleted.slug } : { error: 'Experience hub not found.' };
     }
 
-    // ---- GITHUB ----
     case 'github_list_files': {
       const dir = String(args.path || '').replace(/^\/+|\/+$/g, '');
-      const apiPath = `/contents${dir ? `/${dir}` : ''}?ref=${encodeURIComponent(GITHUB_BRANCH)}`;
-      const entries = await ghFetch(apiPath);
+      const entries = await ghFetch(`/contents${dir ? `/${dir}` : ''}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
       const list = Array.isArray(entries) ? entries : [entries];
-      return {
-        repo: GITHUB_REPO,
-        branch: GITHUB_BRANCH,
-        files: list.map((f) => ({ name: f.name, path: f.path, type: f.type, size: f.size }))
-      };
+      return { repo: GITHUB_REPO, branch: GITHUB_BRANCH, files: list.map((f) => ({ name: f.name, path: f.path, type: f.type, size: f.size })) };
     }
 
     case 'github_read_file': {
@@ -1161,65 +1079,33 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
     }
 
     case 'github_commit_file': {
-      if (!allowCodeEdits) {
-        return { error: 'Code edits are locked. Enable "Allow GitHub Code Edits" in the top bar first.' };
-      }
+      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "Allow GitHub Code Edits" first.' };
       const filePath = String(args.path || '').replace(/^\/+/, '');
       const content = String(args.content || '');
       const commitMessage = String(args.commitMessage || `Update ${filePath} via Admin AI Agent`).trim();
       if (!filePath || !content) return { error: 'path and complete content are required.' };
-
       let existingSha;
       try {
         const existing = await ghFetch(`/contents/${filePath}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
         existingSha = existing.sha;
-      } catch {
-        existingSha = undefined;
-      }
-
-      const payload = {
-        message: commitMessage,
-        content: Buffer.from(content, 'utf8').toString('base64'),
-        branch: GITHUB_BRANCH
-      };
+      } catch {}
+      const payload = { message: commitMessage, content: Buffer.from(content, 'utf8').toString('base64'), branch: GITHUB_BRANCH };
       if (existingSha) payload.sha = existingSha;
-
-      const result = await ghFetch(`/contents/${filePath}`, {
-        method: 'PUT',
-        body: JSON.stringify(payload)
-      });
-      return {
-        success: true,
-        path: filePath,
-        commitSha: result.commit?.sha,
-        commitUrl: result.commit?.html_url,
-        note: 'Committed to GitHub. Hosting auto-deploy will apply this live shortly.'
-      };
+      const result = await ghFetch(`/contents/${filePath}`, { method: 'PUT', body: JSON.stringify(payload) });
+      return { success: true, path: filePath, commitSha: result.commit?.sha, commitUrl: result.commit?.html_url };
     }
 
     case 'github_delete_file': {
-      if (!allowCodeEdits) {
-        return { error: 'Code edits are locked. Enable "Allow GitHub Code Edits" in the top bar first.' };
-      }
+      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "Allow GitHub Code Edits" first.' };
       const filePath = String(args.path || '').replace(/^\/+/, '');
       const commitMessage = String(args.commitMessage || `Delete ${filePath} via Admin AI Agent`).trim();
       if (!filePath) return { error: 'path is required.' };
-
       const existing = await ghFetch(`/contents/${filePath}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
       const result = await ghFetch(`/contents/${filePath}`, {
         method: 'DELETE',
-        body: JSON.stringify({
-          message: commitMessage,
-          sha: existing.sha,
-          branch: GITHUB_BRANCH
-        })
+        body: JSON.stringify({ message: commitMessage, sha: existing.sha, branch: GITHUB_BRANCH })
       });
-      return {
-        success: true,
-        deletedPath: filePath,
-        commitSha: result.commit?.sha,
-        note: 'Deleted from GitHub. Hosting auto-deploy will apply this live shortly.'
-      };
+      return { success: true, deletedPath: filePath, commitSha: result.commit?.sha };
     }
 
     default:
@@ -1227,17 +1113,40 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
   }
 };
 
-// ---------------- ROUTES ----------------
+// ---------------- AUTH & CHAT ROUTES ----------------
 
-router.get('/status', verifyAdmin, (req, res) => {
-  res.json({
-    ok: true,
-    geminiConfigured: Boolean(GEMINI_API_KEY),
-    githubConfigured: Boolean(GITHUB_PAT),
-    repo: GITHUB_REPO,
-    branch: GITHUB_BRANCH,
-    model: GEMINI_MODEL
-  });
+router.get('/auth-config', (req, res) => {
+  res.json({ totpRequired: Boolean(ADMIN_TOTP_SECRET) });
+});
+
+router.post('/login', async (req, res) => {
+  try {
+    const body = await readBody(req);
+    const password = String(body.password || '');
+    const totp = String(body.totp || '').trim();
+
+    if (!process.env.ADMIN_PASSWORD || password !== process.env.ADMIN_PASSWORD) {
+      return res.status(401).json({ message: 'Invalid admin password.' });
+    }
+
+    if (ADMIN_TOTP_SECRET && !verifyTotp(totp, ADMIN_TOTP_SECRET)) {
+      return res.status(401).json({ message: 'Invalid 6-digit Google Authenticator code.' });
+    }
+
+    const token = signAdminToken();
+    res.json({
+      token,
+      geminiConfigured: Boolean(GEMINI_API_KEY),
+      githubConfigured: Boolean(GITHUB_PAT),
+      totpEnabled: Boolean(ADMIN_TOTP_SECRET),
+      repo: GITHUB_REPO,
+      branch: GITHUB_BRANCH,
+      model: GEMINI_MODEL
+    });
+  } catch (err) {
+    console.error('POST /api/admin-agent/login error:', err);
+    res.status(500).json({ message: 'Login failed.' });
+  }
 });
 
 router.post('/chat', verifyAdmin, async (req, res) => {
@@ -1247,38 +1156,65 @@ router.post('/chat', verifyAdmin, async (req, res) => {
     }
 
     const body = await readBody(req);
-    const messages = Array.isArray(body.messages) ? body.messages.slice(-16) : [];
+    const messages = Array.isArray(body.messages) ? body.messages.slice(-14) : [];
     const allowCodeEdits = Boolean(body.allowCodeEdits);
 
     if (!messages.length) {
-      return res.status(400).json({ message: 'Please enter a command or question.' });
+      return res.status(400).json({ message: 'Please enter a message or attach a file.' });
     }
 
     const systemInstruction = {
       parts: [
         {
           text: [
-            'You are the TechUpdates Admin AI Agent with complete control over TechUpdates (techupdates.me).',
+            'You are TU Bot, the official TechUpdates Admin AI Agent with complete control over techupdates.me.',
+            'You can see and analyze attached screenshots/images (UI references, bug screenshots, job posters) AND read attached code/text files.',
             'Capabilities:',
-            '- Jobs: fetch & analyze career URLs (fetch_webpage_text), publish cleanly formatted listings (create_job), edit, refresh logos, and delete.',
-            '- Prep Hub: create/edit/delete categories, create/edit/delete sheets & guides, append new problems to existing sheets (append_prep_problems), and delete individual problems (delete_prep_problem).',
-            '- OA Questions & Interview Experiences: create/append company hubs, inspect links, delete individual links (delete_oa_link / delete_experience_link), or delete entire hubs.',
-            '- Logos: update_company_logo updates or auto-resolves company logos across the entire site using the exact same favicon utility as the GitHub Actions job pipeline.',
-            '- Website Code & Features: list, read, commit, and delete files in GitHub (requires Allow GitHub Code Edits toggle).',
+            '- Jobs: fetch & analyze career URLs, extract JD details from pasted text or job-poster images, publish cleanly formatted listings, refresh logos, edit, and delete.',
+            '- Prep Hub, OA Questions, Interview Experiences: full CRUD including appending/deleting single problems or links.',
+            '- Logos: update_company_logo updates or auto-resolves company logos site-wide.',
+            '- Code & Features: list, read, commit complete updated files, and delete files on GitHub (when Allow GitHub Code Edits is enabled).',
             'Rules:',
-            '1. When adding a job from a URL, call fetch_webpage_text first to analyze the full JD. Format the job content cleanly with Role Overview, Eligibility & Batch, Required Skills, and Stipend/CTC (if listed). Leave logoUrl empty so create_job auto-resolves the official company logo.',
-            '2. Before deleting a single problem or link, call get_prep_item / get_oa_hub / get_experience_hub if you need the exact pid, title, or link ID.',
-            '3. Always read existing files with github_read_file before modifying them, and always commit complete files—never partial snippets.',
-            '4. Report every action concisely with live URLs or IDs.'
+            '1. When the user attaches a reference image and asks for UI edits, read the target file from GitHub first, apply the visual/layout changes cleanly matching TechUpdates CSS variables, and commit the complete file.',
+            '2. When the user attaches a code file and asks for changes, modify it accurately and either return the updated code or commit it to GitHub if requested.',
+            '3. Keep replies crisp, conversational, and action-oriented so they also sound great when spoken aloud.'
           ].join('\n')
         }
       ]
     };
 
-    const contents = messages.map((m) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: String(m.text || '') }]
-    }));
+    const contents = messages.map((m) => {
+      const parts = [];
+      let textBlock = String(m.text || '');
+
+      if (Array.isArray(m.attachments)) {
+        m.attachments.forEach((att) => {
+          if (!att) return;
+          if (att.isText && att.textContent) {
+            textBlock += `\n\n--- Attached File: ${att.name || 'file'} ---\n${String(att.textContent).slice(0, 45000)}\n--- End File ---`;
+          } else if (att.data && att.mimeType && att.mimeType.startsWith('image/')) {
+            parts.push({
+              inlineData: {
+                mimeType: att.mimeType,
+                data: att.data
+              }
+            });
+          }
+        });
+      }
+
+      if (textBlock.trim()) {
+        parts.unshift({ text: textBlock.trim() });
+      }
+      if (!parts.length) {
+        parts.push({ text: 'Please inspect the attached item.' });
+      }
+
+      return {
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts
+      };
+    });
 
     const actionsTaken = [];
     let finalReply = '';
@@ -1300,12 +1236,10 @@ router.post('/chat', verifyAdmin, async (req, res) => {
 
       const data = await geminiRes.json();
       if (!geminiRes.ok) {
-        const msg = data?.error?.message || `Gemini API error (${geminiRes.status})`;
-        return res.status(502).json({ message: msg });
+        return res.status(502).json({ message: data?.error?.message || `Gemini API error (${geminiRes.status})` });
       }
 
-      const candidate = data?.candidates?.[0];
-      const modelContent = candidate?.content;
+      const modelContent = data?.candidates?.[0]?.content;
       if (!modelContent || !Array.isArray(modelContent.parts)) {
         finalReply = 'No response returned by the model.';
         break;
@@ -1334,20 +1268,10 @@ router.post('/chat', verifyAdmin, async (req, res) => {
         actionsTaken.push({
           tool: name,
           ok: !result.error,
-          summary:
-            result.error ||
-            result.url ||
-            result.slug ||
-            result.deletedSlug ||
-            result.deletedPath ||
-            result.path ||
-            'Done'
+          summary: result.error || result.url || result.slug || result.path || 'Done'
         });
         responseParts.push({
-          functionResponse: {
-            name,
-            response: { result }
-          }
+          functionResponse: { name, response: { result } }
         });
       }
 

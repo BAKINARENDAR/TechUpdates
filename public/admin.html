@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin AI Agent | TechUpdates</title>
+  <title>TU AI Admin | TechUpdates</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" href="/images/logo2.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -12,67 +12,189 @@
   <link rel="stylesheet" href="/css/style.css?v=12" />
   <script src="/js/theme.js?v=2"></script>
   <style>
-    .agent-page {
-      max-width: 1040px;
+    .admin-stage {
+      max-width: 1080px;
       margin: 0 auto;
-      padding: 20px 16px 32px;
+      padding: 20px 16px 28px;
       min-height: calc(100vh - 64px);
       display: flex;
       flex-direction: column;
+      justify-content: center;
     }
 
-    .agent-lock-card {
-      max-width: 420px;
-      margin: 64px auto;
+    /* ---- LOCK / 2FA CARD ---- */
+    .lock-wrap {
+      width: 100%;
+      max-width: 430px;
+      margin: 24px auto;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 28px 24px;
+      border-radius: 26px;
+      padding: 30px 26px 28px;
+      box-shadow: 0 18px 46px rgba(15, 23, 42, 0.08);
+      animation: cardReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .lock-brand-head {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      margin-bottom: 22px;
+    }
+
+    .lock-avatar {
+      width: 60px;
+      height: 60px;
+      border-radius: 18px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
       box-shadow: var(--shadow-sm);
     }
 
-    .agent-lock-card h1 {
-      font-size: 1.45rem;
+    .lock-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .lock-brand-head h1 {
+      font-size: 1.5rem;
       font-weight: 900;
+      color: var(--dark);
+      letter-spacing: -0.02em;
+      margin-bottom: 5px;
+    }
+
+    .lock-brand-head p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .lock-field {
+      margin-bottom: 14px;
+    }
+
+    .lock-label {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      font-weight: 700;
       color: var(--dark);
       margin-bottom: 6px;
     }
 
-    .agent-lock-card p {
-      font-size: 0.9rem;
-      color: var(--muted);
-      margin-bottom: 18px;
+    .lock-input-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
     }
 
-    .agent-input {
+    .lock-input {
       width: 100%;
-      height: 44px;
+      height: 46px;
       padding: 0 14px;
-      border-radius: 12px;
+      border-radius: 13px;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--dark);
       font-family: inherit;
       font-size: 0.94rem;
       outline: none;
-      margin-bottom: 12px;
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
     }
 
-    .agent-input:focus {
+    .lock-input:focus {
       border-color: var(--blue);
+      background: var(--surface);
+      box-shadow: 0 0 0 3px rgba(29, 91, 167, 0.12);
     }
 
+    .lock-input.otp-input {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.35em;
+      text-align: center;
+    }
+
+    .pass-eye-btn {
+      position: absolute;
+      right: 10px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 6px 8px;
+    }
+
+    .lock-submit {
+      width: 100%;
+      height: 48px;
+      margin-top: 6px;
+      border: none;
+      border-radius: 999px;
+      background: var(--orange);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.96rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background-color 0.16s ease, transform 0.15s ease, box-shadow 0.16s ease;
+    }
+
+    .lock-submit:hover:not(:disabled) {
+      background: var(--orange-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 20px rgba(245, 146, 29, 0.28);
+    }
+
+    .lock-err {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(220, 38, 38, 0.1);
+      border: 1px solid rgba(220, 38, 38, 0.24);
+      color: #dc2626;
+      font-size: 0.84rem;
+      font-weight: 600;
+      display: none;
+    }
+
+    .lock-foot-note {
+      margin-top: 14px;
+      text-align: center;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+
+    /* ---- AGENT CHAT WORKSPACE ---- */
     .agent-shell {
       display: none;
       flex-direction: column;
-      flex: 1;
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 20px;
+      border-radius: 24px;
       overflow: hidden;
-      box-shadow: var(--shadow-sm);
-      height: calc(100vh - 104px);
-      min-height: 540px;
+      box-shadow: 0 18px 46px rgba(15, 23, 42, 0.08);
+      height: calc(100vh - 102px);
+      min-height: 560px;
+      position: relative;
+      animation: cardReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .agent-shell.drag-over {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px rgba(29, 91, 167, 0.2);
     }
 
     .agent-topbar {
@@ -86,81 +208,207 @@
       background: var(--bg-soft);
     }
 
-    .agent-topbar-left {
+    .bot-identity {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 11px;
+    }
+
+    .bot-face-ring {
+      position: relative;
+      width: 40px;
+      height: 40px;
+      border-radius: 13px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .bot-face-ring img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .bot-online-dot {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #16a34a;
+      border: 2px solid var(--surface);
+    }
+
+    .bot-title-block strong {
+      display: block;
+      font-size: 0.95rem;
+      color: var(--dark);
+      line-height: 1.2;
+    }
+
+    .bot-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 3px;
       flex-wrap: wrap;
     }
 
-    .agent-badge {
-      font-size: 0.74rem;
+    .status-pill {
+      font-size: 0.7rem;
       font-weight: 700;
-      padding: 4px 10px;
+      padding: 2px 8px;
       border-radius: 999px;
       background: var(--chip-bg);
-      color: var(--dark);
+      color: var(--muted);
       border: 1px solid var(--border);
     }
 
-    .agent-badge.ok {
-      background: rgba(22, 163, 74, 0.14);
-      border-color: rgba(22, 163, 74, 0.3);
+    .status-pill.ok {
+      background: rgba(22, 163, 74, 0.12);
+      border-color: rgba(22, 163, 74, 0.28);
       color: #16a34a;
     }
 
-    .agent-badge.warn {
-      background: rgba(217, 119, 6, 0.14);
-      border-color: rgba(217, 119, 6, 0.3);
+    .status-pill.warn {
+      background: rgba(217, 119, 6, 0.12);
+      border-color: rgba(217, 119, 6, 0.28);
       color: #d97706;
     }
 
-    .agent-toggle-label {
+    .topbar-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .pill-toggle {
       display: inline-flex;
       align-items: center;
-      gap: 7px;
-      font-size: 0.82rem;
+      gap: 6px;
+      font-size: 0.79rem;
       font-weight: 700;
       color: var(--dark);
       cursor: pointer;
-      padding: 5px 11px;
+      padding: 6px 11px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
+      user-select: none;
     }
 
     .agent-messages {
       flex: 1;
       overflow-y: auto;
-      padding: 18px;
+      padding: 20px 18px;
       display: flex;
       flex-direction: column;
-      gap: 14px;
+      gap: 16px;
+      scroll-behavior: smooth;
+    }
+
+    .msg-row {
+      display: flex;
+      align-items: flex-end;
+      gap: 10px;
+      max-width: 88%;
+    }
+
+    .msg-row.user {
+      align-self: flex-end;
+      flex-direction: row-reverse;
+    }
+
+    .msg-row.assistant {
+      align-self: flex-start;
+    }
+
+    .msg-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 11px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 4px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .msg-avatar img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
     }
 
     .msg-bubble {
-      max-width: 84%;
       padding: 12px 15px;
-      border-radius: 16px;
+      border-radius: 18px;
       font-size: 0.92rem;
       line-height: 1.58;
-      white-space: pre-wrap;
       word-break: break-word;
     }
 
-    .msg-bubble.user {
-      align-self: flex-end;
+    .msg-row.user .msg-bubble {
       background: var(--blue);
       color: #ffffff;
       border-bottom-right-radius: 4px;
     }
 
-    .msg-bubble.assistant {
-      align-self: flex-start;
+    .msg-row.assistant .msg-bubble {
       background: var(--bg);
       color: var(--dark);
       border: 1px solid var(--border);
       border-bottom-left-radius: 4px;
+    }
+
+    .msg-bubble pre {
+      margin: 8px 0;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(15, 23, 42, 0.9);
+      color: #f8fafc;
+      overflow-x: auto;
+      font-size: 0.82rem;
+    }
+
+    .msg-bubble code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84em;
+    }
+
+    .msg-attachments {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .msg-thumb {
+      width: 92px;
+      height: 70px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    .msg-file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.16);
+      font-size: 0.76rem;
+      font-weight: 600;
     }
 
     .msg-actions {
@@ -185,9 +433,9 @@
     }
 
     .quick-prompts {
-      padding: 10px 18px 0;
+      padding: 8px 18px 0;
       display: flex;
-      gap: 8px;
+      gap: 7px;
       flex-wrap: wrap;
     }
 
@@ -196,9 +444,9 @@
       background: var(--bg);
       color: var(--muted);
       font-family: inherit;
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       font-weight: 600;
-      padding: 6px 12px;
+      padding: 5px 11px;
       border-radius: 999px;
       cursor: pointer;
       transition: border-color 0.15s ease, color 0.15s ease;
@@ -209,21 +457,95 @@
       color: var(--blue);
     }
 
+    .pending-attachments {
+      display: none;
+      padding: 8px 16px 0;
+      gap: 8px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .pending-attachments.has-items {
+      display: flex;
+    }
+
+    .pending-item {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 10px;
+      border-radius: 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--dark);
+    }
+
+    .pending-item img {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      object-fit: cover;
+    }
+
+    .pending-remove {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-weight: 900;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+
     .agent-composer {
-      padding: 12px 16px 14px;
+      padding: 10px 14px 14px;
       border-top: 1px solid var(--border);
       display: flex;
-      gap: 10px;
+      gap: 8px;
       align-items: flex-end;
       background: var(--surface);
     }
 
+    .composer-icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--dark);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .composer-icon-btn:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .composer-icon-btn.recording {
+      background: #dc2626;
+      border-color: #dc2626;
+      color: #ffffff;
+      animation: pulseMic 1.2s infinite;
+    }
+
+    @keyframes pulseMic {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+      50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
+    }
+
     .agent-textarea {
       flex: 1;
-      min-height: 44px;
-      max-height: 150px;
-      padding: 11px 14px;
-      border-radius: 14px;
+      min-height: 42px;
+      max-height: 140px;
+      padding: 10px 14px;
+      border-radius: 16px;
       border: 1px solid var(--border);
       background: var(--bg);
       color: var(--dark);
@@ -238,7 +560,7 @@
     }
 
     .agent-send-btn {
-      height: 44px;
+      height: 42px;
       padding: 0 20px;
       border-radius: 999px;
       border: none;
@@ -254,6 +576,22 @@
     .agent-send-btn:disabled {
       opacity: 0.6;
       cursor: not-allowed;
+    }
+
+    @media (max-width: 720px) {
+      .admin-stage {
+        padding: 10px 10px 16px;
+      }
+      .agent-shell {
+        height: calc(100vh - 82px);
+        border-radius: 18px;
+      }
+      .msg-row {
+        max-width: 96%;
+      }
+      .quick-prompts {
+        display: none;
+      }
     }
   </style>
 </head>
@@ -296,28 +634,76 @@
     </div>
   </nav>
 
-  <main class="agent-page">
-    <section id="lockCard" class="agent-lock-card">
-      <h1>Admin AI Agent</h1>
-      <p>Enter your admin password to manage jobs, prep sheets, logos, and GitHub features.</p>
-      <form id="unlockForm">
-        <input type="password" id="adminPassInput" class="agent-input" placeholder="Admin password" required />
-        <button type="submit" class="btn-orange" style="width:100%; padding:11px;">Unlock Admin</button>
+  <main class="admin-stage">
+    <!-- 2FA LOCK SCREEN (ALWAYS SHOWN ON REFRESH) -->
+    <section id="lockCard" class="lock-wrap">
+      <div class="lock-brand-head">
+        <div class="lock-avatar">
+          <img src="/images/logo2.png" alt="TechUpdates Bot" />
+        </div>
+        <h1>TU Command Center</h1>
+        <p>Verify your admin password and Google Authenticator code to unlock full site control.</p>
+      </div>
+
+      <form id="unlockForm" autocomplete="off">
+        <div class="lock-field">
+          <label class="lock-label" for="adminPassInput">Admin Password</label>
+          <div class="lock-input-wrap">
+            <input type="password" id="adminPassInput" class="lock-input" placeholder="Enter admin password" required />
+            <button type="button" id="togglePassBtn" class="pass-eye-btn">Show</button>
+          </div>
+        </div>
+
+        <div class="lock-field" id="totpFieldWrap">
+          <label class="lock-label" for="totpInput">
+            <span>Google Authenticator Code</span>
+            <span id="totpHint" style="font-weight:500; color:var(--muted);">6-digit code</span>
+          </label>
+          <input
+            type="text"
+            id="totpInput"
+            class="lock-input otp-input"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            placeholder="000000"
+            autocomplete="one-time-code"
+          />
+        </div>
+
+        <button type="submit" id="unlockSubmitBtn" class="lock-submit">Verify &amp; Unlock</button>
       </form>
-      <div id="unlockErr" style="margin-top:10px; font-size:0.85rem; color:#dc2626; font-weight:600;"></div>
+
+      <div id="unlockErr" class="lock-err" role="alert"></div>
+      <p class="lock-foot-note">Session clears automatically whenever you refresh or close this tab.</p>
     </section>
 
+    <!-- AI AGENT WORKSPACE -->
     <section id="agentShell" class="agent-shell">
       <div class="agent-topbar">
-        <div class="agent-topbar-left">
-          <strong style="color:var(--dark); font-size:0.95rem;">TechUpdates AI Admin</strong>
-          <span id="geminiStatusBadge" class="agent-badge">Checking AI...</span>
-          <span id="githubStatusBadge" class="agent-badge">Checking GitHub...</span>
+        <div class="bot-identity">
+          <div class="bot-face-ring">
+            <img src="/images/logo2.png" alt="TU Bot" />
+            <span class="bot-online-dot"></span>
+          </div>
+          <div class="bot-title-block">
+            <strong>TU Admin Bot</strong>
+            <div class="bot-badges">
+              <span id="geminiStatusBadge" class="status-pill">AI</span>
+              <span id="githubStatusBadge" class="status-pill">GitHub</span>
+              <span id="totpStatusBadge" class="status-pill">2FA</span>
+            </div>
+          </div>
         </div>
-        <div class="agent-topbar-left">
-          <label class="agent-toggle-label" title="Allow agent to create, update, or delete code files on GitHub">
+
+        <div class="topbar-controls">
+          <label class="pill-toggle" title="Bot reads replies aloud">
+            <input type="checkbox" id="voiceReplyToggle" />
+            <span>Voice Reply</span>
+          </label>
+          <label class="pill-toggle" title="Allow bot to commit or delete files in GitHub">
             <input type="checkbox" id="allowCodeEditsToggle" />
-            <span>Allow GitHub Code Edits</span>
+            <span>GitHub Code Edits</span>
           </label>
           <button type="button" id="clearChatBtn" class="btn-card-ghost" style="padding:5px 11px; font-size:0.78rem;">Clear</button>
         </div>
@@ -326,19 +712,44 @@
       <div id="agentMessages" class="agent-messages"></div>
 
       <div class="quick-prompts" id="quickPrompts">
-        <button type="button" class="quick-chip" data-prompt="Show site stats and the 5 most recent jobs.">Site stats &amp; recent jobs</button>
-        <button type="button" class="quick-chip" data-prompt="List all Prep Hub categories and sheets.">List prep sheets</button>
-        <button type="button" class="quick-chip" data-prompt="List all OA hubs and Interview Experience hubs.">List OA &amp; Experiences</button>
-        <button type="button" class="quick-chip" data-prompt="List files in the root and public folder of our GitHub repo.">Inspect repo files</button>
+        <button type="button" class="quick-chip" data-prompt="Show site stats and the 5 most recent jobs.">Site stats</button>
+        <button type="button" class="quick-chip" data-prompt="List all Prep Hub categories and sheets.">Prep sheets</button>
+        <button type="button" class="quick-chip" data-prompt="List all OA hubs and Interview Experience hubs.">OA &amp; Experiences</button>
+        <button type="button" class="quick-chip" data-prompt="List files in the root and public folder of our GitHub repo.">Repo files</button>
       </div>
 
+      <div id="pendingAttachments" class="pending-attachments"></div>
+
       <form id="composerForm" class="agent-composer">
+        <input
+          type="file"
+          id="filePicker"
+          multiple
+          accept="image/*,.html,.htm,.css,.js,.mjs,.cjs,.ts,.json,.md,.txt,.py,.cpp,.c,.java,.yml,.yaml,.xml,.svg"
+          style="display:none;"
+        />
+        <button type="button" id="attachBtn" class="composer-icon-btn" title="Attach images or code files">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+          </svg>
+        </button>
+
+        <button type="button" id="micBtn" class="composer-icon-btn" title="Speak your command">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="23"/>
+            <line x1="8" y1="23" x2="16" y2="23"/>
+          </svg>
+        </button>
+
         <textarea
           id="agentPrompt"
           class="agent-textarea"
           rows="1"
-          placeholder="Paste a job URL or JD to publish, add/remove single questions, refresh a company logo, or build a new feature..."
+          placeholder="Message TU Bot, paste a screenshot (Ctrl+V), attach code, or click the mic..."
         ></textarea>
+
         <button type="submit" id="sendBtn" class="agent-send-btn">Send</button>
       </form>
     </section>
@@ -346,24 +757,56 @@
 
   <script>
     (() => {
-      const PASS_KEY = 'tu_admin_agent_pw';
+      // Strictly in-memory token: refreshing the page ALWAYS requires re-authentication
+      let adminToken = '';
+      let history = [];
+      let pendingFiles = [];
+
       const lockCard = document.getElementById('lockCard');
       const agentShell = document.getElementById('agentShell');
       const unlockForm = document.getElementById('unlockForm');
       const adminPassInput = document.getElementById('adminPassInput');
+      const togglePassBtn = document.getElementById('togglePassBtn');
+      const totpInput = document.getElementById('totpInput');
+      const totpHint = document.getElementById('totpHint');
+      const unlockSubmitBtn = document.getElementById('unlockSubmitBtn');
       const unlockErr = document.getElementById('unlockErr');
       const lockAgentBtn = document.getElementById('lockAgentBtn');
+
       const geminiStatusBadge = document.getElementById('geminiStatusBadge');
       const githubStatusBadge = document.getElementById('githubStatusBadge');
+      const totpStatusBadge = document.getElementById('totpStatusBadge');
+      const voiceReplyToggle = document.getElementById('voiceReplyToggle');
       const allowCodeEditsToggle = document.getElementById('allowCodeEditsToggle');
       const agentMessages = document.getElementById('agentMessages');
+      const pendingAttachmentsEl = document.getElementById('pendingAttachments');
       const composerForm = document.getElementById('composerForm');
       const agentPrompt = document.getElementById('agentPrompt');
+      const filePicker = document.getElementById('filePicker');
+      const attachBtn = document.getElementById('attachBtn');
+      const micBtn = document.getElementById('micBtn');
       const sendBtn = document.getElementById('sendBtn');
       const clearChatBtn = document.getElementById('clearChatBtn');
 
-      let adminPassword = sessionStorage.getItem(PASS_KEY) || '';
-      let history = [];
+      // Check whether 2FA is enabled on server
+      fetch('/api/admin-agent/auth-config')
+        .then((r) => r.json())
+        .then((cfg) => {
+          if (cfg && cfg.totpRequired) {
+            totpInput.required = true;
+            totpHint.textContent = 'Required';
+          } else {
+            totpInput.required = false;
+            totpHint.textContent = 'Optional until ADMIN_TOTP_SECRET is set';
+          }
+        })
+        .catch(() => {});
+
+      togglePassBtn.addEventListener('click', () => {
+        const isPass = adminPassInput.type === 'password';
+        adminPassInput.type = isPass ? 'text' : 'password';
+        togglePassBtn.textContent = isPass ? 'Hide' : 'Show';
+      });
 
       const esc = (s) =>
         String(s || '')
@@ -371,81 +814,259 @@
           .replace(/</g, '&lt;')
           .replace(/>/g, '&gt;');
 
-      const appendMessage = (role, text, actions = []) => {
-        const wrap = document.createElement('div');
-        wrap.className = `msg-bubble ${role}`;
+      const formatBotText = (text) => {
+        let html = esc(text);
+        html = html.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
+        html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
+        html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+        html = html.replace(/\n/g, '<br>');
+        return html;
+      };
 
-        let html = '';
+      const speakText = (text) => {
+        if (!voiceReplyToggle.checked || !('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const clean = String(text || '')
+          .replace(/```[\s\S]*?```/g, ' Code updated. ')
+          .replace(/[*`#_]/g, '')
+          .slice(0, 600);
+        if (!clean.trim()) return;
+        const utter = new SpeechSynthesisUtterance(clean);
+        utter.rate = 1.04;
+        window.speechSynthesis.speak(utter);
+      };
+
+      const appendMessage = (role, text, actions = [], attachments = []) => {
+        const row = document.createElement('div');
+        row.className = `msg-row ${role}`;
+
+        const avatarHtml =
+          role === 'assistant'
+            ? `<div class="msg-avatar"><img src="/images/logo2.png" alt="TU Bot" /></div>`
+            : '';
+
+        let inner = '';
         if (role === 'assistant' && Array.isArray(actions) && actions.length) {
-          html += `<div class="msg-actions">${actions
-            .map(
-              (a) =>
-                `<span class="action-chip ${a.ok ? '' : 'fail'}">${a.ok ? '✓' : '✕'} ${esc(a.tool)}</span>`
+          inner += `<div class="msg-actions">${actions
+            .map((a) => `<span class="action-chip ${a.ok ? '' : 'fail'}">${a.ok ? '✓' : '✕'} ${esc(a.tool)}</span>`)
+            .join('')}</div>`;
+        }
+
+        if (Array.isArray(attachments) && attachments.length) {
+          inner += `<div class="msg-attachments">${attachments
+            .map((att) =>
+              att.previewUrl
+                ? `<img src="${att.previewUrl}" alt="${esc(att.name)}" class="msg-thumb" />`
+                : `<span class="msg-file-chip">📄 ${esc(att.name)}</span>`
             )
             .join('')}</div>`;
         }
-        html += esc(text);
-        wrap.innerHTML = html;
-        agentMessages.appendChild(wrap);
+
+        inner += role === 'assistant' ? formatBotText(text) : esc(text).replace(/\n/g, '<br>');
+        row.innerHTML = `${avatarHtml}<div class="msg-bubble">${inner}</div>`;
+        agentMessages.appendChild(row);
         agentMessages.scrollTop = agentMessages.scrollHeight;
-        return wrap;
+        return row;
       };
 
-      const verifyAndOpen = async (pw) => {
-        unlockErr.textContent = '';
-        try {
-          const res = await fetch('/api/admin-agent/status', {
-            headers: { 'x-admin-password': pw }
-          });
-          if (!res.ok) {
-            unlockErr.textContent = 'Invalid admin password.';
-            sessionStorage.removeItem(PASS_KEY);
-            return false;
+      // ---- FILE & IMAGE HANDLING ----
+
+      const renderPending = () => {
+        pendingAttachmentsEl.innerHTML = '';
+        pendingAttachmentsEl.classList.toggle('has-items', pendingFiles.length > 0);
+        pendingFiles.forEach((f, idx) => {
+          const item = document.createElement('div');
+          item.className = 'pending-item';
+          item.innerHTML = `${f.previewUrl ? `<img src="${f.previewUrl}" alt="" />` : '<span>📄</span>'}<span>${esc(f.name)}</span><button type="button" class="pending-remove" data-idx="${idx}">×</button>`;
+          pendingAttachmentsEl.appendChild(item);
+        });
+      };
+
+      pendingAttachmentsEl.addEventListener('click', (e) => {
+        const btn = e.target.closest('.pending-remove');
+        if (!btn) return;
+        pendingFiles.splice(Number(btn.dataset.idx), 1);
+        renderPending();
+      });
+
+      const addFiles = async (fileList) => {
+        const files = Array.from(fileList || []).slice(0, 5);
+        for (const file of files) {
+          if (file.size > 6 * 1024 * 1024) {
+            appendMessage('assistant', `Skipped "${file.name}" because it exceeds the 6 MB limit.`);
+            continue;
           }
-          const status = await res.json();
-          adminPassword = pw;
-          sessionStorage.setItem(PASS_KEY, pw);
-
-          lockCard.style.display = 'none';
-          agentShell.style.display = 'flex';
-          lockAgentBtn.style.display = 'inline-flex';
-
-          geminiStatusBadge.textContent = status.geminiConfigured ? `AI: ${status.model}` : 'GEMINI_API_KEY missing';
-          geminiStatusBadge.className = `agent-badge ${status.geminiConfigured ? 'ok' : 'warn'}`;
-
-          githubStatusBadge.textContent = status.githubConfigured
-            ? `GitHub: ${status.repo}`
-            : 'GitHub PAT not set';
-          githubStatusBadge.className = `agent-badge ${status.githubConfigured ? 'ok' : 'warn'}`;
-
-          if (!history.length) {
-            appendMessage(
-              'assistant',
-              'Ready. Paste any job link or JD to analyze and publish with auto-resolved company logos, append/delete individual problems or links inside Prep/OA/Experience hubs, update logos site-wide, or check "Allow GitHub Code Edits" to build/delete features directly on GitHub.'
-            );
+          if (file.type.startsWith('image/')) {
+            const dataUrl = await new Promise((resolve) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result || ''));
+              reader.readAsDataURL(file);
+            });
+            const base64 = dataUrl.split(',')[1] || '';
+            pendingFiles.push({
+              name: file.name || 'image.png',
+              mimeType: file.type,
+              data: base64,
+              previewUrl: dataUrl,
+              isText: false
+            });
+          } else {
+            const textContent = await file.text();
+            pendingFiles.push({
+              name: file.name,
+              mimeType: file.type || 'text/plain',
+              textContent: textContent.slice(0, 45000),
+              isText: true
+            });
           }
-          return true;
-        } catch {
-          unlockErr.textContent = 'Server error. Check connection.';
-          return false;
         }
+        renderPending();
       };
+
+      attachBtn.addEventListener('click', () => filePicker.click());
+      filePicker.addEventListener('change', () => {
+        addFiles(filePicker.files);
+        filePicker.value = '';
+      });
+
+      // Paste screenshots directly with Ctrl+V
+      agentPrompt.addEventListener('paste', (e) => {
+        const items = Array.from(e.clipboardData?.items || []);
+        const imageFiles = items
+          .filter((it) => it.kind === 'file')
+          .map((it) => it.getAsFile())
+          .filter(Boolean);
+        if (imageFiles.length) {
+          addFiles(imageFiles);
+        }
+      });
+
+      // Drag & drop files onto chat window
+      ['dragenter', 'dragover'].forEach((ev) =>
+        agentShell.addEventListener(ev, (e) => {
+          e.preventDefault();
+          agentShell.classList.add('drag-over');
+        })
+      );
+      ['dragleave', 'drop'].forEach((ev) =>
+        agentShell.addEventListener(ev, (e) => {
+          e.preventDefault();
+          agentShell.classList.remove('drag-over');
+        })
+      );
+      agentShell.addEventListener('drop', (e) => {
+        if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
+      });
+
+      // ---- VOICE INPUT (SPEECH RECOGNITION) ----
+
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      let recognition = null;
+      let isListening = false;
+
+      if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'en-IN';
+        recognition.interimResults = false;
+        recognition.onresult = (e) => {
+          const transcript = e.results?.[0]?.[0]?.transcript || '';
+          if (transcript) {
+            agentPrompt.value = agentPrompt.value ? `${agentPrompt.value} ${transcript}` : transcript;
+            agentPrompt.focus();
+          }
+        };
+        recognition.onend = () => {
+          isListening = false;
+          micBtn.classList.remove('recording');
+        };
+        recognition.onerror = () => {
+          isListening = false;
+          micBtn.classList.remove('recording');
+        };
+      }
+
+      micBtn.addEventListener('click', () => {
+        if (!recognition) {
+          appendMessage('assistant', 'Voice input is not supported in this browser. Try Chrome or Edge.');
+          return;
+        }
+        if (isListening) {
+          recognition.stop();
+        } else {
+          isListening = true;
+          micBtn.classList.add('recording');
+          recognition.start();
+        }
+      });
+
+      // ---- LOGIN & LOCK ----
 
       unlockForm.addEventListener('submit', async (e) => {
         e.preventDefault();
-        await verifyAndOpen(adminPassInput.value.trim());
+        unlockErr.style.display = 'none';
+        unlockSubmitBtn.disabled = true;
+        unlockSubmitBtn.textContent = 'Verifying...';
+
+        try {
+          const res = await fetch('/api/admin-agent/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              password: adminPassInput.value,
+              totp: totpInput.value.trim()
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            unlockErr.textContent = data.message || 'Verification failed.';
+            unlockErr.style.display = 'block';
+            unlockSubmitBtn.disabled = false;
+            unlockSubmitBtn.textContent = 'Verify & Unlock';
+            return;
+          }
+
+          adminToken = data.token;
+          lockCard.style.display = 'none';
+          agentShell.style.display = 'flex';
+          lockAgentBtn.style.display = 'inline-flex';
+          adminPassInput.value = '';
+          totpInput.value = '';
+
+          geminiStatusBadge.textContent = data.geminiConfigured ? data.model : 'AI Key Missing';
+          geminiStatusBadge.className = `status-pill ${data.geminiConfigured ? 'ok' : 'warn'}`;
+
+          githubStatusBadge.textContent = data.githubConfigured ? data.repo : 'GitHub PAT Missing';
+          githubStatusBadge.className = `status-pill ${data.githubConfigured ? 'ok' : 'warn'}`;
+
+          totpStatusBadge.textContent = data.totpEnabled ? '2FA Active' : '2FA Off';
+          totpStatusBadge.className = `status-pill ${data.totpEnabled ? 'ok' : 'warn'}`;
+
+          appendMessage(
+            'assistant',
+            'Hey! TU Admin Bot is ready. Send me a job link, paste a screenshot for UI edits, attach a code file, or tap the mic to give voice orders.'
+          );
+        } catch {
+          unlockErr.textContent = 'Network error. Please try again.';
+          unlockErr.style.display = 'block';
+        } finally {
+          unlockSubmitBtn.disabled = false;
+          unlockSubmitBtn.textContent = 'Verify & Unlock';
+        }
       });
 
-      lockAgentBtn.addEventListener('click', () => {
-        sessionStorage.removeItem(PASS_KEY);
-        adminPassword = '';
+      const lockNow = () => {
+        adminToken = '';
         history = [];
+        pendingFiles = [];
+        renderPending();
         agentMessages.innerHTML = '';
         agentShell.style.display = 'none';
         lockAgentBtn.style.display = 'none';
         lockCard.style.display = 'block';
-        adminPassInput.value = '';
-      });
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      };
+
+      lockAgentBtn.addEventListener('click', lockNow);
 
       clearChatBtn.addEventListener('click', () => {
         history = [];
@@ -453,14 +1074,25 @@
         appendMessage('assistant', 'Conversation cleared. What would you like to do next?');
       });
 
+      // ---- SEND MESSAGE ----
+
       const sendPrompt = async (text) => {
         const clean = String(text || '').trim();
-        if (!clean) return;
+        if (!clean && !pendingFiles.length) return;
 
-        history.push({ role: 'user', text: clean });
-        appendMessage('user', clean);
+        const currentAttachments = [...pendingFiles];
+        pendingFiles = [];
+        renderPending();
+
+        history.push({
+          role: 'user',
+          text: clean,
+          attachments: currentAttachments.map(({ previewUrl, ...rest }) => rest)
+        });
+
+        appendMessage('user', clean || 'Attached file(s)', [], currentAttachments);
         agentPrompt.value = '';
-        agentPrompt.style.height = '44px';
+        agentPrompt.style.height = '42px';
         sendBtn.disabled = true;
 
         const thinkingEl = appendMessage('assistant', 'Thinking & running tools...');
@@ -470,7 +1102,7 @@
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'x-admin-password': adminPassword
+              'x-admin-token': adminToken
             },
             body: JSON.stringify({
               messages: history,
@@ -481,16 +1113,24 @@
           const data = await res.json();
           thinkingEl.remove();
 
+          if (res.status === 401) {
+            lockNow();
+            unlockErr.textContent = data.message || 'Session expired. Please verify again.';
+            unlockErr.style.display = 'block';
+            return;
+          }
+
           if (!res.ok) {
             appendMessage('assistant', `Error: ${data.message || 'Request failed.'}`);
           } else {
             const replyText = data.reply || 'Done.';
             history.push({ role: 'assistant', text: replyText });
             appendMessage('assistant', replyText, data.actionsTaken || []);
+            speakText(replyText);
           }
         } catch {
           thinkingEl.remove();
-          appendMessage('assistant', 'Network error while contacting Admin AI Agent.');
+          appendMessage('assistant', 'Network error while contacting TU Bot.');
         } finally {
           sendBtn.disabled = false;
           agentPrompt.focus();
@@ -510,8 +1150,8 @@
       });
 
       agentPrompt.addEventListener('input', () => {
-        agentPrompt.style.height = '44px';
-        agentPrompt.style.height = `${Math.min(agentPrompt.scrollHeight, 150)}px`;
+        agentPrompt.style.height = '42px';
+        agentPrompt.style.height = `${Math.min(agentPrompt.scrollHeight, 140)}px`;
       });
 
       document.getElementById('quickPrompts').addEventListener('click', (e) => {
@@ -519,10 +1159,6 @@
         if (!btn) return;
         sendPrompt(btn.getAttribute('data-prompt'));
       });
-
-      if (adminPassword) {
-        verifyAndOpen(adminPassword);
-      }
     })();
   </script>
 </body>
