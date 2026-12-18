@@ -11,7 +11,10 @@ const { resolveCompanyFavicon } = require('../utils/companyLogo');
 const router = express.Router();
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
-const GEMINI_MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
+const ALLOWED_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.5-flash', DEFAULT_MODEL]);
+
 const GITHUB_PAT = process.env.GITHUB_PAT || '';
 const GITHUB_REPO = process.env.GITHUB_REPO || 'BAKINARENDAR/TechUpdates';
 const GITHUB_BRANCH = process.env.GITHUB_BRANCH || 'main';
@@ -209,6 +212,41 @@ const ghFetch = async (apiPath, options = {}) => {
   return data;
 };
 
+// ---------------- GEMINI CALLER WITH AUTO-FALLBACK ----------------
+
+const callGemini = async (requestedModel, payload) => {
+  const modelToUse = ALLOWED_MODELS.has(requestedModel) ? requestedModel : DEFAULT_MODEL;
+
+  const invoke = async (model) => {
+    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const resp = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await resp.json().catch(() => ({}));
+    return { ok: resp.ok, status: resp.status, data, model };
+  };
+
+  const first = await invoke(modelToUse);
+  if (first.ok) {
+    return { ...first, fallbackUsed: false };
+  }
+
+  // Auto-fallback to gemini-3.5-flash-lite on 429 rate limit or 404/503 availability issues
+  if (modelToUse !== FALLBACK_MODEL && [429, 404, 503].includes(first.status)) {
+    const second = await invoke(FALLBACK_MODEL);
+    if (second.ok) {
+      return { ...second, fallbackUsed: true };
+    }
+    return { ...second, fallbackUsed: true };
+  }
+
+  return { ...first, fallbackUsed: false };
+};
+
 // ---------------- TOOL DEFINITIONS ----------------
 
 const TOOL_DECLARATIONS = [
@@ -244,10 +282,7 @@ const TOOL_DECLARATIONS = [
     description: 'Search or list recent job postings.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        search: { type: 'STRING' },
-        limit: { type: 'INTEGER' }
-      }
+      properties: { search: { type: 'STRING' }, limit: { type: 'INTEGER' } }
     }
   },
   {
@@ -350,10 +385,7 @@ const TOOL_DECLARATIONS = [
     description: 'List Prep Sheets and Core CS Study Guides.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        category: { type: 'STRING' },
-        search: { type: 'STRING' }
-      }
+      properties: { category: { type: 'STRING' }, search: { type: 'STRING' } }
     }
   },
   {
@@ -443,10 +475,7 @@ const TOOL_DECLARATIONS = [
     description: 'Delete a single problem from a Prep Sheet by pid or title.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        slugOrId: { type: 'STRING' },
-        pidOrTitle: { type: 'STRING' }
-      },
+      properties: { slugOrId: { type: 'STRING' }, pidOrTitle: { type: 'STRING' } },
       required: ['slugOrId', 'pidOrTitle']
     }
   },
@@ -462,10 +491,7 @@ const TOOL_DECLARATIONS = [
   {
     name: 'list_oa_hubs',
     description: 'List Company OA Question hubs.',
-    parameters: {
-      type: 'OBJECT',
-      properties: { search: { type: 'STRING' } }
-    }
+    parameters: { type: 'OBJECT', properties: { search: { type: 'STRING' } } }
   },
   {
     name: 'get_oa_hub',
@@ -509,10 +535,7 @@ const TOOL_DECLARATIONS = [
     description: 'Delete a single OA question link from a company hub.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        slugOrId: { type: 'STRING' },
-        linkIdentifier: { type: 'STRING' }
-      },
+      properties: { slugOrId: { type: 'STRING' }, linkIdentifier: { type: 'STRING' } },
       required: ['slugOrId', 'linkIdentifier']
     }
   },
@@ -528,10 +551,7 @@ const TOOL_DECLARATIONS = [
   {
     name: 'list_experiences',
     description: 'List Company Interview Experience hubs.',
-    parameters: {
-      type: 'OBJECT',
-      properties: { search: { type: 'STRING' } }
-    }
+    parameters: { type: 'OBJECT', properties: { search: { type: 'STRING' } } }
   },
   {
     name: 'get_experience_hub',
@@ -575,12 +595,14 @@ const TOOL_DECLARATIONS = [
     description: 'Delete a single interview experience link from a company hub.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        slugOrId: { type: 'STRING' },
-        linkIdentifier: { type: 'STRING' }
-      },
+      properties: { slugOrId: { type: 'STRING' }, linkIdentifier: { type: 'STRING' } },
       required: ['slugOrId', 'linkIdentifier']
     }
+  },
+  {
+    name: 'clear_all_experience_links',
+    description: 'Remove all interview experience links from every company hub in one step while keeping all company cards intact.',
+    parameters: { type: 'OBJECT', properties: {} }
   },
   {
     name: 'delete_experience',
@@ -594,10 +616,7 @@ const TOOL_DECLARATIONS = [
   {
     name: 'github_list_files',
     description: 'List files and folders inside the TechUpdates GitHub repository.',
-    parameters: {
-      type: 'OBJECT',
-      properties: { path: { type: 'STRING' } }
-    }
+    parameters: { type: 'OBJECT', properties: { path: { type: 'STRING' } } }
   },
   {
     name: 'github_read_file',
@@ -626,10 +645,7 @@ const TOOL_DECLARATIONS = [
     description: 'Permanently delete a file from the TechUpdates GitHub repository.',
     parameters: {
       type: 'OBJECT',
-      properties: {
-        path: { type: 'STRING' },
-        commitMessage: { type: 'STRING' }
-      },
+      properties: { path: { type: 'STRING' }, commitMessage: { type: 'STRING' } },
       required: ['path', 'commitMessage']
     }
   }
@@ -666,7 +682,6 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       if (!company) return { error: 'company is required.' };
       const nextLogo = String(args.logoUrl || '').trim() || (await resolveLogo(company, args.referenceUrl || ''));
       if (!nextLogo) return { error: 'Could not resolve a logo URL.' };
-
       const rx = new RegExp(`^${company.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
       const [jobsRes, prepRes, oaRes, expRes] = await Promise.all([
         Job.updateMany({ company: rx }, { $set: { logoUrl: nextLogo } }),
@@ -1056,6 +1071,15 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       return { success: true, slug: hub.slug, removed, remainingLinks: hub.links.length };
     }
 
+    case 'clear_all_experience_links': {
+      const result = await InterviewExperience.updateMany({}, { $set: { links: [] } });
+      return {
+        success: true,
+        companiesKept: result.matchedCount || 0,
+        companiesCleared: result.modifiedCount || 0
+      };
+    }
+
     case 'delete_experience': {
       const key = String(args.slugOrId || '').trim();
       const query = mongoose.Types.ObjectId.isValid(key) ? { _id: key } : { slug: key.toLowerCase() };
@@ -1079,7 +1103,7 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
     }
 
     case 'github_commit_file': {
-      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "Allow GitHub Code Edits" first.' };
+      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "GitHub Code Edits" first.' };
       const filePath = String(args.path || '').replace(/^\/+/, '');
       const content = String(args.content || '');
       const commitMessage = String(args.commitMessage || `Update ${filePath} via Admin AI Agent`).trim();
@@ -1096,7 +1120,7 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
     }
 
     case 'github_delete_file': {
-      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "Allow GitHub Code Edits" first.' };
+      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "GitHub Code Edits" first.' };
       const filePath = String(args.path || '').replace(/^\/+/, '');
       const commitMessage = String(args.commitMessage || `Delete ${filePath} via Admin AI Agent`).trim();
       if (!filePath) return { error: 'path is required.' };
@@ -1141,7 +1165,7 @@ router.post('/login', async (req, res) => {
       totpEnabled: Boolean(ADMIN_TOTP_SECRET),
       repo: GITHUB_REPO,
       branch: GITHUB_BRANCH,
-      model: GEMINI_MODEL
+      defaultModel: DEFAULT_MODEL
     });
   } catch (err) {
     console.error('POST /api/admin-agent/login error:', err);
@@ -1158,6 +1182,7 @@ router.post('/chat', verifyAdmin, async (req, res) => {
     const body = await readBody(req);
     const messages = Array.isArray(body.messages) ? body.messages.slice(-14) : [];
     const allowCodeEdits = Boolean(body.allowCodeEdits);
+    const requestedModel = String(body.model || DEFAULT_MODEL).trim();
 
     if (!messages.length) {
       return res.status(400).json({ message: 'Please enter a message or attach a file.' });
@@ -1171,13 +1196,12 @@ router.post('/chat', verifyAdmin, async (req, res) => {
             'You can see and analyze attached screenshots/images (UI references, bug screenshots, job posters) AND read attached code/text files.',
             'Capabilities:',
             '- Jobs: fetch & analyze career URLs, extract JD details from pasted text or job-poster images, publish cleanly formatted listings, refresh logos, edit, and delete.',
-            '- Prep Hub, OA Questions, Interview Experiences: full CRUD including appending/deleting single problems or links.',
+            '- Prep Hub, OA Questions, Interview Experiences: full CRUD including appending/deleting single problems or links, and clear_all_experience_links to empty all experience links while keeping company cards.',
             '- Logos: update_company_logo updates or auto-resolves company logos site-wide.',
-            '- Code & Features: list, read, commit complete updated files, and delete files on GitHub (when Allow GitHub Code Edits is enabled).',
+            '- Code & Features: list, read, commit complete updated files, and delete files on GitHub (when GitHub Code Edits is enabled).',
             'Rules:',
             '1. When the user attaches a reference image and asks for UI edits, read the target file from GitHub first, apply the visual/layout changes cleanly matching TechUpdates CSS variables, and commit the complete file.',
-            '2. When the user attaches a code file and asks for changes, modify it accurately and either return the updated code or commit it to GitHub if requested.',
-            '3. Keep replies crisp, conversational, and action-oriented so they also sound great when spoken aloud.'
+            '2. Keep replies crisp, conversational, and action-oriented.'
           ].join('\n')
         }
       ]
@@ -1193,53 +1217,39 @@ router.post('/chat', verifyAdmin, async (req, res) => {
           if (att.isText && att.textContent) {
             textBlock += `\n\n--- Attached File: ${att.name || 'file'} ---\n${String(att.textContent).slice(0, 45000)}\n--- End File ---`;
           } else if (att.data && att.mimeType && att.mimeType.startsWith('image/')) {
-            parts.push({
-              inlineData: {
-                mimeType: att.mimeType,
-                data: att.data
-              }
-            });
+            parts.push({ inlineData: { mimeType: att.mimeType, data: att.data } });
           }
         });
       }
 
-      if (textBlock.trim()) {
-        parts.unshift({ text: textBlock.trim() });
-      }
-      if (!parts.length) {
-        parts.push({ text: 'Please inspect the attached item.' });
-      }
+      if (textBlock.trim()) parts.unshift({ text: textBlock.trim() });
+      if (!parts.length) parts.push({ text: 'Please inspect the attached item.' });
 
-      return {
-        role: m.role === 'assistant' ? 'model' : 'user',
-        parts
-      };
+      return { role: m.role === 'assistant' ? 'model' : 'user', parts };
     });
 
     const actionsTaken = [];
     let finalReply = '';
+    let activeModel = requestedModel;
+    let fallbackTriggered = false;
 
     for (let step = 0; step < 12; step++) {
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        GEMINI_MODEL
-      )}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-
-      const geminiRes = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction,
-          contents,
-          tools: [{ functionDeclarations: TOOL_DECLARATIONS }]
-        })
+      const result = await callGemini(activeModel, {
+        systemInstruction,
+        contents,
+        tools: [{ functionDeclarations: TOOL_DECLARATIONS }]
       });
 
-      const data = await geminiRes.json();
-      if (!geminiRes.ok) {
-        return res.status(502).json({ message: data?.error?.message || `Gemini API error (${geminiRes.status})` });
+      activeModel = result.model;
+      if (result.fallbackUsed) fallbackTriggered = true;
+
+      if (!result.ok) {
+        return res.status(502).json({
+          message: result.data?.error?.message || `Gemini API error (${result.status})`
+        });
       }
 
-      const modelContent = data?.candidates?.[0]?.content;
+      const modelContent = result.data?.candidates?.[0]?.content;
       if (!modelContent || !Array.isArray(modelContent.parts)) {
         finalReply = 'No response returned by the model.';
         break;
@@ -1259,19 +1269,19 @@ router.post('/chat', verifyAdmin, async (req, res) => {
       const responseParts = [];
       for (const part of functionCalls) {
         const { name, args } = part.functionCall;
-        let result;
+        let toolResult;
         try {
-          result = await executeTool(name, args || {}, { allowCodeEdits });
+          toolResult = await executeTool(name, args || {}, { allowCodeEdits });
         } catch (toolErr) {
-          result = { error: toolErr.message || 'Tool execution failed' };
+          toolResult = { error: toolErr.message || 'Tool execution failed' };
         }
         actionsTaken.push({
           tool: name,
-          ok: !result.error,
-          summary: result.error || result.url || result.slug || result.path || 'Done'
+          ok: !toolResult.error,
+          summary: toolResult.error || toolResult.url || toolResult.slug || toolResult.path || 'Done'
         });
         responseParts.push({
-          functionResponse: { name, response: { result } }
+          functionResponse: { name, response: { result: toolResult } }
         });
       }
 
@@ -1280,7 +1290,9 @@ router.post('/chat', verifyAdmin, async (req, res) => {
 
     res.json({
       reply: finalReply || 'Completed requested actions.',
-      actionsTaken
+      actionsTaken,
+      usedModel: activeModel,
+      fallbackUsed: fallbackTriggered
     });
   } catch (err) {
     console.error('POST /api/admin-agent/chat error:', err);

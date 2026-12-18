@@ -16,17 +16,17 @@
       max-width: 1080px;
       margin: 0 auto;
       padding: 20px 16px 28px;
-      min-height: calc(100vh - 64px);
+      min-height: calc(100vh - 72px);
       display: flex;
       flex-direction: column;
-      justify-content: center;
+      justify-content: flex-start;
     }
 
     /* ---- LOCK / 2FA CARD ---- */
     .lock-wrap {
       width: 100%;
       max-width: 430px;
-      margin: 24px auto;
+      margin: 48px auto;
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 26px;
@@ -186,8 +186,8 @@
       border-radius: 24px;
       overflow: hidden;
       box-shadow: 0 18px 46px rgba(15, 23, 42, 0.08);
-      height: calc(100vh - 102px);
-      min-height: 560px;
+      height: calc(100vh - 116px);
+      min-height: 540px;
       position: relative;
       animation: cardReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
@@ -289,15 +289,33 @@
       flex-wrap: wrap;
     }
 
+    .model-select {
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--dark);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 700;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .model-select:focus {
+      border-color: var(--blue);
+    }
+
     .pill-toggle {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      font-size: 0.79rem;
+      font-size: 0.78rem;
       font-weight: 700;
       color: var(--dark);
       cursor: pointer;
-      padding: 6px 11px;
+      padding: 5px 10px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -430,6 +448,11 @@
     .action-chip.fail {
       background: rgba(220, 38, 38, 0.14);
       color: #dc2626;
+    }
+
+    .action-chip.info {
+      background: rgba(29, 91, 167, 0.12);
+      color: var(--blue);
     }
 
     .quick-prompts {
@@ -583,7 +606,7 @@
         padding: 10px 10px 16px;
       }
       .agent-shell {
-        height: calc(100vh - 82px);
+        height: calc(100vh - 86px);
         border-radius: 18px;
       }
       .msg-row {
@@ -689,7 +712,6 @@
           <div class="bot-title-block">
             <strong>TU Admin Bot</strong>
             <div class="bot-badges">
-              <span id="geminiStatusBadge" class="status-pill">AI</span>
               <span id="githubStatusBadge" class="status-pill">GitHub</span>
               <span id="totpStatusBadge" class="status-pill">2FA</span>
             </div>
@@ -697,13 +719,17 @@
         </div>
 
         <div class="topbar-controls">
+          <select id="modelSelect" class="model-select" title="Choose Gemini model">
+            <option value="gemini-3.5-flash-lite">Flash-Lite (Fast / Default)</option>
+            <option value="gemini-3.5-flash">Flash (Coding &amp; UI)</option>
+          </select>
           <label class="pill-toggle" title="Bot reads replies aloud">
             <input type="checkbox" id="voiceReplyToggle" />
-            <span>Voice Reply</span>
+            <span>Voice</span>
           </label>
           <label class="pill-toggle" title="Allow bot to commit or delete files in GitHub">
             <input type="checkbox" id="allowCodeEditsToggle" />
-            <span>GitHub Code Edits</span>
+            <span>GitHub Edits</span>
           </label>
           <button type="button" id="clearChatBtn" class="btn-card-ghost" style="padding:5px 11px; font-size:0.78rem;">Clear</button>
         </div>
@@ -757,7 +783,6 @@
 
   <script>
     (() => {
-      // Strictly in-memory token: refreshing the page ALWAYS requires re-authentication
       let adminToken = '';
       let history = [];
       let pendingFiles = [];
@@ -773,7 +798,7 @@
       const unlockErr = document.getElementById('unlockErr');
       const lockAgentBtn = document.getElementById('lockAgentBtn');
 
-      const geminiStatusBadge = document.getElementById('geminiStatusBadge');
+      const modelSelect = document.getElementById('modelSelect');
       const githubStatusBadge = document.getElementById('githubStatusBadge');
       const totpStatusBadge = document.getElementById('totpStatusBadge');
       const voiceReplyToggle = document.getElementById('voiceReplyToggle');
@@ -788,7 +813,6 @@
       const sendBtn = document.getElementById('sendBtn');
       const clearChatBtn = document.getElementById('clearChatBtn');
 
-      // Check whether 2FA is enabled on server
       fetch('/api/admin-agent/auth-config')
         .then((r) => r.json())
         .then((cfg) => {
@@ -836,7 +860,7 @@
         window.speechSynthesis.speak(utter);
       };
 
-      const appendMessage = (role, text, actions = [], attachments = []) => {
+      const appendMessage = (role, text, actions = [], attachments = [], metaNote = '') => {
         const row = document.createElement('div');
         row.className = `msg-row ${role}`;
 
@@ -846,10 +870,13 @@
             : '';
 
         let inner = '';
-        if (role === 'assistant' && Array.isArray(actions) && actions.length) {
-          inner += `<div class="msg-actions">${actions
-            .map((a) => `<span class="action-chip ${a.ok ? '' : 'fail'}">${a.ok ? '✓' : '✕'} ${esc(a.tool)}</span>`)
-            .join('')}</div>`;
+        if (role === 'assistant' && ((Array.isArray(actions) && actions.length) || metaNote)) {
+          inner += `<div class="msg-actions">`;
+          if (metaNote) inner += `<span class="action-chip info">${esc(metaNote)}</span>`;
+          (actions || []).forEach((a) => {
+            inner += `<span class="action-chip ${a.ok ? '' : 'fail'}">${a.ok ? '✓' : '✕'} ${esc(a.tool)}</span>`;
+          });
+          inner += `</div>`;
         }
 
         if (Array.isArray(attachments) && attachments.length) {
@@ -902,11 +929,10 @@
               reader.onload = () => resolve(String(reader.result || ''));
               reader.readAsDataURL(file);
             });
-            const base64 = dataUrl.split(',')[1] || '';
             pendingFiles.push({
               name: file.name || 'image.png',
               mimeType: file.type,
-              data: base64,
+              data: dataUrl.split(',')[1] || '',
               previewUrl: dataUrl,
               isText: false
             });
@@ -929,19 +955,15 @@
         filePicker.value = '';
       });
 
-      // Paste screenshots directly with Ctrl+V
       agentPrompt.addEventListener('paste', (e) => {
         const items = Array.from(e.clipboardData?.items || []);
         const imageFiles = items
           .filter((it) => it.kind === 'file')
           .map((it) => it.getAsFile())
           .filter(Boolean);
-        if (imageFiles.length) {
-          addFiles(imageFiles);
-        }
+        if (imageFiles.length) addFiles(imageFiles);
       });
 
-      // Drag & drop files onto chat window
       ['dragenter', 'dragover'].forEach((ev) =>
         agentShell.addEventListener(ev, (e) => {
           e.preventDefault();
@@ -958,7 +980,7 @@
         if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
       });
 
-      // ---- VOICE INPUT (SPEECH RECOGNITION) ----
+      // ---- VOICE INPUT ----
 
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       let recognition = null;
@@ -1032,8 +1054,9 @@
           adminPassInput.value = '';
           totpInput.value = '';
 
-          geminiStatusBadge.textContent = data.geminiConfigured ? data.model : 'AI Key Missing';
-          geminiStatusBadge.className = `status-pill ${data.geminiConfigured ? 'ok' : 'warn'}`;
+          if (data.defaultModel && [...modelSelect.options].some((o) => o.value === data.defaultModel)) {
+            modelSelect.value = data.defaultModel;
+          }
 
           githubStatusBadge.textContent = data.githubConfigured ? data.repo : 'GitHub PAT Missing';
           githubStatusBadge.className = `status-pill ${data.githubConfigured ? 'ok' : 'warn'}`;
@@ -1043,7 +1066,7 @@
 
           appendMessage(
             'assistant',
-            'Hey! TU Admin Bot is ready. Send me a job link, paste a screenshot for UI edits, attach a code file, or tap the mic to give voice orders.'
+            'Hey! TU Admin Bot is ready. Use Flash-Lite for fast DB/job tasks, or switch to Flash in the top bar for UI screenshots and coding.'
           );
         } catch {
           unlockErr.textContent = 'Network error. Please try again.';
@@ -1106,7 +1129,8 @@
             },
             body: JSON.stringify({
               messages: history,
-              allowCodeEdits: allowCodeEditsToggle.checked
+              allowCodeEdits: allowCodeEditsToggle.checked,
+              model: modelSelect.value
             })
           });
 
@@ -1124,8 +1148,9 @@
             appendMessage('assistant', `Error: ${data.message || 'Request failed.'}`);
           } else {
             const replyText = data.reply || 'Done.';
+            const metaNote = data.fallbackUsed ? `Auto-fallback → ${data.usedModel}` : '';
             history.push({ role: 'assistant', text: replyText });
-            appendMessage('assistant', replyText, data.actionsTaken || []);
+            appendMessage('assistant', replyText, data.actionsTaken || [], [], metaNote);
             speakText(replyText);
           }
         } catch {
