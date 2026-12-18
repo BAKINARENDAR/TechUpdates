@@ -3,6 +3,175 @@ const UA =
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+const NAMED_ENTITIES = {
+  nbsp: ' ',
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  rsquo: "'",
+  lsquo: "'",
+  rdquo: '"',
+  ldquo: '"',
+  ndash: '-',
+  mdash: '—',
+  bull: '-',
+  middot: '·',
+  hellip: '...',
+  copy: '©',
+  reg: '®',
+  trade: '™'
+};
+
+const decodeEntities = (str) =>
+  String(str || '')
+    .replace(/&#x([0-9a-f]+);/gi, (match, hex) => {
+      const code = parseInt(hex, 16);
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match;
+    })
+    .replace(/&#(\d+);/g, (match, dec) => {
+      const code = parseInt(dec, 10);
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff
+        ? String.fromCodePoint(code)
+        : match;
+    })
+    .replace(/&([a-z]+);/gi, (match, name) => {
+      const key = name.toLowerCase();
+      return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, key)
+        ? NAMED_ENTITIES[key]
+        : match;
+    });
+
+const looksLikeHtml = (str) =>
+  /<(?:p|div|ul|ol|li|br|h[1-6]|strong|b|em|i|span|a|section|article|table|tr|td|th)\b/i.test(
+    str
+  ) ||
+  /&lt;\/?(?:p|div|ul|ol|li|br|h[1-6]|strong|b|em|i|span|a|section|article|table|tr|td|th)\b/i.test(
+    str
+  );
+
+const truncateClean = (text, maxLen = 8000) => {
+  if (text.length <= maxLen) return text;
+  const cut = text.lastIndexOf('\n', maxLen);
+  const safeCut = cut > maxLen * 0.7 ? cut : text.lastIndexOf(' ', maxLen);
+  return `${text.slice(0, safeCut > 0 ? safeCut : maxLen).trim()}...`;
+};
+
+const cleanPlainText = (input, maxLen = 8000) => {
+  if (!input) return '';
+  const raw = String(input);
+  if (looksLikeHtml(raw)) return htmlToText(raw, maxLen);
+  const cleaned = raw
+    .replace(/\r\n?/g, '\n')
+    .replace(/\u00a0/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return truncateClean(cleaned, maxLen);
+};
+
+const htmlToText = (input, maxLen = 8000) => {
+  if (!input) return '';
+  let s = String(input);
+
+  // Greenhouse and several APIs return entity-encoded HTML (&lt;p&gt;...)
+  if (
+    /&lt;\/?(?:p|div|ul|ol|li|br|h[1-6]|strong|b|em|i|span|a|section|article|table|tr|td|th)\b/i.test(
+      s
+    )
+  ) {
+    s = decodeEntities(s);
+  }
+
+  s = s
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<li[^>]*>\s*(?:<p[^>]*>)?/gi, '\n- ')
+    .replace(/(?:<\/p>)?\s*<\/li>/gi, '')
+    .replace(/<h[1-6][^>]*>/gi, '\n\n')
+    .replace(/<\/h[1-6]>/gi, '\n')
+    .replace(
+      /<\/?(?:p|div|section|article|ul|ol|tr|table|thead|tbody|blockquote)[^>]*>/gi,
+      '\n'
+    )
+    .replace(/<t[dh][^>]*>/gi, ' ')
+    .replace(/<[^>]+>/g, '');
+
+  s = decodeEntities(s)
+    .replace(/\r\n?/g, '\n')
+    .replace(/\u00a0/g, ' ')
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/(^|\n)- \n+/g, '$1- ')
+    .replace(/(^|\n)-\s*(?=\n|$)/g, '$1')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+
+  return truncateClean(s, maxLen);
+};
+
+const joinSections = (sections, maxLen = 8000) => {
+  const blocks = [];
+  for (const sec of sections) {
+    const text = cleanPlainText(sec.body, maxLen);
+    if (!text) continue;
+    if (sec.heading) {
+      const firstLine = text
+        .split('\n')[0]
+        .replace(/[:\-]+$/, '')
+        .trim()
+        .toLowerCase();
+      const headingClean = sec.heading
+        .replace(/[:\-]+$/, '')
+        .trim()
+        .toLowerCase();
+      blocks.push(firstLine === headingClean ? text : `${sec.heading}\n${text}`);
+    } else {
+      blocks.push(text);
+    }
+  }
+  return truncateClean(blocks.join('\n\n').trim(), maxLen);
+};
+
+const cleanLocation = (raw) => {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const groups = s
+    .split(/\s*\|\s*/)
+    .map((g) => {
+      const parts = g
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean);
+      const deduped = [];
+      const seenPart = new Set();
+      for (const pt of parts) {
+        const k = pt.toLowerCase();
+        if (seenPart.has(k)) continue;
+        seenPart.add(k);
+        deduped.push(pt);
+      }
+      return deduped.join(', ');
+    })
+    .filter(Boolean);
+  const out = [];
+  const seenGroup = new Set();
+  for (const g of groups) {
+    const k = g.toLowerCase();
+    if (seenGroup.has(k)) continue;
+    seenGroup.add(k);
+    out.push(g);
+  }
+  return out.join(' | ');
+};
+
 const fetchJson = async (url, options = {}, timeoutMs = 15000) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -33,14 +202,21 @@ const fetchGreenhouse = async (p) => {
   const url =
     p.api_url ||
     `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(p.slug)}/jobs`;
+  const match = url.match(/\/boards\/([^/?#]+)/i);
+  const boardSlug = p.slug || (match ? decodeURIComponent(match[1]) : '');
   const data = await fetchJson(url);
   const jobs = Array.isArray(data.jobs) ? data.jobs : [];
   return jobs.map((j) => ({
     company: p.name,
     title: j.title || '',
-    location: j.location?.name || '',
+    location: cleanLocation(j.location?.name || ''),
     applyLink: j.absolute_url || '',
-    postedAt: j.first_published || j.updated_at || null
+    postedAt: j.first_published || j.updated_at || null,
+    description: j.content ? htmlToText(j.content) : '',
+    detailMeta:
+      boardSlug && j.id
+        ? { ats: 'greenhouse', slug: boardSlug, id: j.id }
+        : null
   }));
 };
 
@@ -56,12 +232,26 @@ const fetchLever = async (p) => {
       j.categories?.location,
       ...(j.categories?.allLocations || [])
     ].filter(Boolean);
+    const sections = [];
+    const intro = j.descriptionPlain || j.description || '';
+    if (intro) sections.push({ heading: '', body: intro });
+    if (Array.isArray(j.lists)) {
+      for (const item of j.lists) {
+        if (item?.content) {
+          sections.push({ heading: item.text || '', body: item.content });
+        }
+      }
+    }
+    const closing = j.additionalPlain || j.additional || '';
+    if (closing) sections.push({ heading: '', body: closing });
     return {
       company: p.name,
       title: j.text || '',
-      location: [...new Set(locs)].join(' | '),
+      location: cleanLocation([...new Set(locs)].join(' | ')),
       applyLink: j.hostedUrl || '',
-      postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : null
+      postedAt: j.createdAt ? new Date(j.createdAt).toISOString() : null,
+      description: joinSections(sections),
+      detailMeta: null
     };
   });
 };
@@ -87,9 +277,13 @@ const fetchAshby = async (p) => {
       return {
         company: p.name,
         title: j.title || '',
-        location: [...new Set(locs)].join(' | '),
+        location: cleanLocation([...new Set(locs)].join(' | ')),
         applyLink: j.jobUrl || '',
-        postedAt: j.publishedAt || null
+        postedAt: j.publishedAt || null,
+        description: j.descriptionPlain
+          ? cleanPlainText(j.descriptionPlain)
+          : htmlToText(j.descriptionHtml || ''),
+        detailMeta: null
       };
     });
 };
@@ -113,11 +307,15 @@ const fetchSmartRecruiters = async (p) => {
       out.push({
         company: p.name,
         title: j.name || '',
-        location: loc,
+        location: cleanLocation(loc),
         applyLink: `https://jobs.smartrecruiters.com/${encodeURIComponent(
           ident
         )}/${encodeURIComponent(j.id)}`,
-        postedAt: j.releasedDate || null
+        postedAt: j.releasedDate || null,
+        description: '',
+        detailMeta: j.id
+          ? { ats: 'smartrecruiters', ident, id: j.id }
+          : null
       });
     }
     if (list.length < 100 || offset + list.length >= Number(data.totalFound || 0)) {
@@ -149,13 +347,17 @@ const fetchOracle = async (p) => {
   return list.map((j) => ({
     company: p.name,
     title: j.Title || '',
-    location: [j.PrimaryLocation, j.PrimaryLocationCountry]
-      .filter(Boolean)
-      .join(', '),
+    location: cleanLocation(
+      [j.PrimaryLocation, j.PrimaryLocationCountry].filter(Boolean).join(', ')
+    ),
     applyLink: `https://${p.host}/hcmUI/CandidateExperience/en/sites/${encodeURIComponent(
       p.site
     )}/job/${encodeURIComponent(j.Id)}`,
-    postedAt: j.PostedDate || null
+    postedAt: j.PostedDate || null,
+    description: htmlToText(j.ShortDescriptionStr || ''),
+    detailMeta: j.Id
+      ? { ats: 'oracle', host: p.host, site: p.site, id: j.Id }
+      : null
   }));
 };
 
@@ -182,21 +384,23 @@ const fetchWorkday = async (p) => {
   const out = [];
   for (const j of postings) {
     if (!j.externalPath) continue;
+    const detailUrl = `${base}/wday/cxs/${p.tenant}/${p.site}${j.externalPath}`;
     let location = j.locationsText || '';
-    // Only fetch detail if Workday collapsed multiple locations ("2 Locations")
-    if (/^\d+\s+locations?$/i.test(location.trim()) && /\bintern/i.test(j.title || '')) {
+    let description = '';
+    // Only fetch detail during list scan if Workday collapsed multiple locations ("2 Locations")
+    if (
+      /^\d+\s+locations?$/i.test(location.trim()) &&
+      /\bintern/i.test(j.title || '')
+    ) {
       await sleep(900);
       try {
-        const detail = await fetchJson(
-          `${base}/wday/cxs/${p.tenant}/${p.site}${j.externalPath}`,
-          {},
-          12000
-        );
+        const detail = await fetchJson(detailUrl, {}, 12000);
         const info = detail?.jobPostingInfo || {};
         location =
           [info.location, ...(info.additionalLocations || [])]
             .filter(Boolean)
             .join(' | ') || location;
+        description = htmlToText(info.jobDescription || '');
       } catch (e) {
         if (e.status === 429) throw e;
       }
@@ -204,9 +408,11 @@ const fetchWorkday = async (p) => {
     out.push({
       company: p.name,
       title: j.title || '',
-      location,
+      location: cleanLocation(location),
       applyLink: `${base}/${p.site}${j.externalPath}`,
-      postedAt: j.postedOn || null
+      postedAt: j.postedOn || null,
+      description,
+      detailMeta: { ats: 'workday', detailUrl }
     });
   }
   return out;
@@ -223,6 +429,7 @@ const fetchEightfold = async (p) => {
 
   const data = await fetchJson(u.toString(), {}, 18000);
   const positions = isPcsx ? data?.data?.positions || [] : data?.positions || [];
+  const domain = u.searchParams.get('domain') || u.hostname;
   return positions.map((pos) => {
     const locs =
       Array.isArray(pos.locations) && pos.locations.length
@@ -237,14 +444,22 @@ const fetchEightfold = async (p) => {
     if (!applyLink && pos.id) applyLink = `${u.origin}/careers/job/${pos.id}`;
     const rawTs = pos.t_create || pos.postedTs;
     const postedAt = rawTs
-      ? new Date(Number(rawTs) > 1e12 ? Number(rawTs) : Number(rawTs) * 1000).toISOString()
+      ? new Date(
+          Number(rawTs) > 1e12 ? Number(rawTs) : Number(rawTs) * 1000
+        ).toISOString()
       : null;
+    const inlineDesc =
+      pos.job_description || pos.jobDescription || pos.description || '';
     return {
       company: p.name,
       title: pos.name || pos.title || '',
-      location: locs.filter(Boolean).join(' | '),
+      location: cleanLocation(locs.filter(Boolean).join(' | ')),
       applyLink,
-      postedAt
+      postedAt,
+      description: htmlToText(inlineDesc),
+      detailMeta: pos.id
+        ? { ats: 'eightfold', origin: u.origin, id: pos.id, isPcsx, domain }
+        : null
     };
   });
 };
@@ -260,15 +475,20 @@ const fetchGem = async (p) => {
   return list.map((j) => ({
     company: p.name,
     title: j.title || '',
-    location:
+    location: cleanLocation(
       j.location?.name ||
-      j.location_name ||
-      (j.offices || [])
-        .map((o) => o.name)
-        .filter(Boolean)
-        .join(', '),
+        j.location_name ||
+        (j.offices || [])
+          .map((o) => o.name)
+          .filter(Boolean)
+          .join(', ')
+    ),
     applyLink: j.absolute_url || j.url || '',
-    postedAt: j.first_published_at || j.updated_at || null
+    postedAt: j.first_published_at || j.updated_at || null,
+    description: cleanPlainText(
+      j.content || j.description_plain || j.description_html || j.description || ''
+    ),
+    detailMeta: null
   }));
 };
 
@@ -279,11 +499,15 @@ const fetchRecruiterbox = async (p) => {
   return list.map((j) => ({
     company: p.name,
     title: j.title || '',
-    location: [j.location?.city, j.location?.state, j.location?.country]
-      .filter(Boolean)
-      .join(', '),
+    location: cleanLocation(
+      [j.location?.city, j.location?.state, j.location?.country]
+        .filter(Boolean)
+        .join(', ')
+    ),
     applyLink: j.hosted_url || '',
-    postedAt: j.created_date || null
+    postedAt: j.created_date || null,
+    description: htmlToText(j.description || ''),
+    detailMeta: null
   }));
 };
 
@@ -295,10 +519,117 @@ const fetchAmazon = async (p) => {
   return list.map((j) => ({
     company: p.name,
     title: j.title || '',
-    location: j.normalized_location || j.location || 'India',
+    location: cleanLocation(j.normalized_location || j.location || 'India'),
     applyLink: j.job_path ? `https://www.amazon.jobs${j.job_path}` : '',
-    postedAt: j.posted_date || null
+    postedAt: j.posted_date || null,
+    description: joinSections([
+      { heading: 'About the Role', body: j.description || j.description_short || '' },
+      { heading: 'Basic Qualifications', body: j.basic_qualifications || '' },
+      { heading: 'Preferred Qualifications', body: j.preferred_qualifications || '' }
+    ]),
+    detailMeta: null
   }));
+};
+
+const fetchJobDescription = async (job) => {
+  if (job?.description && job.description.length >= 80) {
+    return job.description;
+  }
+  const m = job?.detailMeta;
+  if (!m) return job?.description || '';
+
+  try {
+    if (m.ats === 'greenhouse') {
+      const data = await fetchJson(
+        `https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(
+          m.slug
+        )}/jobs/${encodeURIComponent(m.id)}`,
+        {},
+        15000
+      );
+      return htmlToText(data?.content || '');
+    }
+
+    if (m.ats === 'smartrecruiters') {
+      const data = await fetchJson(
+        `https://api.smartrecruiters.com/v1/companies/${encodeURIComponent(
+          m.ident
+        )}/postings/${encodeURIComponent(m.id)}`,
+        {},
+        15000
+      );
+      const sec = data?.jobAd?.sections || {};
+      return joinSections([
+        { heading: sec.companyDescription?.title || 'About the Company', body: sec.companyDescription?.text || '' },
+        { heading: sec.jobDescription?.title || 'Job Description', body: sec.jobDescription?.text || '' },
+        { heading: sec.qualifications?.title || 'Qualifications', body: sec.qualifications?.text || '' },
+        { heading: sec.additionalInformation?.title || 'Additional Information', body: sec.additionalInformation?.text || '' }
+      ]);
+    }
+
+    if (m.ats === 'oracle') {
+      const idEnc = encodeURIComponent(String(m.id));
+      let data = null;
+      try {
+        data = await fetchJson(
+          `https://${m.host}/hcmRestApi/resources/latest/recruitingCEJobRequisitionDetails?onlyData=true&finder=ById;Id="${idEnc}",siteNumber=${encodeURIComponent(
+            m.site
+          )}`,
+          {},
+          15000
+        );
+      } catch {
+        data = await fetchJson(
+          `https://${m.host}/hcmRestApi/resources/latest/recruitingCEJobRequisitions/${idEnc}`,
+          {},
+          15000
+        );
+      }
+      const item = data?.items?.[0] || data || {};
+      const desc = joinSections([
+        { heading: 'About the Role', body: item.ExternalDescriptionStr || '' },
+        { heading: 'Responsibilities', body: item.ExternalResponsibilitiesStr || '' },
+        { heading: 'Qualifications', body: item.ExternalQualificationsStr || '' },
+        { heading: 'About the Company', body: item.CorporateDescriptionStr || '' }
+      ]);
+      return desc || job.description || '';
+    }
+
+    if (m.ats === 'workday') {
+      const data = await fetchJson(m.detailUrl, {}, 15000);
+      return htmlToText(data?.jobPostingInfo?.jobDescription || '');
+    }
+
+    if (m.ats === 'eightfold') {
+      const pcsxUrl = `${m.origin}/api/pcsx/position_details?position_id=${encodeURIComponent(
+        m.id
+      )}&domain=${encodeURIComponent(m.domain)}&hl=en`;
+      const legacyUrl = `${m.origin}/api/apply/v2/jobs/${encodeURIComponent(
+        m.id
+      )}?domain=${encodeURIComponent(m.domain)}`;
+      const urls = m.isPcsx ? [pcsxUrl, legacyUrl] : [legacyUrl, pcsxUrl];
+      for (const u of urls) {
+        try {
+          const data = await fetchJson(u, {}, 15000);
+          const raw =
+            data?.data?.jobDescription ||
+            data?.data?.job_description ||
+            data?.jobDescription ||
+            data?.job_description ||
+            '';
+          const text = htmlToText(raw);
+          if (text) return text;
+        } catch (e) {
+          if (e.status === 429) throw e;
+        }
+      }
+      return job.description || '';
+    }
+  } catch (err) {
+    console.warn(`[Desc Fail] ${job.company} — ${job.title}: ${err.message}`);
+  }
+
+  return job?.description || '';
 };
 
 const fetchPortalJobs = async (portal) => {
@@ -318,4 +649,10 @@ const fetchPortalJobs = async (portal) => {
   return [];
 };
 
-module.exports = { fetchPortalJobs, sleep };
+module.exports = {
+  fetchPortalJobs,
+  fetchJobDescription,
+  cleanLocation,
+  htmlToText,
+  sleep
+};

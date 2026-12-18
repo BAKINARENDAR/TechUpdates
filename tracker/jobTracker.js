@@ -4,7 +4,12 @@ require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
 
 const mongoose = require('mongoose');
 const Job = require('../models/Job');
-const { fetchPortalJobs, sleep } = require('./atsAdapters');
+const {
+  fetchPortalJobs,
+  fetchJobDescription,
+  cleanLocation,
+  sleep
+} = require('./atsAdapters');
 const { matchesJobFilter } = require('./filters');
 const { publishJobToTelegram } = require('./telegramHelper');
 
@@ -38,7 +43,9 @@ const normalizeUrl = (raw) => {
     const u = new URL(String(raw || '').trim());
     u.hash = '';
     for (const k of [...u.searchParams.keys()]) {
-      if (/^(utm_|ref$|src$|source$|gh_src$|lever-source$|fbclid$|gclid$)/i.test(k)) {
+      if (
+        /^(utm_|ref$|src$|source$|gh_src$|lever-source$|fbclid$|gclid$)/i.test(k)
+      ) {
         u.searchParams.delete(k);
       }
     }
@@ -63,6 +70,14 @@ const parsePostedTime = (raw) => {
   return 0;
 };
 
+const formatPostedDate = (raw) => {
+  if (!raw) return '';
+  const s = String(raw).trim();
+  const parsed = Date.parse(s);
+  if (Number.isFinite(parsed)) return new Date(parsed).toISOString().slice(0, 10);
+  return s;
+};
+
 // Rotates through slow portals every 90-min slot so all get scanned gently over time
 const pickBatch = (list, batchSize) => {
   if (RUN_ALL_SLOW || list.length <= batchSize) return list;
@@ -76,18 +91,21 @@ const pickBatch = (list, batchSize) => {
 };
 
 const buildContent = (j) => {
+  const desc = String(j.description || '').trim();
+  const posted = formatPostedDate(j.postedAt);
+
+  if (desc.length >= 80) {
+    const blocks = [desc];
+    if (posted) blocks.push(`Posted: ${posted}`);
+    return blocks.join('\n\n');
+  }
+
   const lines = [
     `${j.company} has an open ${j.title} internship opportunity.`,
-    `Location: ${j.location || 'India / Remote'}`,
+    `Location: ${cleanLocation(j.location) || 'India / Remote'}`,
     `Category: Engineering & Tech Internship`
   ];
-  if (j.postedAt) {
-    const rawPosted = String(j.postedAt).trim();
-    const parsed = Date.parse(rawPosted);
-    lines.push(
-      `Posted: ${Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : rawPosted}`
-    );
-  }
+  if (posted) lines.push(`Posted: ${posted}`);
   lines.push(`Apply directly via the official career portal link.`);
   return lines.join('\n');
 };
@@ -145,7 +163,12 @@ const run = async () => {
       if (seenInRun.has(urlKey) || seenInRun.has(key)) continue;
       seenInRun.add(urlKey);
       seenInRun.add(key);
-      matched.push({ ...j, urlKey, key });
+      matched.push({
+        ...j,
+        location: cleanLocation(j.location),
+        urlKey,
+        key
+      });
     }
   };
 
@@ -207,11 +230,16 @@ const run = async () => {
   );
 
   if (DRY_RUN) {
-    matched.forEach((j, i) =>
+    for (let i = 0; i < matched.length; i++) {
+      const j = matched[i];
+      if (!j.description || j.description.length < 80) {
+        j.description = await fetchJobDescription(j);
+        await sleep(300);
+      }
       console.log(
-        `${String(i + 1).padStart(2, ' ')}. [${j.company}] ${j.title} — ${j.location}\n    ${j.applyLink}`
-      )
-    );
+        `${String(i + 1).padStart(2, ' ')}. [${j.company}] ${j.title} — ${j.location} (Desc: ${(j.description || '').length} chars)\n    ${j.applyLink}`
+      );
+    }
     return;
   }
 
@@ -236,10 +264,16 @@ const run = async () => {
 
     for (const j of fresh.slice(0, MAX_POSTS_PER_RUN)) {
       try {
+        if (!j.description || j.description.length < 80) {
+          const fetchedDesc = await fetchJobDescription(j);
+          if (fetchedDesc) j.description = fetchedDesc;
+          await sleep(400);
+        }
+
         const doc = await Job.create({
           title: j.title.trim(),
           company: j.company.trim(),
-          location: (j.location || 'India / Remote').trim(),
+          location: (cleanLocation(j.location) || 'India / Remote').trim(),
           content: buildContent(j),
           applyLink: j.applyLink.trim(),
           logoUrl: '',
@@ -262,7 +296,7 @@ const run = async () => {
 
         posted++;
         console.log(
-          `[Posted ${posted}] ${j.company} — ${j.title}${numericMsgId ? ` (TG #${numericMsgId})` : ''}`
+          `[Posted ${posted}] ${j.company} — ${j.title} (Desc: ${(j.description || '').length} chars)${numericMsgId ? ` (TG #${numericMsgId})` : ''}`
         );
         await sleep(1200);
       } catch (err) {
