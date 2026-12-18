@@ -13,6 +13,8 @@ const Job = require('./models/Job');
 const PrepItem = require('./models/PrepItem');
 const PrepCategory = require('./models/PrepCategory');
 const authRoutes = require('./routes/authRoutes');
+const adminAgentRoutes = require('./routes/adminAgentRoutes');
+
 
 const OAQuestion = require('./models/OAQuestion');
 const InterviewExperience = require('./models/InterviewExperience');
@@ -26,6 +28,8 @@ connectDB();
 app.set('trust proxy', 1);
 app.use(compression());
 app.use('/api/auth', authRoutes);
+app.use('/api/admin-agent', adminAgentRoutes);
+
 
 
 // Enforce HSTS and redirect www.techupdates.me -> techupdates.me

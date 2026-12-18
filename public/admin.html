@@ -3,1149 +3,527 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Workspace | TechUpdates</title>
+  <title>Admin AI Agent | TechUpdates</title>
+  <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" href="/images/logo2.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css?v=6" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/css/style.css?v=12" />
+  <script src="/js/theme.js?v=2"></script>
   <style>
-    :root {
-      --surface: #ffffff;
-      --canvas: #f5f7fa;
-      --ink: #0f172a;
-      --ink-secondary: #475569;
-      --ink-muted: #64748b;
-      --line: #e2e8f0;
-      --line-strong: #cbd5e1;
-      --brand-blue: #1d5ba7;
-      --brand-blue-soft: #eff6ff;
-      --brand-orange: #f5921d;
-      --brand-orange-dark: #d97706;
-      --green: #15803d;
-      --green-soft: #f0fdf4;
-      --red: #b91c1c;
-      --red-soft: #fef2f2;
-    }
-
-    * { box-sizing: border-box; }
-    body {
-      background: var(--canvas);
-      color: var(--ink);
-      font-family: 'Roboto', sans-serif;
-      margin: 0;
-    }
-
-    /* Login View */
-    .login-shell {
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 24px;
-    }
-    .login-card {
-      width: 100%;
-      max-width: 400px;
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 12px;
-      padding: 32px 28px;
-      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
-    }
-    .login-brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      margin-bottom: 20px;
-    }
-    .login-brand img { height: 32px; width: auto; }
-    .login-card h1 {
-      font-size: 1.35rem;
-      font-weight: 700;
-      margin: 0 0 6px;
-      color: var(--ink);
-    }
-    .login-card p {
-      font-size: 0.88rem;
-      color: var(--ink-muted);
-      margin: 0 0 22px;
-      line-height: 1.5;
-    }
-
-    /* Workspace Layout */
-    .ws-shell {
-      display: flex;
-      min-height: 100vh;
-    }
-    .ws-sidebar {
-      width: 248px;
-      flex-shrink: 0;
-      background: var(--surface);
-      border-right: 1px solid var(--line);
+    .agent-page {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 20px 16px 32px;
+      min-height: calc(100vh - 64px);
       display: flex;
       flex-direction: column;
-      position: sticky;
-      top: 0;
-      height: 100vh;
-      z-index: 50;
-    }
-    .ws-sidebar-head {
-      padding: 18px 20px;
-      border-bottom: 1px solid var(--line);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-    .ws-sidebar-head img { height: 30px; width: auto; display: block; }
-    .ws-badge-admin {
-      font-size: 0.7rem;
-      font-weight: 700;
-      letter-spacing: 0.5px;
-      text-transform: uppercase;
-      color: var(--brand-blue);
-      background: var(--brand-blue-soft);
-      border: 1px solid #bfdbfe;
-      padding: 2px 7px;
-      border-radius: 4px;
     }
 
-    .ws-nav {
-      padding: 16px 12px;
-      flex: 1;
-      overflow-y: auto;
-    }
-    .ws-nav-label {
-      font-size: 0.7rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--ink-muted);
-      padding: 0 10px 8px;
-    }
-    .ws-nav-item {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 12px;
-      margin-bottom: 4px;
-      border: none;
-      border-radius: 8px;
-      background: transparent;
-      color: var(--ink-secondary);
-      font-family: 'Roboto', sans-serif;
-      font-size: 0.9rem;
-      font-weight: 500;
-      cursor: pointer;
-      text-align: left;
-      transition: background 0.15s, color 0.15s;
-    }
-    .ws-nav-item:hover {
-      background: #f1f5f9;
-      color: var(--ink);
-    }
-    .ws-nav-item.active {
-      background: var(--brand-blue-soft);
-      color: var(--brand-blue);
-      font-weight: 700;
-    }
-    .ws-nav-count {
-      font-size: 0.75rem;
-      font-weight: 700;
-      padding: 1px 7px;
-      border-radius: 999px;
-      background: #e2e8f0;
-      color: var(--ink-secondary);
-    }
-    .ws-nav-item.active .ws-nav-count {
-      background: var(--brand-blue);
-      color: #ffffff;
-    }
-
-    .ws-sidebar-foot {
-      padding: 14px 12px;
-      border-top: 1px solid var(--line);
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-    .ws-foot-links {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-    }
-    .ws-foot-link {
-      text-align: center;
-      padding: 7px 8px;
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      color: var(--ink-secondary);
+    .agent-lock-card {
+      max-width: 420px;
+      margin: 64px auto;
       background: var(--surface);
-      text-decoration: none;
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 28px 24px;
+      box-shadow: var(--shadow-sm);
     }
-    .ws-foot-link:hover {
-      border-color: var(--brand-blue);
-      color: var(--brand-blue);
-    }
-    .ws-logout-btn {
-      width: 100%;
-      padding: 8px 12px;
-      border: 1px solid #fecaca;
-      border-radius: 6px;
-      background: var(--red-soft);
-      color: var(--red);
-      font-family: 'Roboto', sans-serif;
-      font-size: 0.84rem;
-      font-weight: 700;
-      cursor: pointer;
-    }
-    .ws-logout-btn:hover { background: #fee2e2; }
 
-    /* Main Content Area */
-    .ws-main {
-      flex: 1;
-      min-width: 0;
-      padding: 26px 32px 64px;
-      max-width: 1220px;
-    }
-    .ws-topbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-      padding-bottom: 18px;
-      margin-bottom: 22px;
-      border-bottom: 1px solid var(--line);
-    }
-    .ws-page-title {
+    .agent-lock-card h1 {
       font-size: 1.45rem;
-      font-weight: 700;
-      color: var(--ink);
-      margin: 0;
-    }
-    .ws-page-sub {
-      font-size: 0.86rem;
-      color: var(--ink-muted);
-      margin: 3px 0 0;
-    }
-
-    /* Cards & Panels */
-    .panel-card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 22px;
-      margin-bottom: 20px;
-    }
-    .panel-head {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 16px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid #f1f5f9;
-    }
-    .panel-head h2 {
-      font-size: 1.05rem;
-      font-weight: 700;
-      margin: 0;
-      color: var(--ink);
-    }
-    .panel-head p {
-      font-size: 0.82rem;
-      color: var(--ink-muted);
-      margin: 2px 0 0;
-    }
-
-    /* Stats Grid */
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-      gap: 14px;
-      margin-bottom: 20px;
-    }
-    .stat-card {
-      background: var(--surface);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 16px 18px;
-    }
-    .stat-label {
-      font-size: 0.74rem;
-      font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.4px;
-      color: var(--ink-muted);
-    }
-    .stat-value {
-      font-size: 1.75rem;
       font-weight: 900;
-      color: var(--ink);
-      margin-top: 6px;
-      line-height: 1.1;
-    }
-    .stat-sub {
-      font-size: 0.8rem;
-      color: var(--ink-muted);
-      margin-top: 6px;
-    }
-    .trend-badge {
-      display: inline-block;
-      font-size: 0.74rem;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 4px;
-      margin-top: 6px;
-    }
-    .trend-up { background: var(--green-soft); color: var(--green); }
-    .trend-down { background: var(--red-soft); color: var(--red); }
-    .trend-flat { background: #f1f5f9; color: var(--ink-secondary); }
-
-    .date-picker-wrap {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: var(--ink-secondary);
-    }
-    .date-picker-wrap input[type="date"] {
-      padding: 6px 10px;
-      border: 1px solid var(--line-strong);
-      border-radius: 6px;
-      font-family: 'Roboto', sans-serif;
-      font-size: 0.84rem;
-      color: var(--ink);
-    }
-    .chart-box { position: relative; height: 270px; width: 100%; }
-
-    /* Form Controls */
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-    }
-    .form-group { margin-bottom: 14px; text-align: left; }
-    .form-group.full { grid-column: 1 / -1; }
-    .form-group label {
-      display: block;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--ink-secondary);
+      color: var(--dark);
       margin-bottom: 6px;
     }
-    .form-group input,
-    .form-group select,
-    .form-group textarea {
-      width: 100%;
-      padding: 9px 12px;
-      border: 1px solid var(--line-strong);
-      border-radius: 7px;
-      font-family: 'Roboto', sans-serif;
+
+    .agent-lock-card p {
       font-size: 0.9rem;
-      color: var(--ink);
-      background: var(--surface);
-      outline: none;
-      transition: border-color 0.15s, box-shadow 0.15s;
-    }
-    .form-group input:focus,
-    .form-group select:focus,
-    .form-group textarea:focus {
-      border-color: var(--brand-blue);
-      box-shadow: 0 0 0 3px rgba(29, 91, 167, 0.1);
-    }
-    .helper-note {
-      font-size: 0.78rem;
-      color: var(--ink-muted);
-      margin: 4px 0 0;
+      color: var(--muted);
+      margin-bottom: 18px;
     }
 
-    /* Buttons */
-    .btn-primary-solid {
-      background: var(--brand-blue);
-      color: #ffffff;
-      border: none;
-      border-radius: 7px;
-      padding: 10px 18px;
-      font-family: 'Roboto', sans-serif;
-      font-size: 0.88rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-    .btn-primary-solid:hover { background: #164886; }
-    .btn-primary-solid:disabled { opacity: 0.6; cursor: not-allowed; }
-
-    .btn-accent-solid {
-      background: var(--brand-orange);
-      color: #ffffff;
-      border: none;
-      border-radius: 7px;
-      padding: 10px 18px;
-      font-family: 'Roboto', sans-serif;
-      font-size: 0.88rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-    .btn-accent-solid:hover { background: var(--brand-orange-dark); }
-    .btn-accent-solid:disabled { opacity: 0.6; cursor: not-allowed; }
-
-    .btn-sm {
-      border: 1px solid transparent;
-      border-radius: 6px;
-      padding: 6px 11px;
-      font-family: 'Roboto', sans-serif;
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s, border-color 0.15s;
-    }
-    .btn-copy {
-      background: var(--green-soft);
-      color: var(--green);
-      border-color: #bbf7d0;
-    }
-    .btn-copy:hover { background: #dcfce7; }
-    .btn-edit {
-      background: var(--brand-blue-soft);
-      color: var(--brand-blue);
-      border-color: #bfdbfe;
-    }
-    .btn-edit:hover { background: #dbeafe; }
-    .btn-danger {
-      background: var(--red-soft);
-      color: var(--red);
-      border-color: #fecaca;
-    }
-    .btn-danger:hover { background: #fee2e2; }
-    .btn-cancel {
-      background: #f1f5f9;
-      color: var(--ink-secondary);
-      border-color: var(--line-strong);
-    }
-    .btn-cancel:hover { background: #e2e8f0; }
-
-    /* Logo Input Row */
-    .logo-input-row {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-    }
-    .logo-preview-box {
-      width: 38px;
-      height: 38px;
-      border-radius: 7px;
-      border: 1px solid var(--line);
-      background: #f8fafc;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-      overflow: hidden;
-    }
-    .logo-preview-box img {
+    .agent-input {
       width: 100%;
-      height: 100%;
-      object-fit: contain;
-      padding: 4px;
-    }
-
-    /* Share Box */
-    .share-box {
-      margin-top: 16px;
-      padding: 14px;
-      background: var(--brand-blue-soft);
-      border: 1px solid #bfdbfe;
-      border-radius: 8px;
-    }
-    .share-row { display: flex; gap: 8px; margin-top: 8px; }
-    .share-row input {
-      flex: 1;
-      padding: 8px 10px;
-      border: 1px solid #bfdbfe;
-      border-radius: 6px;
-      background: #ffffff;
-      font-size: 0.86rem;
-    }
-
-    /* Directory / List Filter Toolbar */
-    .list-toolbar {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      margin-bottom: 14px;
-    }
-    .list-toolbar input,
-    .list-toolbar select {
-      padding: 8px 12px;
-      border: 1px solid var(--line-strong);
-      border-radius: 7px;
-      font-family: 'Roboto', sans-serif;
-      font-size: 0.86rem;
-      background: #f8fafc;
-      color: var(--ink);
-      outline: none;
-    }
-    .list-toolbar input { flex: 1; min-width: 220px; }
-    .list-toolbar input:focus,
-    .list-toolbar select:focus {
-      background: #ffffff;
-      border-color: var(--brand-blue);
-    }
-
-    .directory-scroll {
-      max-height: 540px;
-      overflow-y: auto;
-      border: 1px solid var(--line);
-      border-radius: 8px;
+      height: 44px;
       padding: 0 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--dark);
+      font-family: inherit;
+      font-size: 0.94rem;
+      outline: none;
+      margin-bottom: 12px;
     }
 
-    .admin-job-item {
+    .agent-input:focus {
+      border-color: var(--blue);
+    }
+
+    .agent-shell {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+      height: calc(100vh - 104px);
+      min-height: 540px;
+    }
+
+    .agent-topbar {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      flex-wrap: wrap;
+      justify-content: space-between;
       gap: 12px;
-      padding: 13px 0;
-      border-bottom: 1px solid #f1f5f9;
+      flex-wrap: wrap;
+      background: var(--bg-soft);
     }
-    .admin-job-item:last-child { border-bottom: none; }
 
-    /* Category Pills & SEO Drawer */
-    .cat-add-row {
+    .agent-topbar-left {
       display: flex;
+      align-items: center;
       gap: 10px;
       flex-wrap: wrap;
-      margin-bottom: 14px;
     }
-    .cat-add-row input,
-    .cat-add-row select {
-      padding: 9px 12px;
-      border: 1px solid var(--line-strong);
-      border-radius: 7px;
-      font-family: 'Roboto', sans-serif;
-      font-size: 0.88rem;
-    }
-    .cat-add-row input { flex: 1; min-width: 210px; }
 
-    .cat-pills-wrap {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
+    .agent-badge {
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      color: var(--dark);
+      border: 1px solid var(--border);
     }
-    .cat-chip {
+
+    .agent-badge.ok {
+      background: rgba(22, 163, 74, 0.14);
+      border-color: rgba(22, 163, 74, 0.3);
+      color: #16a34a;
+    }
+
+    .agent-badge.warn {
+      background: rgba(217, 119, 6, 0.14);
+      border-color: rgba(217, 119, 6, 0.3);
+      color: #d97706;
+    }
+
+    .agent-toggle-label {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 11px;
-      background: #f8fafc;
-      border: 1px solid var(--line-strong);
-      border-radius: 6px;
-      font-size: 0.83rem;
-      font-weight: 600;
-      color: var(--ink);
-    }
-    .cat-chip small {
-      color: var(--ink-muted);
-      font-weight: 400;
-    }
-    .cat-chip button {
-      background: transparent;
-      border: none;
+      gap: 7px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--dark);
       cursor: pointer;
-      padding: 2px 4px;
-      border-radius: 4px;
-      font-size: 0.8rem;
-    }
-    .cat-chip button:hover:not(:disabled) { background: #e2e8f0; }
-
-    /* Fetched Questions List */
-    .fetched-list {
-      margin-top: 10px;
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      max-height: 300px;
-      overflow-y: auto;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
       background: var(--surface);
     }
-    .fetched-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 9px 12px;
-      border-bottom: 1px solid #f1f5f9;
-      flex-wrap: wrap;
-    }
-    .fetched-row:last-child { border-bottom: none; }
-    .fetched-row-left {
+
+    .agent-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 18px;
       display: flex;
       flex-direction: column;
-      gap: 2px;
-      min-width: 180px;
-      flex: 1;
-    }
-    .fetched-row-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .fetched-row select {
-      padding: 4px 8px;
-      border: 1px solid var(--line-strong);
-      border-radius: 5px;
-      font-size: 0.8rem;
+      gap: 14px;
     }
 
-    @media (max-width: 860px) {
-      .ws-shell { flex-direction: column; }
-      .ws-sidebar {
-        width: 100%;
-        height: auto;
-        position: static;
-        border-right: none;
-        border-bottom: 1px solid var(--line);
-      }
-      .ws-nav {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
-        padding: 10px 12px;
-      }
-      .ws-nav-label, .ws-sidebar-foot { display: none; }
-      .ws-nav-item { width: auto; margin-bottom: 0; }
-      .ws-main { padding: 18px 16px 48px; }
-      .form-grid { grid-template-columns: 1fr; }
+    .msg-bubble {
+      max-width: 84%;
+      padding: 12px 15px;
+      border-radius: 16px;
+      font-size: 0.92rem;
+      line-height: 1.58;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg-bubble.user {
+      align-self: flex-end;
+      background: var(--blue);
+      color: #ffffff;
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-bubble.assistant {
+      align-self: flex-start;
+      background: var(--bg);
+      color: var(--dark);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .msg-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .action-chip {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(22, 163, 74, 0.14);
+      color: #16a34a;
+    }
+
+    .action-chip.fail {
+      background: rgba(220, 38, 38, 0.14);
+      color: #dc2626;
+    }
+
+    .quick-prompts {
+      padding: 10px 18px 0;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .quick-chip {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .quick-chip:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+    }
+
+    .agent-composer {
+      padding: 12px 16px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 10px;
+      align-items: flex-end;
+      background: var(--surface);
+    }
+
+    .agent-textarea {
+      flex: 1;
+      min-height: 44px;
+      max-height: 150px;
+      padding: 11px 14px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--dark);
+      font-family: inherit;
+      font-size: 0.92rem;
+      resize: none;
+      outline: none;
+    }
+
+    .agent-textarea:focus {
+      border-color: var(--blue);
+    }
+
+    .agent-send-btn {
+      height: 44px;
+      padding: 0 20px;
+      border-radius: 999px;
+      border: none;
+      background: var(--orange);
+      color: #ffffff;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .agent-send-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
     }
   </style>
 </head>
 <body>
-
-  <!-- Login Section -->
-  <section id="loginSection" class="login-shell">
-    <div class="login-card">
-      <div class="login-brand">
-        <img src="/images/logo1.png" alt="TechUpdates" />
-        <span class="ws-badge-admin">Admin</span>
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a href="/" class="brand"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <div class="nav-links">
+          <a href="/">Jobs</a>
+          <a href="/prep">Prep Hub</a>
+          <a href="/oa">OA Questions</a>
+          <a href="/experiences">Experiences</a>
+          <a href="/admin" class="active">AI Admin</a>
+        </div>
       </div>
-      <h1>Sign in to Workspace</h1>
-      <p>Manage job postings, interview prep sheets, OA questions, experiences, and traffic analytics.</p>
-      <form id="loginForm">
-        <div class="form-group">
-          <label for="adminPassword">Admin Password</label>
-          <input type="password" id="adminPassword" placeholder="Enter password" required />
+      <div class="nav-right">
+        <button type="button" id="lockAgentBtn" class="btn-card-ghost" style="display:none; padding:6px 12px; font-size:0.8rem;">Lock</button>
+        <div class="tu-menu-wrap">
+          <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="4" y1="7" x2="20" y2="7"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="17" x2="20" y2="17"/>
+            </svg>
+          </button>
+          <div id="tuMenuPopover" class="tu-menu-popover">
+            <a href="/">Live Site</a>
+            <a href="/prep">Prep Hub</a>
+            <a href="/oa">OA Questions</a>
+            <a href="/experiences">Experiences</a>
+            <div class="tu-menu-divider"></div>
+            <button type="button" data-theme-toggle class="tu-menu-action">
+              <span data-theme-icon></span>
+              <span data-theme-label>Switch theme</span>
+            </button>
+          </div>
         </div>
-        <button type="submit" class="btn-primary-solid" style="width:100%;">Sign In</button>
-        <p id="loginError" style="color:var(--red); font-size:0.84rem; margin-top:10px;"></p>
+      </div>
+    </div>
+  </nav>
+
+  <main class="agent-page">
+    <section id="lockCard" class="agent-lock-card">
+      <h1>Admin AI Agent</h1>
+      <p>Enter your admin password to manage jobs, prep sheets, logos, and GitHub features.</p>
+      <form id="unlockForm">
+        <input type="password" id="adminPassInput" class="agent-input" placeholder="Admin password" required />
+        <button type="submit" class="btn-orange" style="width:100%; padding:11px;">Unlock Admin</button>
       </form>
-    </div>
-  </section>
+      <div id="unlockErr" style="margin-top:10px; font-size:0.85rem; color:#dc2626; font-weight:600;"></div>
+    </section>
 
-  <!-- Authenticated Workspace -->
-  <section id="dashboardSection" style="display:none;">
-    <div class="ws-shell">
-      <!-- Left Navigation Rail -->
-      <aside class="ws-sidebar">
-        <div class="ws-sidebar-head">
-          <a href="/"><img src="/images/logo1.png" alt="TechUpdates" /></a>
-          <span class="ws-badge-admin">Admin</span>
+    <section id="agentShell" class="agent-shell">
+      <div class="agent-topbar">
+        <div class="agent-topbar-left">
+          <strong style="color:var(--dark); font-size:0.95rem;">TechUpdates AI Admin</strong>
+          <span id="geminiStatusBadge" class="agent-badge">Checking AI...</span>
+          <span id="githubStatusBadge" class="agent-badge">Checking GitHub...</span>
         </div>
-
-        <nav class="ws-nav">
-          <div class="ws-nav-label">Operations</div>
-          <button type="button" id="tabJobsBtn" class="ws-nav-item active">
-            <span>Jobs &amp; Analytics</span>
-            <span class="ws-nav-count" id="navJobsCount">0</span>
-          </button>
-          <button type="button" id="tabPrepBtn" class="ws-nav-item">
-            <span>Prep &amp; DSA Hub</span>
-            <span class="ws-nav-count" id="navPrepCount">0</span>
-          </button>
-          <button type="button" id="tabOaBtn" class="ws-nav-item">
-            <span>OA Questions</span>
-            <span class="ws-nav-count" id="navOaCount">0</span>
-          </button>
-          <button type="button" id="tabExpBtn" class="ws-nav-item">
-            <span>Interview Exp.</span>
-            <span class="ws-nav-count" id="navExpCount">0</span>
-          </button>
-        </nav>
-
-        <div class="ws-sidebar-foot">
-          <div class="ws-foot-links">
-            <a href="/jobs.html" target="_blank" class="ws-foot-link">Live Jobs</a>
-            <a href="/prep" target="_blank" class="ws-foot-link">Live Prep</a>
-            <a href="/oa" target="_blank" class="ws-foot-link">Live OA</a>
-            <a href="/experiences" target="_blank" class="ws-foot-link">Live Exp.</a>
-          </div>
-          <button id="logoutBtn" class="ws-logout-btn" style="display:none;">Sign Out</button>
+        <div class="agent-topbar-left">
+          <label class="agent-toggle-label" title="Allow agent to create, update, or delete code files on GitHub">
+            <input type="checkbox" id="allowCodeEditsToggle" />
+            <span>Allow GitHub Code Edits</span>
+          </label>
+          <button type="button" id="clearChatBtn" class="btn-card-ghost" style="padding:5px 11px; font-size:0.78rem;">Clear</button>
         </div>
-      </aside>
+      </div>
 
-      <!-- Main Workspace Canvas -->
-      <main class="ws-main">
-        <!-- JOBS & ANALYTICS VIEW -->
-        <div id="jobsAdminPanel">
-          <div class="ws-topbar">
-            <div>
-              <h1 class="ws-page-title">Jobs &amp; Traffic Analytics</h1>
-              <p class="ws-page-sub">Publish off-campus listings, copy WhatsApp share links, and monitor daily views.</p>
-            </div>
-            <div class="date-picker-wrap">
-              <label for="viewDatePicker">Inspect Date:</label>
-              <input type="date" id="viewDatePicker" />
-            </div>
-          </div>
+      <div id="agentMessages" class="agent-messages"></div>
 
-          <div class="stats-grid">
-            <div class="stat-card">
-              <div class="stat-label">Active Jobs</div>
-              <div class="stat-value" id="statTotalJobs">0</div>
-              <div class="stat-sub">Live on site</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">Views Today (IST)</div>
-              <div class="stat-value" id="statViewsToday">0</div>
-              <div id="viewsTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">Clicks Today (IST)</div>
-              <div class="stat-value" id="statClicksToday">0</div>
-              <div id="clicksTrendBadge" class="trend-badge trend-flat">vs Yesterday: 0</div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">Selected Date</div>
-              <div class="stat-value" id="statSelectedViews">0</div>
-              <div class="stat-sub">Clicks: <strong id="statSelectedClicks">0</strong></div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">This Month</div>
-              <div class="stat-value" id="statMonthlyViews">0</div>
-              <div class="stat-sub">Clicks: <strong id="statMonthlyClicks">0</strong></div>
-            </div>
-            <div class="stat-card">
-              <div class="stat-label">All-Time Total</div>
-              <div class="stat-value" id="statOverallViews">0</div>
-              <div class="stat-sub">Clicks: <strong id="statOverallClicks">0</strong></div>
-            </div>
-          </div>
+      <div class="quick-prompts" id="quickPrompts">
+        <button type="button" class="quick-chip" data-prompt="Show site stats and the 5 most recent jobs.">Site stats &amp; recent jobs</button>
+        <button type="button" class="quick-chip" data-prompt="List all Prep Hub categories and sheets.">List prep sheets</button>
+        <button type="button" class="quick-chip" data-prompt="List all OA hubs and Interview Experience hubs.">List OA &amp; Experiences</button>
+        <button type="button" class="quick-chip" data-prompt="List files in the root and public folder of our GitHub repo.">Inspect repo files</button>
+      </div>
 
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <h2>14-Day Traffic &amp; Apply Clicks</h2>
-                <p>Historical metrics remain intact even after expired job cards are deleted.</p>
-              </div>
-            </div>
-            <div class="chart-box">
-              <canvas id="trafficChart"></canvas>
-            </div>
-          </div>
+      <form id="composerForm" class="agent-composer">
+        <textarea
+          id="agentPrompt"
+          class="agent-textarea"
+          rows="1"
+          placeholder="Paste a job URL or JD to publish, add/remove single questions, refresh a company logo, or build a new feature..."
+        ></textarea>
+        <button type="submit" id="sendBtn" class="agent-send-btn">Send</button>
+      </form>
+    </section>
+  </main>
 
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <h2 id="formHeading">Post a New Job</h2>
-                <p>Paste raw job text below to auto-extract company, role, location, apply URL, and favicon.</p>
-              </div>
-            </div>
+  <script>
+    (() => {
+      const PASS_KEY = 'tu_admin_agent_pw';
+      const lockCard = document.getElementById('lockCard');
+      const agentShell = document.getElementById('agentShell');
+      const unlockForm = document.getElementById('unlockForm');
+      const adminPassInput = document.getElementById('adminPassInput');
+      const unlockErr = document.getElementById('unlockErr');
+      const lockAgentBtn = document.getElementById('lockAgentBtn');
+      const geminiStatusBadge = document.getElementById('geminiStatusBadge');
+      const githubStatusBadge = document.getElementById('githubStatusBadge');
+      const allowCodeEditsToggle = document.getElementById('allowCodeEditsToggle');
+      const agentMessages = document.getElementById('agentMessages');
+      const composerForm = document.getElementById('composerForm');
+      const agentPrompt = document.getElementById('agentPrompt');
+      const sendBtn = document.getElementById('sendBtn');
+      const clearChatBtn = document.getElementById('clearChatBtn');
 
-            <form id="jobForm">
-              <div class="form-group full">
-                <label for="content">Raw Job Matter (Smart Auto-Fill)</label>
-                <textarea id="content" rows="5" placeholder="Company | Job Title&#10;Location: Hyderabad&#10;Eligibility, description, and https://company.com/apply..." required></textarea>
-              </div>
+      let adminPassword = sessionStorage.getItem(PASS_KEY) || '';
+      let history = [];
 
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="company">Company Name</label>
-                  <input type="text" id="company" required />
-                </div>
-                <div class="form-group">
-                  <label for="title">Job Title</label>
-                  <input type="text" id="title" required />
-                </div>
-                <div class="form-group">
-                  <label for="location">Location</label>
-                  <input type="text" id="location" placeholder="India / Remote" />
-                </div>
-                <div class="form-group">
-                  <label for="applyLink">Official Apply Link</label>
-                  <input type="url" id="applyLink" required />
-                </div>
-                <div class="form-group full">
-                  <label for="jobLogoUrl">Company Favicon URL</label>
-                  <div class="logo-input-row">
-                    <div class="logo-preview-box" id="jobLogoPreview">
-                      <span style="font-size:0.72rem; color:#94a3b8;">Logo</span>
-                    </div>
-                    <input type="text" id="jobLogoUrl" placeholder="Auto-resolved from Company or Apply Link (or type domain e.g. juspay.in)" />
-                    <button type="button" id="jobAutoLogoBtn" class="btn-sm btn-edit" style="padding:8px 12px;">Refresh</button>
-                  </div>
-                </div>
-              </div>
+      const esc = (s) =>
+        String(s || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
 
-              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:4px;">
-                <button type="submit" id="submitBtn" class="btn-accent-solid">Publish Job</button>
-                <button type="button" id="cancelEditBtn" class="btn-sm btn-cancel" style="display:none; padding:9px 14px;">Cancel Edit</button>
-              </div>
-              <p id="postStatus" style="margin-top:10px; font-weight:600; font-size:0.86rem;"></p>
-            </form>
+      const appendMessage = (role, text, actions = []) => {
+        const wrap = document.createElement('div');
+        wrap.className = `msg-bubble ${role}`;
 
-            <div id="shareLinkBox" class="share-box" style="display:none;">
-              <strong style="color:var(--brand-blue); font-size:0.86rem;">Direct Share URL (WhatsApp / Telegram):</strong>
-              <div class="share-row">
-                <input type="text" id="directJobLink" readonly />
-                <button type="button" id="copyDirectLinkBtn" class="btn-sm btn-copy">Copy Link</button>
-              </div>
-            </div>
-          </div>
+        let html = '';
+        if (role === 'assistant' && Array.isArray(actions) && actions.length) {
+          html += `<div class="msg-actions">${actions
+            .map(
+              (a) =>
+                `<span class="action-chip ${a.ok ? '' : 'fail'}">${a.ok ? '✓' : '✕'} ${esc(a.tool)}</span>`
+            )
+            .join('')}</div>`;
+        }
+        html += esc(text);
+        wrap.innerHTML = html;
+        agentMessages.appendChild(wrap);
+        agentMessages.scrollTop = agentMessages.scrollHeight;
+        return wrap;
+      };
 
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <h2>Uploaded Jobs Directory</h2>
-                <p>Search, copy share links, edit details, or remove expired listings.</p>
-              </div>
-            </div>
-            <div class="list-toolbar">
-              <input type="text" id="jobSearchInput" placeholder="Filter jobs by company, role, or location..." />
-            </div>
-            <div class="directory-scroll">
-              <div id="adminJobsList">
-                <p style="color:var(--ink-muted); padding:14px 0;">Loading jobs...</p>
-              </div>
-            </div>
-          </div>
-        </div>
+      const verifyAndOpen = async (pw) => {
+        unlockErr.textContent = '';
+        try {
+          const res = await fetch('/api/admin-agent/status', {
+            headers: { 'x-admin-password': pw }
+          });
+          if (!res.ok) {
+            unlockErr.textContent = 'Invalid admin password.';
+            sessionStorage.removeItem(PASS_KEY);
+            return false;
+          }
+          const status = await res.json();
+          adminPassword = pw;
+          sessionStorage.setItem(PASS_KEY, pw);
 
-        <!-- PREP & DSA HUB VIEW -->
-        <div id="prepAdminPanel" style="display:none;">
-          <div class="ws-topbar">
-            <div>
-              <h1 class="ws-page-title">Prep &amp; DSA Content Studio</h1>
-              <p class="ws-page-sub">Create company DSA sheets, import Markdown notes from GitHub, and configure category SEO.</p>
-            </div>
-          </div>
+          lockCard.style.display = 'none';
+          agentShell.style.display = 'flex';
+          lockAgentBtn.style.display = 'inline-flex';
 
-          <!-- Add / Edit Prep Sheet Form -->
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <h2 id="prepFormHeading">Create Prep Sheet / Study Guide</h2>
-                <p>Add LeetCode problem links or pull Markdown study notes directly from GitHub.</p>
-              </div>
-            </div>
+          geminiStatusBadge.textContent = status.geminiConfigured ? `AI: ${status.model}` : 'GEMINI_API_KEY missing';
+          geminiStatusBadge.className = `agent-badge ${status.geminiConfigured ? 'ok' : 'warn'}`;
 
-            <form id="prepForm">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="prepTitle">Page Title</label>
-                  <input type="text" id="prepTitle" placeholder="Amazon DSA Interview Questions (2026-27)" required />
-                </div>
+          githubStatusBadge.textContent = status.githubConfigured
+            ? `GitHub: ${status.repo}`
+            : 'GitHub PAT not set';
+          githubStatusBadge.className = `agent-badge ${status.githubConfigured ? 'ok' : 'warn'}`;
 
-                <div class="form-group">
-                  <label for="prepCategory">Category</label>
-                  <select id="prepCategory" required></select>
-                </div>
+          if (!history.length) {
+            appendMessage(
+              'assistant',
+              'Ready. Paste any job link or JD to analyze and publish with auto-resolved company logos, append/delete individual problems or links inside Prep/OA/Experience hubs, update logos site-wide, or check "Allow GitHub Code Edits" to build/delete features directly on GitHub.'
+            );
+          }
+          return true;
+        } catch {
+          unlockErr.textContent = 'Server error. Check connection.';
+          return false;
+        }
+      };
 
-                <div class="form-group">
-                  <label for="prepCompany">Company Name (Optional)</label>
-                  <input type="text" id="prepCompany" placeholder="Amazon" />
-                </div>
+      unlockForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        await verifyAndOpen(adminPassInput.value.trim());
+      });
 
-                <div class="form-group">
-                  <label for="prepLogo">Company Favicon URL</label>
-                  <div class="logo-input-row">
-                    <div class="logo-preview-box" id="prepLogoPreview">
-                      <span style="font-size:0.72rem; color:#94a3b8;">Logo</span>
-                    </div>
-                    <input type="text" id="prepLogo" placeholder="Auto-filled from Company Name (or type domain)" />
-                    <button type="button" id="autoLogoBtn" class="btn-sm btn-edit" style="padding:8px 12px;">Refresh</button>
-                  </div>
-                </div>
+      lockAgentBtn.addEventListener('click', () => {
+        sessionStorage.removeItem(PASS_KEY);
+        adminPassword = '';
+        history = [];
+        agentMessages.innerHTML = '';
+        agentShell.style.display = 'none';
+        lockAgentBtn.style.display = 'none';
+        lockCard.style.display = 'block';
+        adminPassInput.value = '';
+      });
 
-                <div class="form-group full">
-                  <label for="prepLinkPaste">LeetCode Question Links (1 per line)</label>
-                  <textarea id="prepLinkPaste" rows="4" placeholder="https://leetcode.com/problems/two-sum/&#10;https://leetcode.com/problems/lru-cache/"></textarea>
-                  <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:8px;">
-                    <button type="button" id="fetchLeetCodeBtn" class="btn-sm btn-edit" style="padding:8px 14px;">Auto-Fetch Details from Links</button>
-                    <button type="button" id="clearProblemsBtn" class="btn-sm btn-cancel" style="padding:8px 12px; display:none;">Clear List</button>
-                    <span id="fetchStatus" style="font-size:0.84rem; font-weight:600; color:var(--brand-blue);"></span>
-                  </div>
-                </div>
+      clearChatBtn.addEventListener('click', () => {
+        history = [];
+        agentMessages.innerHTML = '';
+        appendMessage('assistant', 'Conversation cleared. What would you like to do next?');
+      });
 
-                <div class="form-group full" id="fetchedPreviewWrap" style="display:none;">
-                  <label>Questions Ready to Publish (<span id="fetchedCount">0</span>)</label>
-                  <div id="fetchedProblemsList" class="fetched-list"></div>
-                </div>
-              </div>
+      const sendPrompt = async (text) => {
+        const clean = String(text || '').trim();
+        if (!clean) return;
 
-              <div style="display:flex; gap:10px; flex-wrap:wrap; margin-top:8px;">
-                <button type="submit" id="prepSubmitBtn" class="btn-accent-solid">Publish Prep Resource</button>
-                <button type="button" id="prepCancelEditBtn" class="btn-sm btn-cancel" style="display:none; padding:9px 14px;">Cancel Edit</button>
-              </div>
-              <p id="prepPostStatus" style="margin-top:10px; font-weight:600; font-size:0.86rem;"></p>
-            </form>
-          </div>
+        history.push({ role: 'user', text: clean });
+        appendMessage('user', clean);
+        agentPrompt.value = '';
+        agentPrompt.style.height = '44px';
+        sendBtn.disabled = true;
 
-          <!-- Published Sheets Directory with Search & Category Filter -->
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <h2>Published Prep Library</h2>
-                <p>Quickly filter across all published company sheets and Core CS guides.</p>
-              </div>
-            </div>
-            <div class="list-toolbar">
-              <input type="text" id="prepSearchInput" placeholder="Search by title, company, or slug (e.g., Stripe, Computer Networks)..." />
-              <select id="prepFilterCategory">
-                <option value="all">All Categories</option>
-              </select>
-            </div>
-            <div class="directory-scroll">
-              <div id="adminPrepList">
-                <p style="color:var(--ink-muted); padding:14px 0;">Loading prep sheets...</p>
-              </div>
-            </div>
-          </div>
+        const thinkingEl = appendMessage('assistant', 'Thinking & running tools...');
 
-          <!-- Categories & SEO Manager -->
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <h2>Categories &amp; Page SEO Metadata</h2>
-                <p>Manage sidebar navigation groups, display order, and custom &lt;head&gt; SEO tags per category.</p>
-              </div>
-            </div>
-            <div class="cat-add-row">
-              <input type="text" id="newCatName" placeholder="Category name (e.g., Blind 75, Aptitude, Company Wise DSA)" />
-              <select id="newCatGroup">
-                <option value="Sheets">Group: Sheets</option>
-                <option value="Core CS & AI">Group: Core CS &amp; AI</option>
-                <option value="Other">Group: Other</option>
-              </select>
-              <button type="button" id="addCatBtn" class="btn-primary-solid" style="padding:9px 16px;">Add Category</button>
-            </div>
-            <p id="catStatus" style="font-size:0.84rem; margin-bottom:10px; font-weight:600;"></p>
-            <div id="categoriesListWrap" class="cat-pills-wrap">
-              <span style="color:var(--ink-muted); font-size:0.84rem;">Loading categories...</span>
-            </div>
-          </div>
-        </div>
+        try {
+          const res = await fetch('/api/admin-agent/chat', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'x-admin-password': adminPassword
+            },
+            body: JSON.stringify({
+              messages: history,
+              allowCodeEdits: allowCodeEditsToggle.checked
+            })
+          });
 
-        <!-- OA QUESTIONS STUDIO -->
-        <div id="oaAdminPanel" style="display:none;">
-          <div class="ws-topbar">
-            <div>
-              <h1 class="ws-page-title">Online Assessment (OA) Questions</h1>
-              <p class="ws-page-sub">Publish actual company OA coding &amp; aptitude questions with clean C++/Java/Python solutions.</p>
-            </div>
-          </div>
+          const data = await res.json();
+          thinkingEl.remove();
 
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <h2 id="oaFormHeading">Publish OA Question</h2>
-                <p>Text-only schema (~2-4 KB/doc) — keep diagrams as GitHub CDN links if needed.</p>
-              </div>
-            </div>
+          if (!res.ok) {
+            appendMessage('assistant', `Error: ${data.message || 'Request failed.'}`);
+          } else {
+            const replyText = data.reply || 'Done.';
+            history.push({ role: 'assistant', text: replyText });
+            appendMessage('assistant', replyText, data.actionsTaken || []);
+          }
+        } catch {
+          thinkingEl.remove();
+          appendMessage('assistant', 'Network error while contacting Admin AI Agent.');
+        } finally {
+          sendBtn.disabled = false;
+          agentPrompt.focus();
+        }
+      };
 
-            <form id="oaForm">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="oaCompany">Company Name</label>
-                  <input type="text" id="oaCompany" placeholder="e.g., TCS, Infosys, Juspay, Amazon" required />
-                </div>
-                <div class="form-group">
-                  <label for="oaExamName">Drive / Assessment Name</label>
-                  <input type="text" id="oaExamName" placeholder="e.g., TCS NQT 2026, HackWithInfy, Amazon SDE OA" required />
-                </div>
-                <div class="form-group">
-                  <label for="oaTitle">Problem Title</label>
-                  <input type="text" id="oaTitle" placeholder="e.g., Minimum Operations to Equalize Subarrays" required />
-                </div>
-                <div class="form-group">
-                  <label for="oaTopic">Topic &amp; Difficulty</label>
-                  <div style="display:flex; gap:8px;">
-                    <input type="text" id="oaTopic" placeholder="Arrays / DP / Graphs" style="flex:1;" />
-                    <select id="oaDifficulty" style="width:120px;">
-                      <option value="Easy">Easy</option>
-                      <option value="Medium" selected>Medium</option>
-                      <option value="Hard">Hard</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label for="oaBatch">Target Batch</label>
-                  <input type="text" id="oaBatch" value="2026 / 2027" />
-                </div>
-                <div class="form-group">
-                  <label for="oaLanguage">Solution Language</label>
-                  <select id="oaLanguage">
-                    <option value="C++">C++</option>
-                    <option value="Java">Java</option>
-                    <option value="Python">Python</option>
-                    <option value="JavaScript">JavaScript</option>
-                  </select>
-                </div>
-                <div class="form-group full">
-                  <label for="oaStatement">Problem Statement</label>
-                  <textarea id="oaStatement" rows="5" placeholder="Describe the OA question clearly..." required></textarea>
-                </div>
-                <div class="form-group">
-                  <label for="oaConstraints">Constraints</label>
-                  <textarea id="oaConstraints" rows="3" placeholder="1 <= N <= 10^5&#10;1 <= A[i] <= 10^9"></textarea>
-                </div>
-                <div class="form-group">
-                  <label for="oaSampleIO">Sample Input &amp; Output</label>
-                  <textarea id="oaSampleIO" rows="3" placeholder="Input:&#10;5&#10;1 2 3 4 5&#10;Output:&#10;6"></textarea>
-                </div>
-                <div class="form-group full">
-                  <label for="oaApproach">Intuition &amp; Time/Space Complexity</label>
-                  <textarea id="oaApproach" rows="3" placeholder="Explain optimal approach and O(N log N) time / O(1) space..."></textarea>
-                </div>
-                <div class="form-group full">
-                  <label for="oaSolutionCode">Clean Solution Code</label>
-                  <textarea id="oaSolutionCode" rows="7" style="font-family:monospace;" placeholder="#include <bits/stdc++.h>&#10;using namespace std;&#10;..."></textarea>
-                </div>
-              </div>
-              <div style="display:flex; gap:10px;">
-                <button type="submit" id="oaSubmitBtn" class="btn-accent-solid">Publish OA Question</button>
-                <button type="button" id="oaCancelBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Edit</button>
-              </div>
-              <p id="oaStatus" style="margin-top:10px; font-weight:600; font-size:0.86rem;"></p>
-            </form>
-          </div>
+      composerForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        sendPrompt(agentPrompt.value);
+      });
 
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <h2>Published OA Questions Library</h2>
-                <p>Search, copy direct links for WhatsApp/Telegram, edit, or delete.</p>
-              </div>
-            </div>
-            <div class="list-toolbar">
-              <input type="text" id="oaSearchInput" placeholder="Filter by company, drive name, or problem title..." />
-            </div>
-            <div class="directory-scroll">
-              <div id="adminOaList"><p style="color:var(--ink-muted); padding:14px 0;">Loading OA questions...</p></div>
-            </div>
-          </div>
-        </div>
+      agentPrompt.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          sendPrompt(agentPrompt.value);
+        }
+      });
 
-        <!-- INTERVIEW EXPERIENCES STUDIO -->
-        <div id="expAdminPanel" style="display:none;">
-          <div class="ws-topbar">
-            <div>
-              <h1 class="ws-page-title">Interview Experiences Studio</h1>
-              <p class="ws-page-sub">Publish round-by-round interview stories and approve student submissions in one click.</p>
-            </div>
-          </div>
+      agentPrompt.addEventListener('input', () => {
+        agentPrompt.style.height = '44px';
+        agentPrompt.style.height = `${Math.min(agentPrompt.scrollHeight, 150)}px`;
+      });
 
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <h2 id="expFormHeading">Publish Interview Experience</h2>
-                <p>Use Smart Paste below to auto-split messy Telegram/LinkedIn posts into clean rounds.</p>
-              </div>
-            </div>
+      document.getElementById('quickPrompts').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-prompt]');
+        if (!btn) return;
+        sendPrompt(btn.getAttribute('data-prompt'));
+      });
 
-            <div class="form-group full">
-              <label for="expRawPaste">Smart Paste Raw Experience (Optional Auto-Splitter)</label>
-              <textarea id="expRawPaste" rows="3" placeholder="Paste any raw LinkedIn/Telegram interview experience here and click Auto-Fill Rounds..."></textarea>
-              <button type="button" id="expSmartParseBtn" class="btn-sm btn-edit" style="margin-top:6px;">Auto-Fill Rounds from Text</button>
-            </div>
-
-            <form id="expForm">
-              <div class="form-grid">
-                <div class="form-group">
-                  <label for="expCompany">Company Name</label>
-                  <input type="text" id="expCompany" placeholder="e.g., Juspay, Amazon, TCS Digital" required />
-                </div>
-                <div class="form-group">
-                  <label for="expRole">Role</label>
-                  <input type="text" id="expRole" placeholder="e.g., SDE-1, SDE Intern, Systems Engineer" required />
-                </div>
-                <div class="form-group">
-                  <label for="expVerdict">Final Verdict</label>
-                  <select id="expVerdict">
-                    <option value="Selected">Selected</option>
-                    <option value="Rejected">Rejected</option>
-                    <option value="Pending">Pending</option>
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label for="expOfferType">Drive Type &amp; CTC/Stipend</label>
-                  <div style="display:flex; gap:8px;">
-                    <select id="expOfferType" style="width:130px;">
-                      <option value="Off-Campus">Off-Campus</option>
-                      <option value="On-Campus">On-Campus</option>
-                      <option value="Referral">Referral</option>
-                    </select>
-                    <input type="text" id="expCtc" placeholder="e.g., 12 LPA / 30K/mo" style="flex:1;" />
-                  </div>
-                </div>
-                <div class="form-group">
-                  <label for="expCandidate">Candidate Name (or Anonymous)</label>
-                  <input type="text" id="expCandidate" placeholder="Anonymous Candidate" />
-                </div>
-                <div class="form-group">
-                  <label for="expBatch">Graduation Batch</label>
-                  <input type="text" id="expBatch" value="2026" />
-                </div>
-                <div class="form-group full">
-                  <label for="expTitle">Page Title (Leave blank to auto-generate)</label>
-                  <input type="text" id="expTitle" placeholder="Juspay SDE Intern Interview Experience (Selected)" />
-                </div>
-                <div class="form-group full">
-                  <label for="expRoundsText">Rounds Breakdown (Separate rounds using --- on a new line)</label>
-                  <textarea id="expRoundsText" rows="8" placeholder="Round 1: Online Assessment&#10;3 DSA questions on Graphs and DP...&#10;---&#10;Round 2: Technical Interview 1&#10;Asked about OS deadlocks, C++ mutex locking, and 2 live coding problems...&#10;---&#10;Round 3: HR & Managerial&#10;Discussed projects and relocation..." required></textarea>
-                </div>
-                <div class="form-group full">
-                  <label for="expTips">Preparation Tips for Juniors</label>
-                  <textarea id="expTips" rows="3" placeholder="Focus on trees, graphs, and explaining time complexity clearly..."></textarea>
-                </div>
-              </div>
-              <div style="display:flex; gap:10px;">
-                <button type="submit" id="expSubmitBtn" class="btn-accent-solid">Publish Experience</button>
-                <button type="button" id="expCancelBtn" class="btn-sm btn-cancel" style="display:none;">Cancel Edit</button>
-              </div>
-              <p id="expStatus" style="margin-top:10px; font-weight:600; font-size:0.86rem;"></p>
-            </form>
-          </div>
-
-          <div class="panel-card">
-            <div class="panel-head">
-              <div>
-                <h2>Experiences Directory &amp; Student Submissions</h2>
-                <p>Pending student submissions appear at the top with a 1-click Approve button.</p>
-              </div>
-            </div>
-            <div class="list-toolbar">
-              <input type="text" id="expSearchInput" placeholder="Filter by company, role, or verdict..." />
-            </div>
-            <div class="directory-scroll">
-              <div id="adminExpList"><p style="color:var(--ink-muted); padding:14px 0;">Loading experiences...</p></div>
-            </div>
-          </div>
-        </div>
-      </main>
-    </div>
-  </section>
-
-  <script src="/js/admin.js?v=8"></script>
-  <script src="/js/admin-prep.js?v=5"></script>
-  <script src="/js/admin-oa-exp.js?v=1"></script>
+      if (adminPassword) {
+        verifyAndOpen(adminPassword);
+      }
+    })();
+  </script>
 </body>
 </html>
