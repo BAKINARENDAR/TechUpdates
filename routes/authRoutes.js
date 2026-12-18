@@ -1,11 +1,10 @@
-
 const express = require('express');
 const crypto = require('crypto');
 const User = require('../models/User');
 
 const router = express.Router();
 
-const SITE_URL = (process.env.SITE_URL || '[https://techupdates.me](https://techupdates.me)').replace(/\/$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://techupdates.me').replace(/\/$/, '');
 const AUTH_SECRET = process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || 'techupdates-dev-secret-change-me';
 const COOKIE_NAME = 'tu_session';
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
@@ -112,9 +111,10 @@ const getBaseUrl = (req) => {
 
 router.post('/signup', async (req, res) => {
   try {
-    const name = String(req.body.name || '').trim();
-    const email = String(req.body.email || '').trim().toLowerCase();
-    const password = String(req.body.password || '');
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const name = String(body.name || '').trim();
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || '');
 
     if (!name || name.length < 2) {
       return res.status(400).json({ message: 'Please enter your full name.' });
@@ -148,8 +148,9 @@ router.post('/signup', async (req, res) => {
 
 router.post('/signin', async (req, res) => {
   try {
-    const email = String(req.body.email || '').trim().toLowerCase();
-    const password = String(req.body.password || '');
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || '');
 
     if (!email || !password) {
       return res.status(400).json({ message: 'Email and password are required.' });
@@ -198,12 +199,13 @@ router.post('/sync-progress', async (req, res) => {
     const authUser = await getAuthUser(req);
     if (!authUser) return res.status(401).json({ message: 'Not signed in' });
 
-    const incomingSolved = Array.isArray(req.body.solvedProblems)
-      ? req.body.solvedProblems.map((s) => String(s)).slice(0, 5000)
+    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const incomingSolved = Array.isArray(body.solvedProblems)
+      ? body.solvedProblems.map((s) => String(s)).slice(0, 5000)
       : [];
     const mergedSolved = [...new Set([...(authUser.solvedProblems || []), ...incomingSolved])];
 
-    const incomingStreak = req.body.streak && typeof req.body.streak === 'object' ? req.body.streak : null;
+    const incomingStreak = body.streak && typeof body.streak === 'object' ? body.streak : null;
     const nextStreak =
       incomingStreak && Number(incomingStreak.count || 0) >= Number(authUser.streak?.count || 0)
         ? { lastDate: String(incomingStreak.lastDate || ''), count: Number(incomingStreak.count || 0) }
@@ -237,7 +239,7 @@ router.get('/google', (req, res) => {
     scope: 'openid email profile',
     prompt: 'select_account'
   });
-  res.redirect(`[https://accounts.google.com/o/oauth2/v2/auth?$](https://accounts.google.com/o/oauth2/v2/auth?$){params.toString()}`);
+  res.redirect(`https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`);
 });
 
 router.get('/google/callback', async (req, res) => {
@@ -246,7 +248,7 @@ router.get('/google/callback', async (req, res) => {
     if (!code) return res.redirect('/signin?error=google_failed');
 
     const redirectUri = `${getBaseUrl(req)}/api/auth/google/callback`;
-    const tokenRes = await fetch('[https://oauth2.googleapis.com/token](https://oauth2.googleapis.com/token)', {
+    const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -261,7 +263,7 @@ router.get('/google/callback', async (req, res) => {
     const tokenData = await tokenRes.json();
     if (!tokenData.access_token) return res.redirect('/signin?error=google_failed');
 
-    const profileRes = await fetch('[https://www.googleapis.com/oauth2/v2/userinfo](https://www.googleapis.com/oauth2/v2/userinfo)', {
+    const profileRes = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
       headers: { Authorization: `Bearer ${tokenData.access_token}` }
     });
     const profile = await profileRes.json();
@@ -303,7 +305,7 @@ router.get('/github', (req, res) => {
     redirect_uri: redirectUri,
     scope: 'read:user user:email'
   });
-  res.redirect(`[https://github.com/login/oauth/authorize?$](https://github.com/login/oauth/authorize?$){params.toString()}`);
+  res.redirect(`https://github.com/login/oauth/authorize?${params.toString()}`);
 });
 
 router.get('/github/callback', async (req, res) => {
@@ -312,7 +314,7 @@ router.get('/github/callback', async (req, res) => {
     if (!code) return res.redirect('/signin?error=github_failed');
 
     const redirectUri = `${getBaseUrl(req)}/api/auth/github/callback`;
-    const tokenRes = await fetch('[https://github.com/login/oauth/access_token](https://github.com/login/oauth/access_token)', {
+    const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -336,8 +338,8 @@ router.get('/github/callback', async (req, res) => {
     };
 
     const [userRes, emailsRes] = await Promise.all([
-      fetch('[https://api.github.com/user](https://api.github.com/user)', { headers: ghHeaders }),
-      fetch('[https://api.github.com/user/emails](https://api.github.com/user/emails)', { headers: ghHeaders })
+      fetch('https://api.github.com/user', { headers: ghHeaders }),
+      fetch('https://api.github.com/user/emails', { headers: ghHeaders })
     ]);
 
     const ghUser = await userRes.json();
