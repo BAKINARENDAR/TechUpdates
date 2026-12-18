@@ -4,13 +4,62 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sign In | TechUpdates</title>
-  <meta name="description" content="Sign in to TechUpdates to sync your DSA progress, save job openings, and track applications." />
+  <meta name="description" content="Sign in or create a free TechUpdates account to sync your DSA progress, save job openings, and track applications." />
   <link rel="icon" type="image/png" href="/images/logo2.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css?v=11" />
+  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)" />
+  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin />
+  <link href="[https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap](https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap)" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=12" />
   <script src="/js/theme.js?v=1"></script>
+  <style>
+    .auth-mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 999px;
+      background: var(--pill-track);
+      border: 1px solid var(--border);
+      margin-bottom: 20px;
+    }
+    .auth-mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.88rem;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 0.16s ease, color 0.16s ease;
+    }
+    .auth-mode-btn.active {
+      background: var(--pill-thumb);
+      color: var(--dark);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+    }
+    .auth-feedback {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      display: none;
+    }
+    .auth-feedback.error {
+      display: block;
+      background: rgba(220, 38, 38, 0.1);
+      border: 1px solid rgba(220, 38, 38, 0.28);
+      color: #dc2626;
+    }
+    .auth-feedback.success {
+      display: block;
+      background: rgba(22, 163, 74, 0.1);
+      border: 1px solid rgba(22, 163, 74, 0.28);
+      color: #16a34a;
+    }
+  </style>
 </head>
 <body>
   <nav class="navbar">
@@ -47,33 +96,47 @@
   <main class="signin-shell">
     <div class="signin-grid">
       <div class="signin-card">
-        <h1>Sign in to TechUpdates</h1>
-        <p class="signin-sub">Sync your DSA progress, bookmark roles, and get personalized off-campus alerts.</p>
+        <div class="auth-mode-tabs" role="tablist">
+          <button type="button" class="auth-mode-btn active" id="tabSignIn" data-mode="signin">Sign in</button>
+          <button type="button" class="auth-mode-btn" id="tabSignUp" data-mode="signup">Create account</button>
+        </div>
+
+        <h1 id="authHeading">Sign in to TechUpdates</h1>
+        <p class="signin-sub" id="authSub">Sync your DSA progress, bookmark roles, and get personalized off-campus alerts.</p>
 
         <div class="oauth-stack">
-          <button type="button" class="oauth-btn" data-soon="1">
+          <a href="/api/auth/google" class="oauth-btn">
             <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
             <span>Continue with Google</span>
-          </button>
-          <button type="button" class="oauth-btn" data-soon="1">
+          </a>
+          <a href="/api/auth/github" class="oauth-btn">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.57.1.78-.25.78-.55v-1.94c-3.2.7-3.87-1.54-3.87-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.05-.72.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.19-3.08-.12-.29-.52-1.47.11-3.06 0 0 .97-.31 3.17 1.18a11.05 11.05 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.77.11 3.06.74.8 1.19 1.83 1.19 3.08 0 4.41-2.69 5.39-5.26 5.67.41.36.78 1.07.78 2.15v3.19c0 .31.21.66.79.55A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>
             <span>Continue with GitHub</span>
-          </button>
+          </a>
         </div>
 
         <div class="signin-divider">or continue with email</div>
 
-        <form id="signinForm">
-          <div class="signin-field">
-            <label for="signinEmail">Email address</label>
-            <input type="email" id="signinEmail" placeholder="you@college.edu" required />
+        <form id="authForm">
+          <div class="signin-field" id="nameFieldWrap" style="display:none;">
+            <label for="authName">Full name</label>
+            <input type="text" id="authName" placeholder="Your name" autocomplete="name" />
           </div>
-          <button type="submit" class="btn-orange" style="width:100%; padding:11px 18px;">Continue &rarr;</button>
+          <div class="signin-field">
+            <label for="authEmail">Email address</label>
+            <input type="email" id="authEmail" placeholder="you@college.edu" autocomplete="email" required />
+          </div>
+          <div class="signin-field">
+            <label for="authPassword">Password</label>
+            <input type="password" id="authPassword" placeholder="Minimum 6 characters" autocomplete="current-password" minlength="6" required />
+          </div>
+          <button type="submit" id="authSubmitBtn" class="btn-orange" style="width:100%; padding:11px 18px;">
+            <span>Sign in</span>
+            <svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
+          </button>
         </form>
 
-        <div id="signinNotice" class="signin-notice">
-          Student accounts are launching soon. You can browse all jobs, DSA sheets, OA questions, and experiences completely free without signing in.
-        </div>
+        <div id="authFeedback" class="auth-feedback" role="alert"></div>
       </div>
 
       <div class="signin-perks">
@@ -122,15 +185,115 @@
   </footer>
 
   <script>
-    const notice = document.getElementById('signinNotice');
-    const showNotice = () => {
-      if (notice) notice.style.display = 'block';
-    };
-    document.querySelectorAll('[data-soon="1"]').forEach((btn) => btn.addEventListener('click', showNotice));
-    document.getElementById('signinForm')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      showNotice();
-    });
+    (() => {
+      const tabSignIn = document.getElementById('tabSignIn');
+      const tabSignUp = document.getElementById('tabSignUp');
+      const authHeading = document.getElementById('authHeading');
+      const authSub = document.getElementById('authSub');
+      const nameFieldWrap = document.getElementById('nameFieldWrap');
+      const authName = document.getElementById('authName');
+      const authEmail = document.getElementById('authEmail');
+      const authPassword = document.getElementById('authPassword');
+      const authSubmitBtn = document.getElementById('authSubmitBtn');
+      const authFeedback = document.getElementById('authFeedback');
+      const authForm = document.getElementById('authForm');
+
+      let mode = new URLSearchParams(window.location.search).get('mode') === 'signup' ? 'signup' : 'signin';
+
+      const setFeedback = (msg, type = 'error') => {
+        authFeedback.className = `auth-feedback ${type}`;
+        authFeedback.textContent = msg;
+      };
+
+      const clearFeedback = () => {
+        authFeedback.className = 'auth-feedback';
+        authFeedback.textContent = '';
+      };
+
+      const applyMode = (nextMode) => {
+        mode = nextMode === 'signup' ? 'signup' : 'signin';
+        const isSignUp = mode === 'signup';
+        tabSignIn.classList.toggle('active', !isSignUp);
+        tabSignUp.classList.toggle('active', isSignUp);
+        nameFieldWrap.style.display = isSignUp ? 'block' : 'none';
+        authName.required = isSignUp;
+        authHeading.textContent = isSignUp ? 'Create your free account' : 'Sign in to TechUpdates';
+        authSub.textContent = isSignUp
+          ? 'Start syncing your DSA progress and saved roles across devices.'
+          : 'Sync your DSA progress, bookmark roles, and get personalized off-campus alerts.';
+        authPassword.setAttribute('autocomplete', isSignUp ? 'new-password' : 'current-password');
+        authSubmitBtn.querySelector('span').textContent = isSignUp ? 'Create account' : 'Sign in';
+        clearFeedback();
+      };
+
+      tabSignIn.addEventListener('click', () => applyMode('signin'));
+      tabSignUp.addEventListener('click', () => applyMode('signup'));
+      applyMode(mode);
+
+      // Show friendly error if OAuth redirected back with an error param
+      const errParam = new URLSearchParams(window.location.search).get('error');
+      if (errParam === 'google_not_configured') {
+        setFeedback('Google Sign-In is not configured on the server yet. Use email & password below.');
+      } else if (errParam === 'github_not_configured') {
+        setFeedback('GitHub Sign-In is not configured on the server yet. Use email & password below.');
+      } else if (errParam) {
+        setFeedback('OAuth sign-in failed. Please try again or use email & password.');
+      }
+
+      // If already signed in, redirect home
+      fetch('/api/auth/me')
+        .then((r) => r.json())
+        .then((d) => {
+          if (d && d.user) window.location.replace('/');
+        })
+        .catch(() => {});
+
+      authForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        clearFeedback();
+        authSubmitBtn.disabled = true;
+
+        const endpoint = mode === 'signup' ? '/api/auth/signup' : '/api/auth/signin';
+        const payload = {
+          email: authEmail.value.trim(),
+          password: authPassword.value
+        };
+        if (mode === 'signup') payload.name = authName.value.trim();
+
+        try {
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setFeedback(data.message || 'Authentication failed.');
+            authSubmitBtn.disabled = false;
+            return;
+          }
+
+          // Sync existing localStorage DSA progress right after login
+          try {
+            const solvedProblems = JSON.parse(localStorage.getItem('techupdates_prep_solved_v1') || '[]');
+            const streak = JSON.parse(localStorage.getItem('techupdates_prep_streak_v1') || '{}');
+            if (Array.isArray(solvedProblems) && solvedProblems.length) {
+              await fetch('/api/auth/sync-progress', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ solvedProblems, streak })
+              });
+            }
+          } catch {}
+
+          setFeedback(mode === 'signup' ? 'Account created! Redirecting...' : 'Signed in! Redirecting...', 'success');
+          window.location.href = '/';
+        } catch {
+          setFeedback('Network error. Please try again.');
+          authSubmitBtn.disabled = false;
+        }
+      });
+    })();
   </script>
   <script src="/js/footer.js?v=2"></script>
 </body>

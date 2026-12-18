@@ -12,6 +12,8 @@ const experienceRoutes = require('./routes/experienceRoutes');
 const Job = require('./models/Job');
 const PrepItem = require('./models/PrepItem');
 const PrepCategory = require('./models/PrepCategory');
+const authRoutes = require('./routes/authRoutes');
+
 const OAQuestion = require('./models/OAQuestion');
 const InterviewExperience = require('./models/InterviewExperience');
 const { resolveCompanyFavicon } = require('./utils/companyLogo');
@@ -23,6 +25,8 @@ connectDB();
 
 app.set('trust proxy', 1);
 app.use(compression());
+app.use('/api/auth', authRoutes);
+
 
 // Enforce HSTS and redirect www.techupdates.me -> techupdates.me
 app.use((req, res, next) => {
