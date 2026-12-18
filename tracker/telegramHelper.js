@@ -1,12 +1,8 @@
-const { generateJobCardPng } = require('./cardGenerator');
-const { extractCompensation, getEligibilitySummary } = require('./filters');
-
-const SITE_URL = (process.env.SITE_URL || 'https://techupdates.me').replace(/\/$/, '');
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '';
-const TELEGRAM_CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID || '';
-
-const WHATSAPP_CHANNEL_URL = 'https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N';
-const TELEGRAM_CHANNEL_URL = 'https://t.me/TechUpdates949';
+const escapeHtml = (s) =>
+  String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
 
 const createJobSlug = (job) => {
   const raw = `${job.company || ''} ${job.title || ''}`
@@ -17,106 +13,83 @@ const createJobSlug = (job) => {
   return raw ? `${raw}-${job._id}` : String(job._id);
 };
 
-const extractSkillsLine = (content = '') => {
-  const match = String(content).match(/^Skills:\s*(.+)$/im);
-  return match ? match[1].trim() : null;
-};
-
-const formatTelegramCaption = (job, techupdatesUrl) => {
-  const { stipend, ctc } = extractCompensation(job.content);
-  const eligibility = getEligibilitySummary(`${job.title} ${job.content}`);
-  const skills = extractSkillsLine(job.content);
+const buildTelegramText = (job) => {
+  const siteUrl = (process.env.SITE_URL || 'https://techupdates.me').replace(/\/+$/, '');
+  const title = escapeHtml(job.title || 'Tech Intern');
+  const company = escapeHtml(job.company || 'Company');
+  const location = escapeHtml(job.location || 'India / Remote');
+  const siteLink = job._id ? `${siteUrl}/job/${createJobSlug(job)}` : '';
+  const applyLink = job.applyLink || '';
 
   const lines = [
-    `*${job.company} is Hiring Interns*`,
+    `<b>${company} is hiring: ${title}</b>`,
     ``,
-    `Role: ${job.title}`,
-    `Location: ${job.location}`
+    `Location: ${location}`,
+    `Role Type: Engineering / Tech Internship`
   ];
 
-  if (eligibility) {
-    lines.push(
-      eligibility.type === 'batches'
-        ? `Eligible Batches: ${eligibility.value}`
-        : `Eligibility: ${eligibility.value}`
-    );
-  }
-  if (stipend) lines.push(`Stipend: ${stipend}`);
-  if (ctc) lines.push(`CTC / PPO Info: ${ctc}`);
-  if (skills) lines.push(`Skills: ${skills}`);
+  if (siteLink) lines.push(``, `Details: ${escapeHtml(siteLink)}`);
+  if (applyLink) lines.push(`Apply: ${escapeHtml(applyLink)}`);
 
-  lines.push(
-    ``,
-    `Apply Now: ${techupdatesUrl}`,
-    ``,
-    `Join TechUpdates for more updates:`,
-    `WhatsApp: ${WHATSAPP_CHANNEL_URL}`,
-    `Telegram: ${TELEGRAM_CHANNEL_URL}`
-  );
-
+  lines.push(``, `More updates: ${siteUrl}`);
   return lines.join('\n');
 };
 
-const sendTelegramPhoto = async (chatId, pngBuffer, caption) => {
-  if (!TELEGRAM_BOT_TOKEN || !chatId) {
-    console.warn('[Telegram skipped]: Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHANNEL_ID');
+const publishJobToTelegram = async (job, chatId) => {
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const targetChatId = chatId || process.env.TELEGRAM_CHANNEL_ID;
+  if (!token || !targetChatId) {
+    console.warn('[Telegram] Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHANNEL_ID; skipping post.');
     return null;
   }
 
-  const form = new FormData();
-  form.append('chat_id', chatId);
-  form.append('caption', caption);
-  form.append('parse_mode', 'Markdown');
-  form.append('photo', new Blob([pngBuffer], { type: 'image/png' }), 'job-card.png');
-
-  const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, {
-    method: 'POST',
-    body: form
-  });
-  const data = await res.json();
-  if (!data.ok) {
-    console.warn('[Telegram sendPhoto Error]:', data.description);
+  try {
+    const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        chat_id: targetChatId,
+        text: buildTelegramText(job),
+        parse_mode: 'HTML',
+        disable_web_page_preview: true
+      })
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      console.error(`[Telegram] sendMessage failed (${res.status}):`, data.description || 'Unknown error');
+      return null;
+    }
+    return data.result?.message_id ?? null;
+  } catch (err) {
+    console.error('[Telegram] Error publishing message:', err.message);
     return null;
   }
-  return data.result?.message_id || null;
 };
 
 const deleteTelegramMessage = async (chatId, messageId) => {
-  if (!TELEGRAM_BOT_TOKEN || !chatId || !messageId) return;
+  const token = process.env.TELEGRAM_BOT_TOKEN;
+  const targetChatId = chatId || process.env.TELEGRAM_CHANNEL_ID;
+  if (!token || !targetChatId || !messageId) return false;
+
   try {
-    await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/deleteMessage`, {
+    const res = await fetch(`https://api.telegram.org/bot${token}/deleteMessage`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ chat_id: chatId, message_id: messageId })
+      body: JSON.stringify({
+        chat_id: targetChatId,
+        message_id: Number(messageId)
+      })
     });
-  } catch {}
-};
-
-const publishJobToTelegram = async (job, chatId = TELEGRAM_CHANNEL_ID) => {
-  if (!TELEGRAM_BOT_TOKEN || !chatId) {
-    console.warn('[Telegram skipped]: Missing TELEGRAM_BOT_TOKEN or TELEGRAM_CHANNEL_ID');
-    return null;
-  }
-  try {
-    const jobUrl = `${SITE_URL}/job/${createJobSlug(job)}`;
-    const caption = formatTelegramCaption(job, jobUrl);
-    const pngBuffer = await generateJobCardPng({
-      company: job.company,
-      title: job.title,
-      location: job.location,
-      logoUrl: job.logoUrl || ''
-    });
-    return await sendTelegramPhoto(chatId, pngBuffer, caption);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) {
+      console.error(`[Telegram] deleteMessage failed (${res.status}):`, data.description || 'Unknown error');
+      return false;
+    }
+    return true;
   } catch (err) {
-    console.warn('[Telegram publish error]:', err.message);
-    return null;
+    console.error('[Telegram] Error deleting message:', err.message);
+    return false;
   }
 };
 
-module.exports = {
-  createJobSlug,
-  formatTelegramCaption,
-  sendTelegramPhoto,
-  deleteTelegramMessage,
-  publishJobToTelegram
-};
+module.exports = { publishJobToTelegram, deleteTelegramMessage };

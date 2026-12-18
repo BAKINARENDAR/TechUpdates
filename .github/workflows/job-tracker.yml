@@ -1,13 +1,16 @@
 name: TechUpdates Official Career Portal Tracker
 
 on:
-  schedule:
-    - cron: '*/30 * * * *'
   workflow_dispatch:
+
+concurrency:
+  group: job-tracker
+  cancel-in-progress: false
 
 jobs:
   track-and-publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

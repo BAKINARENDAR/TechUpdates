@@ -1,227 +1,282 @@
-require('dotenv').config();
 const fs = require('fs');
 const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+
 const mongoose = require('mongoose');
 const Job = require('../models/Job');
-const { fetchCompanyByAts } = require('./sources/atsAdapters');
-const { publishJobToTelegram, deleteTelegramMessage } = require('./telegramHelper');
+const { fetchPortalJobs, sleep } = require('./atsAdapters');
+const { matchesJobFilter } = require('./filters');
+const { publishJobToTelegram } = require('./telegramHelper');
 
-const MONGO_URI = process.env.MONGO_URI || '';
-const TELEGRAM_CHANNEL_ID = process.env.TELEGRAM_CHANNEL_ID || '';
+const PORTALS_FILE = path.join(__dirname, '..', 'data', 'final_portals.json');
 
-const DRY_RUN = process.argv.includes('--dry-run');
-const RESET_ALL = process.argv.includes('--reset');
-const MAX_POSTS_PER_RUN = Number(process.env.MAX_POSTS_PER_RUN || 15);
-const COMPANIES_PATH = path.join(__dirname, 'companies.json');
-const STATUS_PATH = path.join(__dirname, 'STATUS.md');
+const args = process.argv.slice(2);
+const DRY_RUN = args.includes('--dry-run');
+const RUN_ALL_SLOW = args.includes('--all') || process.env.RUN_ALL_SLOW === '1';
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const parsePositiveInt = (val, fallback) => {
+  const n = Number(val);
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : fallback;
+};
 
-const normalizeUrl = (url = '') =>
-  String(url || '').trim().split('?')[0].replace(/\/+$/, '').toLowerCase();
+const MAX_POSTS_PER_RUN = parsePositiveInt(process.env.MAX_POSTS_PER_RUN, 10);
+const WORKDAY_BATCH = parsePositiveInt(process.env.WORKDAY_BATCH_SIZE, 18);
+const EIGHTFOLD_BATCH = parsePositiveInt(process.env.EIGHTFOLD_BATCH_SIZE, 2);
 
-const normalizePairKey = (company = '', title = '') =>
-  `${String(company).toLowerCase().replace(/[^a-z0-9]/g, '')}::${String(title).toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+const FAST_ATS = new Set([
+  'greenhouse',
+  'lever',
+  'ashby',
+  'smartrecruiters',
+  'oracle',
+  'gem',
+  'recruiterbox'
+]);
 
-const isInternshipRole = (job) =>
-  /\b(intern|internship|trainee|apprentice)\b/i.test(`${job.title || ''} ${String(job.content || '').slice(0, 250)}`);
-
-const prioritizeInternships = (jobs) =>
-  [...jobs].sort((a, b) => Number(isInternshipRole(b)) - Number(isInternshipRole(a)));
-
-const isManualLinkExpired = async (url) => {
+const normalizeUrl = (raw) => {
   try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch(url, {
-      redirect: 'follow',
-      signal: controller.signal,
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; TechUpdatesBot/2.0)' }
-    });
-    clearTimeout(timer);
-    if (res.status === 404 || res.status === 410) return true;
-    const html = (await res.text()).toLowerCase();
-    if (
-      html.includes('no longer accepting responses') ||
-      html.includes('this form is closed') ||
-      html.includes('job is no longer available') ||
-      html.includes('position has been filled') ||
-      html.includes('this job has expired')
-    ) {
-      return true;
+    const u = new URL(String(raw || '').trim());
+    u.hash = '';
+    for (const k of [...u.searchParams.keys()]) {
+      if (/^(utm_|ref$|src$|source$|gh_src$|lever-source$|fbclid$|gclid$)/i.test(k)) {
+        u.searchParams.delete(k);
+      }
     }
-    return false;
+    return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, '')}${u.search}`;
   } catch {
-    return false;
+    return String(raw || '').trim().toLowerCase();
   }
 };
 
-const scanAllOfficialPortals = async () => {
-  const companies = JSON.parse(fs.readFileSync(COMPANIES_PATH, 'utf8'));
-  const allJobs = [];
-  const healthRows = [];
-  const healthyCompanies = new Set();
-  const BATCH_SIZE = 10;
+const dedupeKey = (company, title) =>
+  `${String(company || '').toLowerCase().replace(/[^a-z0-9]/g, '')}::${String(title || '').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
 
-  for (let i = 0; i < companies.length; i += BATCH_SIZE) {
-    const batch = companies.slice(i, i + BATCH_SIZE);
-    const results = await Promise.all(
-      batch.map(async (comp) => {
-        const res = await fetchCompanyByAts(comp);
-        if (res.ok) healthyCompanies.add(comp.name.toLowerCase());
-        healthRows.push({
-          name: comp.name,
-          ats: comp.ats,
-          ok: res.ok,
-          matched: res.jobs.length,
-          error: res.error || ''
-        });
-        return res.jobs;
-      })
+const parsePostedTime = (raw) => {
+  if (!raw) return 0;
+  const s = String(raw).trim();
+  const parsed = Date.parse(s);
+  if (Number.isFinite(parsed)) return parsed;
+  if (/\b(today|just posted)\b/i.test(s)) return Date.now();
+  if (/\byesterday\b/i.test(s)) return Date.now() - 86400000;
+  const daysMatch = s.match(/(\d+)\s*\+?\s*days?\s+ago/i);
+  if (daysMatch) return Date.now() - Number(daysMatch[1]) * 86400000;
+  return 0;
+};
+
+// Rotates through slow portals every 90-min slot so all get scanned gently over time
+const pickBatch = (list, batchSize) => {
+  if (RUN_ALL_SLOW || list.length <= batchSize) return list;
+  const slot = Math.floor(Date.now() / (90 * 60 * 1000));
+  const start = (slot * batchSize) % list.length;
+  const picked = [];
+  for (let i = 0; i < batchSize; i++) {
+    picked.push(list[(start + i) % list.length]);
+  }
+  return picked;
+};
+
+const buildContent = (j) => {
+  const lines = [
+    `${j.company} has an open ${j.title} internship opportunity.`,
+    `Location: ${j.location || 'India / Remote'}`,
+    `Category: Engineering & Tech Internship`
+  ];
+  if (j.postedAt) {
+    const rawPosted = String(j.postedAt).trim();
+    const parsed = Date.parse(rawPosted);
+    lines.push(
+      `Posted: ${Number.isFinite(parsed) ? new Date(parsed).toISOString().slice(0, 10) : rawPosted}`
     );
-    results.forEach((arr) => allJobs.push(...arr));
+  }
+  lines.push(`Apply directly via the official career portal link.`);
+  return lines.join('\n');
+};
+
+const run = async () => {
+  if (!fs.existsSync(PORTALS_FILE)) {
+    throw new Error(`Missing portal list: ${PORTALS_FILE}`);
   }
 
-  const okCount = healthRows.filter((r) => r.ok).length;
-  const nowIST = new Intl.DateTimeFormat('en-IN', {
-    timeZone: 'Asia/Kolkata',
-    dateStyle: 'medium',
-    timeStyle: 'short'
-  }).format(new Date());
+  const allPortals = JSON.parse(fs.readFileSync(PORTALS_FILE, 'utf8'));
+  const verified = allPortals.filter((p) => p && p.verified === true);
 
-  const md = [
-    `# Official Career Portal Health Status`,
-    `Last checked: **${nowIST} IST** · Healthy portals: **${okCount}/${healthRows.length}** · Matched India tech roles: **${allJobs.length}**`,
-    ``,
-    `| Company | ATS | Status | Matched Roles |`,
-    `| :--- | :--- | :--- | :---: |`,
-    ...healthRows.map(
-      (r) => `| ${r.name} | ${r.ats} | ${r.ok ? 'OK' : `Error (${r.error})`} | ${r.matched} |`
-    )
-  ].join('\n');
-
-  fs.writeFileSync(STATUS_PATH, md, 'utf8');
-
-  const seenUrls = new Set();
-  const seenPairs = new Set();
-  const uniqueJobs = allJobs.filter((job) => {
-    const uKey = normalizeUrl(job.applyLink);
-    const pKey = normalizePairKey(job.company, job.title);
-    if (seenUrls.has(uKey) || seenPairs.has(pKey)) return false;
-    seenUrls.add(uKey);
-    seenPairs.add(pKey);
-    return true;
+  const fastPortals = verified.filter((p) => {
+    const ats = String(p.ats || '').toLowerCase();
+    return (
+      FAST_ATS.has(ats) ||
+      (ats === 'custom' && String(p.slug || '').toLowerCase() === 'amazon')
+    );
   });
 
-  return { uniqueJobs: prioritizeInternships(uniqueJobs), healthyCompanies };
-};
-
-async function run() {
-  console.log(`[TechUpdates Official Portal Tracker] Starting (${DRY_RUN ? 'DRY RUN' : 'LIVE'})...`);
-  const { uniqueJobs: candidates, healthyCompanies } = await scanAllOfficialPortals();
-  console.log(`Scanned all official portals -> ${candidates.length} genuine India tech roles found (internships first).`);
-
-  if (!MONGO_URI) throw new Error('MONGO_URI is missing.');
-  await mongoose.connect(MONGO_URI);
-
-  if (RESET_ALL && !DRY_RUN) {
-    const allExisting = await Job.find({}).lean();
-    for (const doc of allExisting) {
-      if (doc.telegramMessageId) {
-        await deleteTelegramMessage(TELEGRAM_CHANNEL_ID, doc.telegramMessageId);
-        await sleep(250);
-      }
-    }
-    const delRes = await Job.deleteMany({});
-    console.log(`[Reset Complete] Deleted ${delRes.deletedCount} jobs from MongoDB and Telegram.`);
-  }
-
-  const existingDocs = await Job.find({}).lean();
-  const liveUrlSet = new Set(candidates.map((j) => normalizeUrl(j.applyLink)));
-  const existingUrls = new Set(existingDocs.map((d) => normalizeUrl(d.applyLink)));
-  const existingPairs = new Set(existingDocs.map((d) => normalizePairKey(d.company, d.title)));
-
-  let expiredCount = 0;
-  for (const doc of existingDocs) {
-    let expired = false;
-    if (doc.source === 'tracker') {
-      if (
-        healthyCompanies.has(String(doc.company).toLowerCase()) &&
-        !liveUrlSet.has(normalizeUrl(doc.applyLink))
-      ) {
-        expired = true;
-      }
-    } else {
-      expired = await isManualLinkExpired(doc.applyLink);
-    }
-
-    if (expired) {
-      expiredCount += 1;
-      if (!DRY_RUN) {
-        if (doc.telegramMessageId) {
-          await deleteTelegramMessage(TELEGRAM_CHANNEL_ID, doc.telegramMessageId);
-        }
-        await Job.deleteOne({ _id: doc._id });
-        console.log(`[Expired & Deleted] ${doc.company} — ${doc.title}`);
-      } else {
-        console.log(`[Would Expire] ${doc.company} — ${doc.title}`);
-      }
-    }
-  }
-  console.log(`Expired jobs cleaned: ${expiredCount}`);
-
-  const freshJobs = prioritizeInternships(
-    candidates.filter(
-      (job) =>
-        !existingUrls.has(normalizeUrl(job.applyLink)) &&
-        !existingPairs.has(normalizePairKey(job.company, job.title))
-    )
+  const workdayPortals = pickBatch(
+    verified.filter(
+      (p) =>
+        String(p.ats || '').toLowerCase() === 'workday' &&
+        p.tenant &&
+        p.wd &&
+        p.site
+    ),
+    WORKDAY_BATCH
   );
-  console.log(`New roles not yet on techupdates.me: ${freshJobs.length}`);
+
+  const eightfoldPortals = pickBatch(
+    verified.filter(
+      (p) => String(p.ats || '').toLowerCase() === 'eightfold' && p.api_url
+    ),
+    EIGHTFOLD_BATCH
+  );
+
+  console.log(
+    `[Tracker] ${DRY_RUN ? 'DRY RUN | ' : ''}Fast: ${fastPortals.length} | Workday batch: ${workdayPortals.length} | Eightfold batch: ${eightfoldPortals.length}`
+  );
+
+  const matched = [];
+  const seenInRun = new Set();
+  const stats = { fetchedPortals: 0, failedPortals: 0, rawJobs: 0, rateLimited: 0 };
+
+  const collect = (jobs) => {
+    const safeJobs = Array.isArray(jobs) ? jobs : [];
+    stats.fetchedPortals++;
+    stats.rawJobs += safeJobs.length;
+    for (const j of safeJobs) {
+      if (!j || !j.applyLink || !matchesJobFilter(j)) continue;
+      const urlKey = normalizeUrl(j.applyLink);
+      const key = dedupeKey(j.company, j.title);
+      if (seenInRun.has(urlKey) || seenInRun.has(key)) continue;
+      seenInRun.add(urlKey);
+      seenInRun.add(key);
+      matched.push({ ...j, urlKey, key });
+    }
+  };
+
+  // 1. Fast APIs (concurrency = 6)
+  let idx = 0;
+  const worker = async () => {
+    while (idx < fastPortals.length) {
+      const p = fastPortals[idx++];
+      try {
+        collect(await fetchPortalJobs(p));
+      } catch (err) {
+        stats.failedPortals++;
+        console.warn(`[Fast Fail] ${p.name} (${p.ats}): ${err.message}`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, worker));
+
+  // 2. Slow queue: Workday (sequential, 4.5s gap, abort after 3 consecutive 429s)
+  let wd429 = 0;
+  for (const p of workdayPortals) {
+    await sleep(4500);
+    try {
+      collect(await fetchPortalJobs(p));
+      wd429 = 0;
+    } catch (err) {
+      if (err.status === 429) {
+        stats.rateLimited++;
+        wd429++;
+        console.warn(`[Workday 429] ${p.name}`);
+        if (wd429 >= 3) {
+          console.warn('[Workday] Stopping Workday batch early (3 consecutive 429s).');
+          break;
+        }
+      } else {
+        stats.failedPortals++;
+        wd429 = 0;
+        console.warn(`[Workday Fail] ${p.name}: ${err.message}`);
+      }
+    }
+  }
+
+  // 3. Slow queue: Eightfold (sequential, 5.5s gap)
+  for (const p of eightfoldPortals) {
+    await sleep(5500);
+    try {
+      collect(await fetchPortalJobs(p));
+    } catch (err) {
+      if (err.status === 429) stats.rateLimited++;
+      else stats.failedPortals++;
+      console.warn(`[Eightfold Fail] ${p.name}: ${err.message}`);
+    }
+  }
+
+  matched.sort((a, b) => parsePostedTime(b.postedAt) - parsePostedTime(a.postedAt));
+
+  console.log(
+    `[Tracker] Scanned ${stats.fetchedPortals} OK (${stats.failedPortals} failed, ${stats.rateLimited} rate-limited) | Raw: ${stats.rawJobs} | Matched India Tech Interns: ${matched.length}`
+  );
 
   if (DRY_RUN) {
-    freshJobs.slice(0, 25).forEach((j, idx) => {
+    matched.forEach((j, i) =>
       console.log(
-        `${idx + 1}. [${isInternshipRole(j) ? 'INTERN' : 'FULL-TIME'}] [${j.company}] ${j.title} — ${j.location}`
-      );
-    });
-    await mongoose.disconnect();
+        `${String(i + 1).padStart(2, ' ')}. [${j.company}] ${j.title} — ${j.location}\n    ${j.applyLink}`
+      )
+    );
     return;
   }
 
-  const toPublish = freshJobs.slice(0, MAX_POSTS_PER_RUN);
-  let publishedCount = 0;
-
-  for (const job of toPublish) {
-    try {
-      const saved = await Job.create({
-        company: job.company,
-        title: job.title,
-        location: job.location,
-        content: job.content,
-        applyLink: job.applyLink,
-        source: 'tracker'
-      });
-
-      const msgId = await publishJobToTelegram(saved.toObject(), TELEGRAM_CHANNEL_ID);
-      if (msgId) {
-        await Job.updateOne({ _id: saved._id }, { $set: { telegramMessageId: msgId } });
-      }
-
-      publishedCount += 1;
-      console.log(`[Published ${publishedCount}/${toPublish.length}] ${job.company} — ${job.title}`);
-      await sleep(1500);
-    } catch (err) {
-      console.error(`[Failed] ${job.company} — ${job.title}: ${err.message}`);
-    }
+  if (!process.env.MONGO_URI) {
+    throw new Error('MONGO_URI is not set.');
   }
 
-  await mongoose.disconnect();
-  console.log(`Done! Published: ${publishedCount} | Expired & Removed: ${expiredCount}`);
-}
+  await mongoose.connect(process.env.MONGO_URI);
+  let posted = 0;
 
-run().catch(async (err) => {
-  console.error('Tracker fatal error:', err);
-  if (mongoose.connection.readyState === 1) await mongoose.disconnect();
+  try {
+    const existing = await Job.find({}, { applyLink: 1, company: 1, title: 1 }).lean();
+    const existingUrls = new Set(existing.map((x) => normalizeUrl(x.applyLink)));
+    const existingKeys = new Set(existing.map((x) => dedupeKey(x.company, x.title)));
+
+    const fresh = matched.filter(
+      (j) => !existingUrls.has(j.urlKey) && !existingKeys.has(j.key)
+    );
+    console.log(
+      `[Tracker] New unseen jobs: ${fresh.length} (posting up to ${MAX_POSTS_PER_RUN})`
+    );
+
+    for (const j of fresh.slice(0, MAX_POSTS_PER_RUN)) {
+      try {
+        const doc = await Job.create({
+          title: j.title.trim(),
+          company: j.company.trim(),
+          location: (j.location || 'India / Remote').trim(),
+          content: buildContent(j),
+          applyLink: j.applyLink.trim(),
+          logoUrl: '',
+          companyImage: '',
+          source: 'tracker',
+          telegramMessageId: null
+        });
+
+        const msgId = await publishJobToTelegram(
+          doc.toObject(),
+          process.env.TELEGRAM_CHANNEL_ID
+        );
+        const numericMsgId =
+          msgId != null && Number.isFinite(Number(msgId)) ? Number(msgId) : null;
+
+        if (numericMsgId) {
+          doc.telegramMessageId = numericMsgId;
+          await doc.save();
+        }
+
+        posted++;
+        console.log(
+          `[Posted ${posted}] ${j.company} — ${j.title}${numericMsgId ? ` (TG #${numericMsgId})` : ''}`
+        );
+        await sleep(1200);
+      } catch (err) {
+        console.error(`[Post Fail] ${j.company} — ${j.title}: ${err.message}`);
+      }
+    }
+  } finally {
+    await mongoose.disconnect();
+  }
+
+  console.log(`[Tracker] Done. Saved & posted: ${posted}`);
+};
+
+run().catch((err) => {
+  console.error('[Tracker] Fatal:', err);
   process.exit(1);
 });

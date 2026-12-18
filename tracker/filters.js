@@ -1,177 +1,64 @@
-const INDIA_LOCATION_REGEX =
-  /\b(india|bengaluru|bangalore|hyderabad|pune|mumbai|delhi|new\s*delhi|ncr|gurugram|gurgaon|noida|chennai|kolkata|ahmedabad|kochi|coimbatore|jaipur|chandigarh|mohali|indore|thiruvananthapuram|trivandrum|visakhapatnam|bhubaneswar|mysuru|mysore|nagpur|surat|vadodara|sanand|remote\s*[-–/,]?\s*india|india\s*[-–/,]?\s*remote|pan[\s-]?india)\b/i;
+const INTERN_RX = /\b(intern|internship|interns|co-?op)\b/i;
 
-const INTERNSHIP_ROLE_REGEX =
-  /\b(intern|internship|co-?op|trainee|apprentice)\b/i;
+const INDIA_RX =
+  /\b(india|bengaluru|bangalore|hyderabad|pune|mumbai|chennai|noida|gurgaon|gurugram|delhi|ncr|kolkata|ahmedabad|kochi|cochin|indore|jaipur|chandigarh|trivandrum|thiruvananthapuram|coimbatore|nagpur|mysore|mysuru|visakhapatnam|vizag|mohali|bhopal|lucknow|bhubaneswar|surat|vadodara|mangalore|mangaluru|thane|navi mumbai|secunderabad|madhapur|hitech city|whitefield|blr|hyd)\b/i;
 
-const SENIOR_OR_EXP_BLOCK_REGEX =
-  /\b(senior|sr\.?|snr\.?|staff|principal|lead|manager|director|vp|vice\s*president|head\s*of|architect|distinguished|fellow|chief|executive|partner|sde[\s-]?(?:2|3|4|ii|iii|iv)|swe[\s-]?(?:2|3|4|ii|iii|iv)|engineer[\s-]?(?:2|3|4|ii|iii|iv)|level\s*(?:4|5|6|7)|l[4-8]\b|\biii\b|\biv\b|\bv\b|[1-9]\+?\s*(?:\+\s*)?(?:years?|yrs?)(?:\s+of)?(?:\s+(?:non-internship\s+)?(?:professional|relevant|prior|work|software|engineering|industry))?\s+experience)\b/i;
-
-const SPAM_COMPANY_BLOCK_REGEX =
-  /\b(outlier|remotasks|dataannotation|mercor|crossover|mindrift|telus\s*international\s*ai|appen|clickworker|lionbridge|staffing|recruiting\s*agency|manpower|randstad|adecco|kelly\s*services|teamlease|quess|internshala\s*trainings|codsoft|bharat\s*intern|prodigy\s*infotech|oasis\s*infobyte|octanet|cognifyz|technohacks|codesoft|letsgrowmore|sparks\s*foundation)\b/i;
-
-const SKILLS_LIST = [
-  'Python', 'Java', 'C++', 'JavaScript', 'TypeScript', 'Go', 'Rust', 'SQL',
-  'React', 'Node.js', 'Next.js', 'Express', 'MongoDB', 'PostgreSQL', 'MySQL',
-  'AWS', 'Azure', 'GCP', 'Docker', 'Kubernetes', 'Linux', 'Git',
-  'Machine Learning', 'Deep Learning', 'PyTorch', 'TensorFlow', 'LLM',
-  'Data Structures', 'Algorithms', 'REST API', 'GraphQL', 'CI/CD', 'Selenium',
-  'Figma', 'UI/UX', 'Product Design', 'Excel', 'Tableau', 'Power BI'
-];
-
-const decodeHtmlEntities = (str = '') =>
-  String(str)
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
-
-const htmlToCleanText = (html = '') =>
-  decodeHtmlEntities(html)
-    .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<li[^>]*>/gi, '\n• ')
-    .replace(/<\/(p|div|h1|h2|h3|h4|h5|h6|li|tr|section)>/gi, '\n')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .split(/\r?\n/)
-    .map((line) => line.replace(/^[\s.,;:•\-*]+/, '').replace(/\s+/g, ' ').trim())
-    .filter(Boolean)
-    .join('\n')
-    .slice(0, 4500)
+// Strip hiring-org labels (e.g. Amazon's ", Amazon University Talent Acquisition") before block-list check
+const stripRecruitingTag = (title) =>
+  title
+    .replace(
+      /\b(?:amazon\s+)?(?:university\s+(?:talent\s+acquisition|recruiting)|campus\s+recruiting)\b/gi,
+      ' '
+    )
+    .replace(/\s+/g, ' ')
     .trim();
 
-const extractMentionedBatches = (text = '') => {
-  const matches = String(text || '').match(/\b(202[0-9]|203[0-5])\b/g) || [];
-  return [...new Set(matches)].sort();
+// Rejected regardless of other keywords
+const ALWAYS_BLOCK_RX =
+  /\b(product marketing|social media|copywriter|content writer|content creator|graphic design|interior design|fashion design|video editor|animator|recruiter|recruiting|talent acquisition|human resources|university relations|campus recruiter|customer support|customer success|technical support|call center|bpo|data entry|supply chain|logistics|procurement|warehouse|accounting|accountant|audit|tax|paralegal|legal counsel|attorney|clinical|nursing|medical|pharmac\w*|wet lab|biotech|mechanical|civil|chemical|structural|industrial|hvac|administrative|executive assistant|office manager|sales intern|sales engineer\w*|pre-?sales|business development)\b/i;
+
+// Core engineering / tech titles (passes even if team name contains e.g. "Finance Platform" or "Legal Tech")
+const CORE_TECH_RX =
+  /\b(software\s+(?:engineer\w*|eng\b|engg\b|develop\w*|dev\b|test\w*|qa\b|quality|security|systems?|platform|application|program\w*|intern\w*|analyst\w*)|intern(?:ship)?\s*[-–—:,/()]+\s*software|sde|swe|sdet|developer|programmer|backend|back-end|frontend|front-end|full[\s-]?stack|web dev|mobile dev|android|ios|devops|devsecops|mlops|sre|site reliability|qa|quality assurance|quality engineer\w*|test engineer\w*|software testing|automation engineer\w*|cloud engineer\w*|infrastructure engineer\w*|platform engineer\w*|systems? engineer\w*|network engineer\w*|security engineer\w*|cyber\s?security|information security|appsec|infosec|application security|embedded|firmware|application engineer\w*|integration engineer\w*|implementation engineer\w*|product solutions?|solutions? engineer\w*|technical product|product engineering|product engineer\w*|devrel|developer relations|forward deployed|member of technical staff|mts|computer science|information technology)\b/i;
+
+// Broader tech / product titles that also need the non-tech guard check
+const GENERIC_TECH_RX =
+  /\b((?:technical|technology|tech|engineering|it|product|product\s+management|product\s+manager|associate\s+product|technology\s+analyst|tech\s+analyst|tpm)(?:\s+(?:summer|winter|spring|fall|20\d{2}))*\s+intern(?:ship)?|intern(?:ship)?\s*[-–—:,/()]+\s*(?:technical|technology|tech|engineering|it|product))\b/i;
+
+const GENERIC_GUARD_BLOCK_RX =
+  /\b(sales|bdr|sdr|marketing|finance|financial|legal|hr|payroll|operations|risk|compliance|policy|brand|communications|events?|community|design|ux|ui|consulting|consultant|strategy|market research|manufacturing|electrical|analog|lab|merchandising|retail|content)\b/i;
+
+const AI_DATA_RX =
+  /\b(ai\s*\/\s*ml|aiml|ai\s+intern|ml\s+intern|ai\s+engineer\w*|artificial intelligence|machine learning|ml\s+engineer\w*|genai|gen ai|llm|deep learning|nlp|computer vision|data engineer\w*|data science|data scientist)\b/i;
+
+const normalizeTitle = (title) =>
+  String(title || '')
+    .replace(/_/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const isIndiaLocation = (locationStr) => {
+  const loc = String(locationStr || '');
+  if (!loc) return false;
+  return INDIA_RX.test(loc);
 };
 
-const extractPursuingInfo = (text = '') => {
-  const clean = String(text || '');
-  const match = clean.match(
-    /([^.\n]{0,80}\b(?:currently\s+pursuing|pursuing\s+(?:a\s+)?(?:bachelor|master|b\.?tech|b\.?e\.?|m\.?tech|mca|degree)|enrolled\s+in\s+(?:a\s+)?(?:degree|bachelor|master|university|college)|student\s+enrolled)\b[^.\n]{0,90})/i
-  );
-  return match ? match[1].replace(/^[\s.,;:•\-*]+/, '').trim() : null;
+const isTechInternTitle = (title) => {
+  const t = normalizeTitle(title);
+  if (!t) return false;
+  if (!INTERN_RX.test(t)) return false;
+  if (ALWAYS_BLOCK_RX.test(stripRecruitingTag(t))) return false;
+
+  const includeAiData = process.env.INCLUDE_AI_DATA !== 'false';
+  if (CORE_TECH_RX.test(t)) return true;
+  if (includeAiData && AI_DATA_RX.test(t)) return true;
+  if (GENERIC_TECH_RX.test(t) && !GENERIC_GUARD_BLOCK_RX.test(t)) return true;
+
+  return false;
 };
 
-const getEligibilitySummary = (text = '') => {
-  const batches = extractMentionedBatches(text);
-  if (batches.length > 0) {
-    return { type: 'batches', value: batches.join(', ') };
-  }
-  const pursuing = extractPursuingInfo(text);
-  if (pursuing) {
-    return { type: 'pursuing', value: pursuing };
-  }
-  return null;
+const matchesJobFilter = (job) => {
+  return isTechInternTitle(job.title) && isIndiaLocation(job.location);
 };
 
-const isInternshipOpportunity = (title = '', descriptionText = '') =>
-  INTERNSHIP_ROLE_REGEX.test(String(title || '')) ||
-  /\b(internship|summer\s*intern|winter\s*intern|intern\s*role|intern\s*position)\b/i.test(
-    String(descriptionText || '').slice(0, 600)
-  );
-
-const isGenuineTechEntryRole = ({ company, title, location, applyLink, descriptionText = '' }) => {
-  const c = String(company || '').trim();
-  const t = String(title || '').trim();
-  const loc = String(location || '').trim();
-  const url = String(applyLink || '').trim();
-  const combined = `${t} ${descriptionText}`;
-
-  if (!c || !t || !loc || !/^https?:\/\//i.test(url)) return false;
-  if (SPAM_COMPANY_BLOCK_REGEX.test(c)) return false;
-  if (!INDIA_LOCATION_REGEX.test(loc)) return false;
-  if (!isInternshipOpportunity(t, descriptionText)) return false;
-  if (SENIOR_OR_EXP_BLOCK_REGEX.test(combined)) return false;
-
-  return true;
-};
-
-const extractCompensation = (text = '') => {
-  const clean = String(text || '');
-  const stipendMatch = clean.match(
-    /(?:₹|rs\.?|inr|\$)\s*[\d,]+(?:\.\d+)?(?:\s*(?:k|lpa))?(?:\s*[-–to]+\s*(?:₹|rs\.?|inr|\$)?\s*[\d,]+(?:\.\d+)?(?:\s*(?:k|lpa))?)?\s*(?:\/?\s*(?:month|mo|pm|per\s*month|hour|hr)|lpa)?/i
-  );
-  const ctcMatch = clean.match(
-    /(?:₹|rs\.?|inr)?\s*\d+(?:\.\d+)?(?:\s*[-–to]+\s*\d+(?:\.\d+)?)?\s*lpa/i
-  );
-
-  return {
-    stipend: stipendMatch ? stipendMatch[0].trim() : null,
-    ctc: ctcMatch ? ctcMatch[0].trim() : null
-  };
-};
-
-const extractSkills = (text = '') => {
-  const lower = String(text || '').toLowerCase();
-  const found = [];
-  for (const skill of SKILLS_LIST) {
-    const escaped = skill.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const rx = new RegExp(`(?:^|[^a-z0-9])${escaped}(?:$|[^a-z0-9])`, 'i');
-    if (rx.test(lower)) found.push(skill);
-    if (found.length >= 6) break;
-  }
-  return found;
-};
-
-const buildCleanContent = ({ company, title, location, descriptionText }) => {
-  const rawLines = String(descriptionText || '')
-    .split(/\r?\n/)
-    .map((l) => l.replace(/^[\s.,;:•\-*]+/, '').trim())
-    .filter(
-      (l) =>
-        l.length > 25 &&
-        !/official\s+.*\s+career\s+portal\s+opening|equal\s*opportunity|accommodation|eeo|privacy\s*policy|cookie/i.test(
-          l
-        )
-    );
-
-  const overview =
-    rawLines.find((l) => l.length > 55 && l.length < 360) ||
-    `${title} internship opportunity at ${company} (${location}).`;
-
-  const bullets = rawLines
-    .filter((l) => l !== overview && l.length > 20 && l.length < 210)
-    .slice(0, 4);
-
-  const eligibility = getEligibilitySummary(`${title} ${descriptionText}`);
-  const skills = extractSkills(`${title} ${descriptionText}`);
-  const { stipend, ctc } = extractCompensation(descriptionText);
-
-  const sections = [];
-  sections.push(`Job Description\n${overview}`);
-
-  if (bullets.length) {
-    sections.push(`Key Responsibilities\n${bullets.map((b) => `• ${b}`).join('\n')}`);
-  }
-
-  const reqLines = [`Opportunity Type: Internship`];
-  if (eligibility) {
-    reqLines.push(
-      eligibility.type === 'batches'
-        ? `Eligible Batches: ${eligibility.value}`
-        : `Eligibility: ${eligibility.value}`
-    );
-  }
-  if (stipend) reqLines.push(`Stipend: ${stipend}`);
-  if (ctc) reqLines.push(`CTC / PPO Info: ${ctc}`);
-  if (skills.length) reqLines.push(`Skills: ${skills.join(', ')}`);
-
-  sections.push(`Requirements\n${reqLines.join('\n')}`);
-
-  return sections.join('\n\n');
-};
-
-module.exports = {
-  htmlToCleanText,
-  isInternshipOpportunity,
-  isGenuineTechEntryRole,
-  extractCompensation,
-  extractMentionedBatches,
-  getEligibilitySummary,
-  buildCleanContent
-};
+module.exports = { isIndiaLocation, isTechInternTitle, matchesJobFilter };
