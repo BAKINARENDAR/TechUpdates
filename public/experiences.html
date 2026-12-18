@@ -10,21 +10,162 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css?v=8" />
+  <link rel="stylesheet" href="/css/style.css?v=12" />
   <script src="/js/theme.js?v=1"></script>
   <style>
-    .hub-wrap { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
-    .hub-hero { margin-bottom: 22px; }
-    .hub-hero h1 { font-size: 1.9rem; font-weight: 900; color: var(--dark); margin: 0 0 8px; }
-    .hub-hero p { color: var(--muted); font-size: 0.98rem; margin: 0; line-height: 1.6; }
-    .hub-search-bar { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px; margin-bottom: 22px; }
-    .hub-search-bar input { width: 100%; border: 1px solid var(--border); background: var(--bg); color: var(--dark); border-radius: 999px; padding: 10px 16px; font-size: 0.94rem; outline: none; }
-    .comp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
-    .comp-card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; text-decoration: none; color: inherit; display: flex; flex-direction: column; justify-content: space-between; transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease; }
-    .comp-card:hover { transform: translateY(-2px); border-color: var(--blue); box-shadow: var(--shadow-md); }
-    .comp-card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-    .comp-card-logo { width: 40px; height: 40px; border-radius: 9px; border: 1px solid var(--border); object-fit: contain; padding: 4px; background: #ffffff; }
-    .comp-count-pill { display: inline-block; font-size: 0.78rem; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: rgba(21, 128, 61, 0.14); color: #16a34a; margin-top: 8px; }
+    .hub-q-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .hub-q-search {
+      width: 100%;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--dark);
+      font-family: inherit;
+      font-size: 0.88rem;
+      outline: none;
+    }
+    .hub-q-search:focus {
+      border-color: var(--blue);
+    }
+    .hub-pill-row {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .hub-filter-pill {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 5px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+    .hub-filter-pill.active,
+    .hub-filter-pill:hover {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+    .exp-archive-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+    }
+    .exp-archive-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-right: 2px;
+    }
+    .exp-archive-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--blue);
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+    .exp-archive-pill:hover {
+      border-color: var(--blue);
+      background: var(--chip-bg);
+    }
+    .hub-q-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    .hub-q-row {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      transition: border-color 0.16s ease;
+    }
+    .hub-q-row:hover {
+      border-color: var(--blue);
+    }
+    .hub-q-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--dark);
+      line-height: 1.35;
+      display: block;
+    }
+    .hub-q-title:hover {
+      color: var(--blue);
+    }
+    .hub-q-badges {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 6px;
+    }
+    .hub-q-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      color: var(--text);
+    }
+    .hub-q-tag.src { background: rgba(29, 91, 167, 0.14); color: var(--blue); }
+    .hub-q-tag.selected { background: rgba(21, 128, 61, 0.14); color: #16a34a; }
+    .hub-q-tag.rejected { background: rgba(220, 38, 38, 0.14); color: #ef4444; }
+    .hub-q-tag.pending { background: rgba(217, 119, 6, 0.15); color: #d97706; }
+    .exp-row-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-read-blue {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--blue);
+      color: #ffffff !important;
+      font-size: 0.82rem;
+      font-weight: 700;
+      white-space: nowrap;
+      transition: opacity 0.15s ease, transform 0.15s ease;
+    }
+    .btn-read-blue:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
   </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
 </head>
@@ -42,6 +183,12 @@
         </div>
       </div>
       <div class="nav-right">
+        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="nav-icon-btn" title="WhatsApp Job Alerts" aria-label="WhatsApp Job Alerts">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+        </a>
         <a href="/signin" class="nav-signin-pill">Sign in</a>
         <div class="tu-menu-wrap">
           <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
@@ -51,6 +198,7 @@
             <a href="/blog">Blog &amp; Guide</a>
             <a href="/about.html">About</a>
             <a href="/contact.html">Contact us</a>
+            <a href="/privacy.html">Privacy policy</a>
             <div class="tu-menu-divider"></div>
             <button type="button" data-theme-toggle class="tu-menu-action"><span data-theme-icon></span><span data-theme-label>Switch theme</span></button>
           </div>
@@ -59,18 +207,49 @@
     </div>
   </nav>
 
-  <main class="hub-wrap">
-    <div class="hub-hero">
-      <h1>Company-Wise Interview Experiences</h1>
-      <p>Curated real candidate interview stories gathered from GeeksforGeeks, LeetCode Discuss, Medium, and LinkedIn—grouped by company.</p>
-    </div>
+  <header class="feed-hero">
+    <h1>Company-wise <span>interview experiences</span></h1>
+    <p class="feed-hero-sub">
+      Curated real candidate interview stories gathered from GeeksforGeeks, LeetCode Discuss, Medium, and LinkedIn—organized by company.
+    </p>
+  </header>
 
-    <div class="hub-search-bar">
-      <input type="text" id="expCompanySearch" placeholder="Search company (e.g., Juspay, Amazon, Google, TCS, Infosys)..." />
+  <section class="filter-bar-shell" aria-label="Interview Experiences Search">
+    <div class="filter-row-main">
+      <div class="feed-search-inline">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted); flex-shrink:0;">
+          <circle cx="11" cy="11" r="8"/>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="expCompanySearch" placeholder="Search company (e.g., Juspay, Amazon, Google, TCS, Infosys)..." autocomplete="off" />
+      </div>
     </div>
+    <div class="feed-meta-strip">
+      <span id="expStatusCount">Loading companies...</span>
+      <a href="/oa" class="inline-arrow-link">
+        <span>Explore OA Questions</span>
+        <svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="5" y1="12" x2="19" y2="12"/>
+          <polyline points="12 5 19 12 12 19"/>
+        </svg>
+      </a>
+    </div>
+  </section>
 
-    <div id="expPublicGrid" class="comp-grid">
-      <!-- SSR_EXP_START --><!-- SSR_EXP_END -->
+  <main class="feed-container">
+    <div class="jobs-split-layout">
+      <!-- Left column: scrollable company cards -->
+      <div id="expPublicGrid" class="jobs-feed-list">
+        <!-- SSR_EXP_START --><!-- SSR_EXP_END -->
+      </div>
+
+      <!-- Right column: sticky interview experiences panel -->
+      <aside id="expDetailPane" class="job-detail-pane" aria-live="polite">
+        <div class="job-detail-placeholder">
+          <strong>Select a company on the left</strong>
+          <span>Click any company card to read curated interview experiences here.</span>
+        </div>
+      </aside>
     </div>
   </main>
 
@@ -96,7 +275,7 @@
   </nav>
 
   <!-- EXP_INITIAL_DATA -->
-  <script src="/js/experiences.js?v=4"></script>
+  <script src="/js/experiences.js?v=5"></script>
   <script src="/js/footer.js?v=2"></script>
 </body>
 </html>

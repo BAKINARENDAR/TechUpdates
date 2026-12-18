@@ -5,7 +5,9 @@
   const sidebarBackdrop = document.getElementById('sidebarBackdrop');
   const dynamicSidebarNav = document.getElementById('dynamicSidebarNav');
 
+  const prepSplitWrap = document.getElementById('prepSplitWrap');
   const prepGrid = document.getElementById('prepGrid');
+  const prepDetailPane = document.getElementById('prepDetailPane');
   const prepHeading = document.getElementById('prepHeading');
   const prepSubtitle = document.getElementById('prepSubtitle');
   const hubSheetCount = document.getElementById('hubSheetCount');
@@ -20,40 +22,35 @@
     : null;
 
   let directSheetWrap = document.getElementById('directSheetWrap');
-  if (!directSheetWrap && prepGrid && prepGrid.parentNode) {
+  if (!directSheetWrap && prepSplitWrap && prepSplitWrap.parentNode) {
     directSheetWrap = document.createElement('div');
     directSheetWrap.id = 'directSheetWrap';
     directSheetWrap.style.display = 'none';
-    prepGrid.parentNode.insertBefore(directSheetWrap, prepGrid.nextSibling);
+    prepSplitWrap.parentNode.insertBefore(directSheetWrap, prepSplitWrap.nextSibling);
   }
 
   if (!document.getElementById('qaGuideDynamicStyles')) {
     const styleEl = document.createElement('style');
     styleEl.id = 'qaGuideDynamicStyles';
     styleEl.textContent = `
-      .guide-card { line-height: 1.75; color: #1f2937; }
-      .guide-card h2 { font-size: 1.32rem; font-weight: 800; color: #0f172a; margin: 28px 0 12px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
+      .guide-card h2 { font-size: 1.28rem; font-weight: 800; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
       .guide-card h2:first-child { margin-top: 0; }
-      .guide-card h3.qa-question { font-size: 1.08rem; font-weight: 800; color: #0f172a; margin: 24px 0 10px; }
-      .guide-card h4.qa-subhead { font-size: 0.98rem; font-weight: 700; color: #1e293b; margin: 16px 0 6px; }
-      .guide-card p { margin: 0 0 14px; }
-      .guide-card ul, .guide-card ol { margin: 8px 0 16px 22px; }
+      .guide-card h3.qa-question { font-size: 1.05rem; font-weight: 800; margin: 22px 0 8px; }
+      .guide-card h4.qa-subhead { font-size: 0.96rem; font-weight: 700; margin: 14px 0 6px; }
+      .guide-card p { margin: 0 0 12px; }
+      .guide-card ul, .guide-card ol { margin: 8px 0 14px 22px; }
       .guide-card li { margin-bottom: 6px; }
-      .guide-card figure.qa-diagram { margin: 22px 0; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; text-align: center; }
+      .guide-card figure.qa-diagram { margin: 20px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; text-align: center; }
       .guide-card figure.qa-diagram img { max-width: 100%; height: auto; border-radius: 6px; display: inline-block; }
-      .guide-card .qa-example-box { margin: 12px 0 16px; padding: 12px 15px; background: #f8fafc; border-left: 3px solid #1d5ba7; border-radius: 0 8px 8px 0; }
-      .guide-card .qa-table-wrap { width: 100%; overflow-x: auto; margin: 18px 0; border-radius: 10px; border: 1px solid #cbd5e1; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
-      .guide-card .qa-table { width: 100%; border-collapse: collapse; font-size: 0.93rem; text-align: left; background: #ffffff; }
+      .guide-card .qa-example-box { margin: 12px 0 16px; padding: 12px 15px; border-left: 3px solid var(--blue); border-radius: 0 8px 8px 0; }
+      .guide-card .qa-table-wrap { width: 100%; overflow-x: auto; margin: 16px 0; border-radius: 10px; border: 1px solid var(--border); }
+      .guide-card .qa-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; text-align: left; }
       .guide-card .qa-table thead { background: #0f172a; color: #ffffff; }
-      .guide-card .qa-table th { padding: 11px 14px; font-weight: 700; border-right: 1px solid #334155; }
+      .guide-card .qa-table th { padding: 10px 12px; font-weight: 700; border-right: 1px solid #334155; }
       .guide-card .qa-table th:last-child { border-right: none; }
-      .guide-card .qa-table td { padding: 10px 14px; border-bottom: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0; vertical-align: top; }
+      .guide-card .qa-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); vertical-align: top; }
       .guide-card .qa-table td:last-child { border-right: none; }
-      .guide-card .qa-table tbody tr:nth-child(even) { background: #f8fafc; }
       .guide-card .qa-table tbody tr:last-child td { border-bottom: none; }
-      .guide-card pre { background: #0f172a; color: #f8fafc; padding: 14px 16px; border-radius: 8px; overflow-x: auto; margin: 14px 0; font-size: 0.88rem; }
-      .guide-card code { background: #f1f5f9; color: #0f172a; padding: 2px 5px; border-radius: 4px; font-size: 0.9em; }
-      .guide-card pre code { background: transparent; color: inherit; padding: 0; }
     `;
     document.head.appendChild(styleEl);
   }
@@ -63,18 +60,24 @@
   const SITE_ORIGIN = 'https://techupdates.me';
   const PAGE_SIZE = 20;
 
+  const ARROW_RIGHT_SVG = `<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
+
   let categories = [];
   let allItems = [];
   const fullSheetCache = new Map();
   let renderSeq = 0;
+  let paneSeq = 0;
+  let selectedSlug = null;
+  let mobileSheetOpen = false;
 
   const params = new URLSearchParams(window.location.search);
   let activeCategory = params.get('category') || 'company-dsa';
 
-  const isMobile = () => window.innerWidth <= 920;
+  const isMobileSidebar = () => window.innerWidth <= 920;
+  const isMobileSplit = () => window.innerWidth <= 960;
 
   const toggleSidebar = (forceOpen = null) => {
-    if (isMobile()) {
+    if (isMobileSidebar()) {
       const open = forceOpen !== null ? forceOpen : !prepApp.classList.contains('mobile-open');
       prepApp.classList.toggle('mobile-open', open);
     } else {
@@ -86,6 +89,21 @@
   if (closeSidebarBtn) closeSidebarBtn.addEventListener('click', () => toggleSidebar(false));
   if (openSidebarBtn) openSidebarBtn.addEventListener('click', () => toggleSidebar(true));
   if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', () => toggleSidebar(false));
+
+  const setMobileSheetState = (open) => {
+    mobileSheetOpen = Boolean(open && isMobileSplit());
+    if (prepDetailPane) {
+      prepDetailPane.classList.toggle('mobile-sheet-open', mobileSheetOpen);
+    }
+    document.body.classList.toggle('job-sheet-open', mobileSheetOpen);
+  };
+
+  const closeMobileSheet = (updateUrl = true) => {
+    setMobileSheetState(false);
+    if (updateUrl && window.location.hash.startsWith('#prep-')) {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  };
 
   const escapeHtml = (str) =>
     String(str || '')
@@ -101,14 +119,14 @@
   };
 
   const LEETCODE_SVG = `
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path d="M13.483 0a1.374 1.374 0 0 0-.961.438L7.116 6.226l-3.854 4.126a5.266 5.266 0 0 0-1.209 2.104 5.35 5.35 0 0 0-.125.513 5.527 5.527 0 0 0 .062 2.362 5.83 5.83 0 0 0 .349 1.017 5.938 5.938 0 0 0 1.271 1.818l4.277 4.193.039.038c2.248 2.165 5.852 2.133 8.063-.074l2.396-2.392c.54-.54.54-1.414.003-1.955a1.378 1.378 0 0 0-1.951-.003l-2.396 2.392a3.021 3.021 0 0 1-4.205.038l-.02-.019-4.276-4.193c-.652-.64-.972-1.469-.948-2.263a2.68 2.68 0 0 1 .066-.523 2.545 2.545 0 0 1 .619-1.164L9.13 8.114c1.058-1.134 3.204-1.27 4.43-.278l3.501 2.831c.593.48 1.461.387 1.94-.207a1.384 1.384 0 0 0-.207-1.943l-3.5-2.831c-.8-.647-1.766-1.045-2.774-1.202l2.015-2.158A1.384 1.384 0 0 0 13.483 0z" fill="#FFA116"/>
       <path d="M10.172 13.09a1.26 1.26 0 0 0 0 2.52h8.625a1.26 1.26 0 0 0 0-2.52h-8.625z" fill="#1F2937"/>
     </svg>
   `;
 
   const EXTERNAL_SVG = `
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1d5ba7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1d5ba7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
       <polyline points="15 3 21 3 21 9"></polyline>
       <line x1="10" y1="14" x2="21" y2="3"></line>
@@ -137,7 +155,6 @@
 
   const applyCategorySeo = (catObj) => {
     const isAll = activeCategory === 'all' || !catObj;
-
     const canonical = isAll
       ? `${SITE_ORIGIN}/prep?category=all`
       : catObj.seoCanonical ||
@@ -250,11 +267,6 @@
     return t.startsWith('|') && t.endsWith('|') && t.length > 2;
   };
 
-  const isPipeDividerLine = (line) => {
-    const t = String(line || '').trim();
-    return /^\|[\s:|-]+\|$/.test(t) && t.includes('-');
-  };
-
   const isStructuralLine = (line) => {
     if (!line) return true;
     if (/^__(?:CODEBLOCK|IMGBLOCK)_\d+__$/.test(line)) return true;
@@ -305,7 +317,7 @@
         .replace(/\*([^*]+)\*/g, '<em>$1</em>')
         .replace(
           /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-          '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:#1d5ba7; text-decoration:underline;">$1</a>'
+          '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--blue); text-decoration:underline;">$1</a>'
         );
 
     const rawLines = safe.split(/\r?\n/);
@@ -346,8 +358,6 @@
       const parsed = tableRows.map((r) =>
         r.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
       );
-
-      // Remove any separator rows (even if a multi-page PDF table repeated its separator)
       const nonDividerRows = parsed.filter(
         (row) => !row.every((c) => /^:?-{2,}:?$/.test(c) || c === '')
       );
@@ -355,32 +365,21 @@
         tableRows = [];
         return;
       }
-
       const colCount = Math.max(...nonDividerRows.map((r) => r.length));
       const normalized = nonDividerRows.map((r) => {
         const copy = r.slice();
         while (copy.length < colCount) copy.push('');
         return copy;
       });
-
       const headCells = normalized[0];
       const bodyRows = normalized.slice(1);
-
       let tbl = '<div class="qa-table-wrap"><table class="qa-table">';
-      tbl +=
-        '<thead><tr>' +
-        headCells.map((c) => `<th>${formatInline(c)}</th>`).join('') +
-        '</tr></thead>';
+      tbl += '<thead><tr>' + headCells.map((c) => `<th>${formatInline(c)}</th>`).join('') + '</tr></thead>';
       if (bodyRows.length) {
         tbl +=
           '<tbody>' +
           bodyRows
-            .map(
-              (row) =>
-                '<tr>' +
-                row.map((c) => `<td>${formatInline(c)}</td>`).join('') +
-                '</tr>'
-            )
+            .map((row) => '<tr>' + row.map((c) => `<td>${formatInline(c)}</td>`).join('') + '</tr>')
             .join('') +
           '</tbody>';
       }
@@ -391,49 +390,21 @@
 
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-
       if (!line) {
-        // Keep collecting rows into the SAME table if blank lines appear between pipe rows
         if (tableRows.length) {
           let nextNonEmpty = i + 1;
-          while (nextNonEmpty < lines.length && !lines[nextNonEmpty]) {
-            nextNonEmpty += 1;
-          }
-          if (nextNonEmpty < lines.length && isPipeTableLine(lines[nextNonEmpty])) {
-            continue;
-          }
+          while (nextNonEmpty < lines.length && !lines[nextNonEmpty]) nextNonEmpty += 1;
+          if (nextNonEmpty < lines.length && isPipeTableLine(lines[nextNonEmpty])) continue;
         }
         closeLists();
         flushTable();
         continue;
       }
-
       if (isPipeTableLine(line)) {
         closeLists();
         tableRows.push(line);
         continue;
       }
-
-      // Handle inline "Col A | Col B" rows (without outer pipes) when followed by "---|---"
-      if (
-        !tableRows.length &&
-        line.includes('|') &&
-        i + 1 < lines.length &&
-        /^[\s:|-]+$/.test(lines[i + 1]) &&
-        lines[i + 1].includes('|') &&
-        lines[i + 1].includes('-')
-      ) {
-        closeLists();
-        tableRows.push(`| ${line} |`);
-        tableRows.push(`| ${lines[i + 1]} |`);
-        i += 1;
-        while (i + 1 < lines.length && lines[i + 1].includes('|')) {
-          i += 1;
-          tableRows.push(`| ${lines[i]} |`);
-        }
-        continue;
-      }
-
       flushTable();
 
       if (/^__(?:CODEBLOCK|IMGBLOCK)_\d+__$/.test(line)) {
@@ -441,7 +412,7 @@
         out.push(line);
       } else if (/^---+$/.test(line)) {
         closeLists();
-        out.push('<hr style="border:0; border-top:1px solid #e2e8f0; margin:20px 0;" />');
+        out.push('<hr style="border:0; border-top:1px solid var(--border); margin:20px 0;" />');
       } else if (line.startsWith('#### ')) {
         closeLists();
         out.push(`<h4 class="qa-subhead">${formatInline(line.slice(5))}</h4>`);
@@ -477,10 +448,6 @@
         closeLists();
         const exBody = line.replace(/^Example\s*[:\-]\s+/i, '');
         out.push(`<div class="qa-example-box"><strong>Example:</strong> ${formatInline(exBody)}</div>`);
-      } else if (/^Example\s+[A-Z]/.test(line)) {
-        closeLists();
-        const exBody = line.replace(/^Example\s+/, '');
-        out.push(`<div class="qa-example-box"><strong>Example:</strong> ${formatInline(exBody)}</div>`);
       } else if (line.startsWith('&gt; ')) {
         closeLists();
         out.push(`<blockquote>${formatInline(line.slice(5))}</blockquote>`);
@@ -501,14 +468,6 @@
       } else if (line.endsWith(':') && line.length <= 85 && !/[.!?]/.test(line.slice(0, -1))) {
         closeLists();
         out.push(`<h4 class="qa-subhead">${formatInline(line)}</h4>`);
-      } else if (
-        line.length <= 65 &&
-        !/[.!?,;]$/.test(line) &&
-        /^[A-Z]/.test(line) &&
-        line.split(/\s+/).length <= 8
-      ) {
-        closeLists();
-        out.push(`<h2>${formatInline(line)}</h2>`);
       } else {
         closeLists();
         out.push(`<p>${formatInline(line)}</p>`);
@@ -545,7 +504,7 @@
           ${isLeetCode ? LEETCODE_SVG : EXTERNAL_SVG}
         </a>
       `
-      : '<span style="color:#9ca3af; font-size:0.84rem;">Conceptual</span>';
+      : '<span style="color:var(--muted); font-size:0.82rem;">Conceptual</span>';
 
     return `
       <div class="question-row ${checked ? 'is-solved' : ''}">
@@ -566,21 +525,17 @@
     if (!hasHierarchy) {
       return pageItems.map((p) => renderSingleRow(p, solvedSet)).join('');
     }
-
     const groups = [];
     const familyMap = new Map();
-
     pageItems.forEach((p) => {
       const famName = p.family || 'DSA Patterns';
       const subName = p.subtopic || p.topic || 'General';
-
       if (!familyMap.has(famName)) {
         const famObj = { family: famName, subMap: new Map(), subs: [] };
         familyMap.set(famName, famObj);
         groups.push(famObj);
       }
       const famObj = familyMap.get(famName);
-
       if (!famObj.subMap.has(subName)) {
         const subObj = { subtopic: subName, items: [] };
         famObj.subMap.set(subName, subObj);
@@ -610,17 +565,13 @@
       .join('');
   };
 
-  const renderDirectSingleSheet = (item) => {
-    if (!directSheetWrap) return;
-
-    if (hubStatsCard) hubStatsCard.style.display = 'none';
-    if (hubFilterCard) hubFilterCard.style.display = 'none';
-    prepGrid.style.display = 'none';
-    directSheetWrap.style.display = 'block';
-
+  // Shared interactive sheet renderer (works in both Direct Single-Sheet mode & Right Split-Pane mode)
+  const mountInteractiveSheet = (container, item, { prefix, inSplitPane = false } = {}) => {
     const problems = Array.isArray(item.problems) ? item.problems : [];
     const hasProblems = problems.length > 0;
     const guideHtml = renderMarkdown(item.content);
+    const pageUrl = `/prep/${encodeURIComponent(item.slug)}`;
+    const fullShareUrl = `${window.location.origin}${pageUrl}`;
 
     const easyTotal = problems.filter((p) => p.difficulty === 'Easy').length;
     const medTotal = problems.filter((p) => p.difficulty === 'Medium').length;
@@ -650,6 +601,30 @@
       return b[1] - a[1];
     });
 
+    const logoHtml = item.logoUrl
+      ? `<img src="${escapeHtml(item.logoUrl)}" alt="${escapeHtml(item.companyName || item.title)}" onerror="this.parentElement.innerHTML='<span class=\\'jcard-logo-fallback\\'>${escapeHtml((item.companyName || item.title).slice(0, 2).toUpperCase())}</span>'" />`
+      : `<span class="jcard-logo-fallback">${escapeHtml((item.companyName || item.title).slice(0, 2).toUpperCase())}</span>`;
+
+    const hiringBanner =
+      Array.isArray(item.matchingJobs) && item.matchingJobs.length
+        ? `
+          <div class="hiring-cross-banner">
+            <div>
+              <strong style="font-size:0.88rem; color:var(--dark);">${escapeHtml(item.companyName)} is actively hiring on TechUpdates!</strong>
+              <div style="font-size:0.8rem; color:var(--muted);">Apply directly while you practice.</div>
+            </div>
+            <div class="hiring-cross-links">
+              ${item.matchingJobs
+                .map(
+                  (j) =>
+                    `<a href="${escapeHtml(j.url)}" class="btn-orange" style="padding:7px 13px; font-size:0.8rem;"><span>${escapeHtml(j.title)}</span>${ARROW_RIGHT_SVG}</a>`
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+        : '';
+
     const statsCardHtml = hasProblems
       ? `
         <div class="stats-banner-card">
@@ -660,11 +635,11 @@
           </div>
           <div class="progress-inline-box">
             <div class="progress-top">
-              <strong id="directSheetProgressText">0 / ${problems.length} Solved</strong>
-              <span class="streak-badge" id="directStreakBadge">${getStreakCount()} Day Streak</span>
+              <strong id="${prefix}ProgressText">0 / ${problems.length} Solved</strong>
+              <span class="streak-badge" id="${prefix}StreakBadge">${getStreakCount()} Day Streak</span>
             </div>
             <div class="progress-track">
-              <div class="progress-fill" id="directSheetProgressFill"></div>
+              <div class="progress-fill" id="${prefix}ProgressFill"></div>
             </div>
           </div>
         </div>
@@ -677,17 +652,17 @@
           <div class="filter-row-top">
             <input
               type="text"
-              id="directProbSearchInput"
+              id="${prefix}SearchInput"
               class="prep-search-input"
               placeholder="Search questions, e.g. Two Sum"
+              autocomplete="off"
             />
-
             <div class="topics-dropdown-wrap">
-              <button type="button" id="directTopicsBtn" class="btn-pill-outline">
-                <span id="directTopicsLabel">Topics</span>
+              <button type="button" id="${prefix}TopicsBtn" class="btn-pill-outline">
+                <span id="${prefix}TopicsLabel">Topics</span>
                 <span>&#9662;</span>
               </button>
-              <div id="directTopicsMenu" class="topics-menu">
+              <div id="${prefix}TopicsMenu" class="topics-menu">
                 <button type="button" class="topic-menu-item active" data-topic="All">
                   <span>All Topics</span>
                   <span>${problems.length}</span>
@@ -704,15 +679,13 @@
                   .join('')}
               </div>
             </div>
-
-            <button type="button" id="directRandomBtn" class="btn-pill-outline" title="Open a random question">
+            <button type="button" id="${prefix}RandomBtn" class="btn-pill-outline" title="Open a random question">
               Random
             </button>
           </div>
-
           <div class="filter-row-bottom">
             <span class="filter-label">Difficulty</span>
-            <div class="pill-group" id="directDiffFilters">
+            <div class="pill-group" id="${prefix}DiffFilters">
               <button type="button" class="diff-tab-btn active" data-filter="All">All</button>
               <button type="button" class="diff-tab-btn" data-filter="Easy">Easy</button>
               <button type="button" class="diff-tab-btn" data-filter="Medium">Medium</button>
@@ -723,37 +696,90 @@
         </div>
 
         <div class="page-meta-row">
-          <span id="directPageInfo">Page 1 of 1</span>
-          <span id="directFilteredCount">${problems.length} questions</span>
+          <span id="${prefix}PageInfo">Page 1 of 1</span>
+          <span id="${prefix}FilteredCount">${problems.length} questions</span>
         </div>
 
-        <div class="questions-card" id="directQuestionsList"></div>
-        <div class="pagination-bar" id="directPaginationBar"></div>
+        <div class="questions-card" id="${prefix}QuestionsList"></div>
+        <div class="pagination-bar" id="${prefix}PaginationBar"></div>
       `
       : '';
 
     const guideSectionHtml = guideHtml ? `<section class="guide-card">${guideHtml}</section>` : '';
 
-    directSheetWrap.innerHTML = `
+    const innerContent = `
+      ${hiringBanner}
       ${statsCardHtml}
       ${filterAndListHtml}
       ${guideSectionHtml}
     `;
 
+    if (inSplitPane) {
+      container.innerHTML = `
+        <div class="pane-mobile-topbar">
+          <button type="button" class="pane-back-btn" id="${prefix}CloseSheetBtn" aria-label="Back to all sheets">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>All sheets</span>
+          </button>
+          <div class="pane-head-actions">
+            <button type="button" class="pane-icon-btn" data-copy-share="1" title="Copy link" aria-label="Copy link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            </button>
+            <a href="${pageUrl}" class="pane-icon-btn" title="Open full page" aria-label="Open full page">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="pane-scroll-body" id="${prefix}ScrollBody">
+          <div class="pane-head" style="margin-bottom:14px;">
+            <div class="jcard-identity">
+              <div class="jcard-logo pane-logo">${logoHtml}</div>
+              <div>
+                <div class="jcard-company">${escapeHtml(item.companyName || 'Prep Resource')}</div>
+                <h2 class="pane-title">${escapeHtml(item.title)}</h2>
+              </div>
+            </div>
+            <div class="pane-head-actions pane-desktop-actions">
+              <button type="button" class="pane-icon-btn" data-copy-share="1" title="Copy link" aria-label="Copy link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+              </button>
+              <a href="${pageUrl}" class="pane-icon-btn" title="Open full page" aria-label="Open full page">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </a>
+            </div>
+          </div>
+          ${innerContent}
+        </div>
+      `;
+
+      document.getElementById(`${prefix}CloseSheetBtn`)?.addEventListener('click', () => closeMobileSheet(true));
+      container.querySelectorAll('[data-copy-share="1"]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          navigator.clipboard.writeText(fullShareUrl).catch(() => {});
+          btn.classList.add('copied');
+          setTimeout(() => btn.classList.remove('copied'), 1200);
+        });
+      });
+    } else {
+      container.innerHTML = innerContent;
+    }
+
     if (!hasProblems) return;
 
-    const listWrap = document.getElementById('directQuestionsList');
-    const paginationBar = document.getElementById('directPaginationBar');
-    const pageInfoText = document.getElementById('directPageInfo');
-    const filteredCountText = document.getElementById('directFilteredCount');
-    const probSearchInput = document.getElementById('directProbSearchInput');
-    const topicsDropdownBtn = document.getElementById('directTopicsBtn');
-    const topicsBtnLabel = document.getElementById('directTopicsLabel');
-    const topicsMenu = document.getElementById('directTopicsMenu');
-    const randomProbBtn = document.getElementById('directRandomBtn');
-    const sheetProgressText = document.getElementById('directSheetProgressText');
-    const sheetProgressFill = document.getElementById('directSheetProgressFill');
-    const detailStreakBadge = document.getElementById('directStreakBadge');
+    const listWrap = document.getElementById(`${prefix}QuestionsList`);
+    const paginationBar = document.getElementById(`${prefix}PaginationBar`);
+    const pageInfoText = document.getElementById(`${prefix}PageInfo`);
+    const filteredCountText = document.getElementById(`${prefix}FilteredCount`);
+    const probSearchInput = document.getElementById(`${prefix}SearchInput`);
+    const topicsDropdownBtn = document.getElementById(`${prefix}TopicsBtn`);
+    const topicsBtnLabel = document.getElementById(`${prefix}TopicsLabel`);
+    const topicsMenu = document.getElementById(`${prefix}TopicsMenu`);
+    const randomProbBtn = document.getElementById(`${prefix}RandomBtn`);
+    const sheetProgressText = document.getElementById(`${prefix}ProgressText`);
+    const sheetProgressFill = document.getElementById(`${prefix}ProgressFill`);
+    const detailStreakBadge = document.getElementById(`${prefix}StreakBadge`);
+    const scrollBody = document.getElementById(`${prefix}ScrollBody`);
 
     let activeDiff = 'All';
     let activeTopic = 'All';
@@ -773,13 +799,10 @@
     const getFilteredProblems = () => {
       const solvedSet = getSolvedSet();
       const q = (probSearchInput.value || '').trim().toLowerCase();
-
       return problems.filter((p) => {
         const isSolved = solvedSet.has(p.pid);
         if (activeDiff === 'Unsolved' && isSolved) return false;
-        if (['Easy', 'Medium', 'Hard'].includes(activeDiff) && p.difficulty !== activeDiff) {
-          return false;
-        }
+        if (['Easy', 'Medium', 'Hard'].includes(activeDiff) && p.difficulty !== activeDiff) return false;
         if (activeTopic !== 'All') {
           const pTopics = Array.isArray(p.topics) && p.topics.length ? p.topics : [p.topic || 'General'];
           if (!pTopics.includes(activeTopic)) return false;
@@ -798,28 +821,18 @@
         paginationBar.innerHTML = '';
         return;
       }
-
       const range = buildPageRange(currentPage, totalPages);
       const btns = [];
-
       btns.push(
         `<button type="button" class="page-btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>&lsaquo; Previous</button>`
       );
-
       range.forEach((p) => {
-        if (p === '...') {
-          btns.push('<span class="page-ellipsis">...</span>');
-        } else {
-          btns.push(
-            `<button type="button" class="page-btn ${p === currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`
-          );
-        }
+        if (p === '...') btns.push('<span class="page-ellipsis">...</span>');
+        else btns.push(`<button type="button" class="page-btn ${p === currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`);
       });
-
       btns.push(
         `<button type="button" class="page-btn" data-page="${currentPage + 1}" ${currentPage === totalPages ? 'disabled' : ''}>Next &rsaquo;</button>`
       );
-
       paginationBar.innerHTML = btns.join('');
     };
 
@@ -836,8 +849,7 @@
       filteredCountText.textContent = `${filtered.length} ${filtered.length === 1 ? 'question' : 'questions'}`;
 
       if (!pageItems.length) {
-        listWrap.innerHTML =
-          '<div style="text-align:center; color:#6b7280; padding:32px;">No matching questions found.</div>';
+        listWrap.innerHTML = '<div style="text-align:center; color:var(--muted); padding:28px;">No matching questions found.</div>';
         paginationBar.innerHTML = '';
         return;
       }
@@ -866,12 +878,13 @@
       if (!btn || btn.disabled) return;
       currentPage = Number(btn.getAttribute('data-page')) || 1;
       renderRows();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (scrollBody) scrollBody.scrollTo({ top: 0, behavior: 'smooth' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
     });
 
-    document.querySelectorAll('#directDiffFilters .diff-tab-btn').forEach((btn) => {
+    container.querySelectorAll(`#${prefix}DiffFilters .diff-tab-btn`).forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('#directDiffFilters .diff-tab-btn').forEach((b) => b.classList.remove('active'));
+        container.querySelectorAll(`#${prefix}DiffFilters .diff-tab-btn`).forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         activeDiff = btn.getAttribute('data-filter');
         currentPage = 1;
@@ -915,6 +928,69 @@
 
     updateProgressUI();
     renderRows();
+  };
+
+  const loadSheetIntoPane = async (summaryItem) => {
+    if (!prepDetailPane) return;
+    const seq = ++paneSeq;
+
+    if (!summaryItem) {
+      prepDetailPane.innerHTML =
+        '<div class="job-detail-placeholder"><strong>Select a sheet on the left</strong><span>Click any company or study guide to practice questions right here.</span></div>';
+      return;
+    }
+
+    if (fullSheetCache.has(summaryItem.slug)) {
+      mountInteractiveSheet(prepDetailPane, fullSheetCache.get(summaryItem.slug), {
+        prefix: 'pane',
+        inSplitPane: true
+      });
+      return;
+    }
+
+    prepDetailPane.innerHTML =
+      '<div class="job-detail-placeholder"><strong>Loading sheet...</strong><span>Fetching questions and study notes.</span></div>';
+
+    try {
+      const res = await fetch(`/api/prep/${encodeURIComponent(summaryItem.slug)}?noTrack=1`);
+      if (seq !== paneSeq) return;
+      if (res.ok) {
+        const fullDoc = await res.json();
+        fullSheetCache.set(summaryItem.slug, fullDoc);
+        mountInteractiveSheet(prepDetailPane, fullDoc, {
+          prefix: 'pane',
+          inSplitPane: true
+        });
+      }
+    } catch {
+      if (seq === paneSeq) {
+        prepDetailPane.innerHTML =
+          '<div class="job-detail-placeholder"><strong>Failed to load sheet</strong><span>Please try again or open the full page.</span></div>';
+      }
+    }
+  };
+
+  const selectSheetCard = (slug, { openSheetOnMobile = true, pushHash = true } = {}) => {
+    const item = allItems.find((i) => i.slug === slug);
+    if (!item) return;
+    selectedSlug = item.slug;
+
+    prepGrid.querySelectorAll('.job-card-compact').forEach((card) => {
+      card.classList.toggle('is-selected', card.getAttribute('data-prep-slug') === selectedSlug);
+    });
+
+    if (pushHash) {
+      const nextHash = `#prep-${selectedSlug}`;
+      if (window.location.hash !== nextHash) {
+        history.pushState({ prepSlug: selectedSlug }, '', nextHash);
+      }
+    }
+
+    loadSheetIntoPane(item);
+
+    if (isMobileSplit() && openSheetOnMobile) {
+      setMobileSheetState(true);
+    }
   };
 
   const renderSidebar = () => {
@@ -962,29 +1038,28 @@
       btn.addEventListener('click', () => {
         activeCategory = btn.getAttribute('data-cat');
         searchInput.value = '';
+        selectedSlug = null;
+        closeMobileSheet(false);
         const nextUrl =
           activeCategory === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(activeCategory)}`;
         window.history.replaceState({}, '', nextUrl);
         renderSidebar();
         renderView();
-        if (isMobile()) toggleSidebar(false);
+        if (isMobileSidebar()) toggleSidebar(false);
       });
     });
   };
 
-  const buildCardHtml = (item, solvedSet) => {
-    const iconInner = item.logoUrl
-      ? `<img src="${escapeHtml(item.logoUrl)}" alt="${escapeHtml(item.companyName || item.title)}" loading="lazy" />`
-      : escapeHtml((item.companyName || item.title).slice(0, 2).toUpperCase());
+  const buildCardHtml = (item, solvedSet, idx) => {
+    const isSelected = item.slug === selectedSlug;
+    const delayMs = Math.min(idx * 18, 180);
+    const logoHtml = item.logoUrl
+      ? `<img src="${escapeHtml(item.logoUrl)}" alt="${escapeHtml(item.companyName || item.title)}" loading="lazy" onerror="this.parentElement.innerHTML='<span class=\\'jcard-logo-fallback\\'>${escapeHtml((item.companyName || item.title).slice(0, 2).toUpperCase())}</span>'" />`
+      : `<span class="jcard-logo-fallback">${escapeHtml((item.companyName || item.title).slice(0, 2).toUpperCase())}</span>`;
 
-    const countText =
-      item.problemCount > 0 ? `${item.problemCount} Questions` : 'Q&A Study Guide';
-
-    const ctaText = item.problemCount > 0 ? 'View Sheet' : 'Read Q&A';
-
-    const hiringBadge = item.isHiring
-      ? '<span class="sidebar-pill-hiring">Hiring</span>'
-      : '';
+    const countText = item.problemCount > 0 ? `${item.problemCount} Qs` : 'Guide';
+    const ctaText = item.problemCount > 0 ? 'Open Sheet' : 'Read Guide';
+    const hiringBadge = item.isHiring ? '<span class="sidebar-pill-hiring">Hiring</span>' : '';
 
     let solvedCount = 0;
     if (Array.isArray(item.problemIds)) {
@@ -999,32 +1074,33 @@
         : '';
 
     return `
-      <a href="/prep/${escapeHtml(item.slug)}" class="prep-card">
-        <div>
-          <div class="prep-card-top">
-            <div class="prep-card-identity">
-              <div class="prep-card-icon">${iconInner}</div>
-              <div>
-                <div class="prep-card-name">${escapeHtml(item.companyName || item.title)}</div>
-                <div class="prep-card-count">${escapeHtml(countText)}</div>
-              </div>
+      <article class="job-card-compact ${isSelected ? 'is-selected' : ''}" data-prep-slug="${escapeHtml(item.slug)}" style="animation-delay:${delayMs}ms;">
+        <div class="jcard-head">
+          <div class="jcard-identity">
+            <div class="jcard-logo">${logoHtml}</div>
+            <div>
+              <div class="jcard-company">${escapeHtml(item.problemCount > 0 ? 'DSA Sheet' : 'Study Guide')}</div>
+              <h2 class="jcard-title">${escapeHtml(item.companyName || item.title)}</h2>
             </div>
-            ${hiringBadge}
           </div>
-          <p class="prep-card-summary" style="margin-top:10px;">${escapeHtml(item.summary || item.title)}</p>
+          <div style="display:flex; align-items:center; gap:6px;">
+            ${hiringBadge}
+            <span class="jcard-age">${escapeHtml(countText)}</span>
+          </div>
         </div>
-        <div class="prep-card-foot">
-          <span class="prep-card-cta">${ctaText}</span>
+        <p style="font-size:0.84rem; color:var(--muted); margin-top:9px; line-height:1.48;">${escapeHtml(item.summary || item.title)}</p>
+        <div class="jcard-actions">
+          <span class="inline-arrow-link" style="font-size:0.83rem;"><span>${ctaText}</span>${ARROW_RIGHT_SVG}</span>
           ${progressLabel}
         </div>
-      </a>
+      </article>
     `;
   };
 
-  const showHubGridMode = (isCoreCs = false) => {
+  const showSplitMode = (isCoreCs = false) => {
     if (hubStatsCard) hubStatsCard.style.display = isCoreCs ? 'none' : '';
     if (hubFilterCard) hubFilterCard.style.display = isCoreCs ? 'none' : '';
-    prepGrid.style.display = '';
+    if (prepSplitWrap) prepSplitWrap.style.display = '';
     if (directSheetWrap) {
       directSheetWrap.style.display = 'none';
       directSheetWrap.innerHTML = '';
@@ -1050,21 +1126,24 @@
       return catMatch && searchMatch;
     });
 
+    // Direct full-width mode when a category has exactly 1 sheet (e.g., DSA Pattern Wise)
     if (!q && activeCategory !== 'all' && filtered.length === 1) {
       const onlyItem = filtered[0];
+      if (hubStatsCard) hubStatsCard.style.display = 'none';
+      if (hubFilterCard) hubFilterCard.style.display = 'none';
+      if (prepSplitWrap) prepSplitWrap.style.display = 'none';
+      if (directSheetWrap) directSheetWrap.style.display = 'block';
+
       if (fullSheetCache.has(onlyItem.slug)) {
-        renderDirectSingleSheet(fullSheetCache.get(onlyItem.slug));
+        mountInteractiveSheet(directSheetWrap, fullSheetCache.get(onlyItem.slug), {
+          prefix: 'direct',
+          inSplitPane: false
+        });
         return;
       }
 
-      if (hubStatsCard) hubStatsCard.style.display = 'none';
-      if (hubFilterCard) hubFilterCard.style.display = 'none';
-      prepGrid.style.display = 'none';
-      if (directSheetWrap) {
-        directSheetWrap.style.display = 'block';
-        directSheetWrap.innerHTML =
-          '<div class="questions-card" style="padding:28px; text-align:center; color:#6b7280;">Loading content...</div>';
-      }
+      directSheetWrap.innerHTML =
+        '<div class="questions-card" style="padding:28px; text-align:center; color:var(--muted);">Loading content...</div>';
 
       try {
         const res = await fetch(`/api/prep/${encodeURIComponent(onlyItem.slug)}?noTrack=1`);
@@ -1072,30 +1151,62 @@
         if (res.ok) {
           const fullDoc = await res.json();
           fullSheetCache.set(onlyItem.slug, fullDoc);
-          renderDirectSingleSheet(fullDoc);
+          mountInteractiveSheet(directSheetWrap, fullDoc, {
+            prefix: 'direct',
+            inSplitPane: false
+          });
           return;
         }
-      } catch {
-        // Fallback to card view on network failure
-      }
+      } catch {}
     }
 
-    showHubGridMode(isCoreCs);
-    if (!isCoreCs) {
+    showSplitMode(isCoreCs);
+    if (!isCoreCs && hubSheetCount) {
       hubSheetCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'Sheet' : 'Sheets'} Available`;
     }
 
     if (!filtered.length) {
-      prepGrid.innerHTML = `<p style="color:#6b7280; grid-column:1/-1;">${
-        isCoreCs
-          ? 'No Q&amp;A guides published in this category yet.'
-          : 'No sheets published in this category yet.'
-      }</p>`;
+      prepGrid.innerHTML = `<div class="empty-feed-box"><p>${
+        isCoreCs ? 'No Q&amp;A guides published in this category yet.' : 'No sheets published in this category yet.'
+      }</p></div>`;
+      loadSheetIntoPane(null);
       return;
     }
 
-    prepGrid.innerHTML = filtered.map((item) => buildCardHtml(item, solvedSet)).join('');
+    if (!selectedSlug || !filtered.some((i) => i.slug === selectedSlug)) {
+      selectedSlug = filtered[0].slug;
+    }
+
+    prepGrid.innerHTML = filtered.map((item, idx) => buildCardHtml(item, solvedSet, idx)).join('');
+
+    if (!isMobileSplit() || mobileSheetOpen) {
+      const activeItem = filtered.find((i) => i.slug === selectedSlug) || filtered[0];
+      loadSheetIntoPane(activeItem);
+    }
   };
+
+  prepGrid.addEventListener('click', (e) => {
+    const card = e.target.closest('.job-card-compact[data-prep-slug]');
+    if (!card) return;
+    selectSheetCard(card.getAttribute('data-prep-slug'), { openSheetOnMobile: true, pushHash: true });
+  });
+
+  window.addEventListener('hashchange', () => {
+    const match = window.location.hash.match(/^#prep-(.+)$/i);
+    if (match) {
+      selectSheetCard(decodeURIComponent(match[1]), { openSheetOnMobile: true, pushHash: false });
+    } else if (mobileSheetOpen) {
+      setMobileSheetState(false);
+    }
+  });
+
+  window.addEventListener('resize', () => {
+    if (!isMobileSplit() && mobileSheetOpen) setMobileSheetState(false);
+    const activeItem = allItems.find((i) => i.slug === selectedSlug);
+    if (activeItem && !isMobileSplit() && prepSplitWrap && prepSplitWrap.style.display !== 'none') {
+      loadSheetIntoPane(activeItem);
+    }
+  });
 
   const hydrateAndRender = (cats, items, singleItem = null) => {
     categories = Array.isArray(cats) ? cats : [];
@@ -1108,9 +1219,24 @@
       activeCategory = categories[0].slug;
     }
 
+    const hashMatch = window.location.hash.match(/^#prep-(.+)$/i);
+    if (hashMatch) {
+      const hashSlug = decodeURIComponent(hashMatch[1]);
+      if (allItems.some((i) => i.slug === hashSlug)) selectedSlug = hashSlug;
+    }
+
     renderSidebar();
     updateOverallProgress();
     renderView();
+
+    if (hashMatch && isMobileSplit() && selectedSlug === decodeURIComponent(hashMatch[1])) {
+      const target = allItems.find((i) => i.slug === selectedSlug);
+      if (target) {
+        loadSheetIntoPane(target);
+        setMobileSheetState(true);
+      }
+    }
+
     document.documentElement.classList.remove('js-boot');
   };
 
@@ -1132,7 +1258,7 @@
         hydrateAndRender(await catRes.json(), await itemsRes.json());
       })
       .catch(() => {
-        prepGrid.innerHTML = '<p style="color:#dc2626;">Failed to load prep hub. Please refresh.</p>';
+        prepGrid.innerHTML = '<div class="empty-feed-box"><p style="color:#dc2626;">Failed to load prep hub. Please refresh.</p></div>';
         document.documentElement.classList.remove('js-boot');
       });
   }

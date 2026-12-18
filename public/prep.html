@@ -10,8 +10,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css?v=8" />
-  <link rel="stylesheet" href="/css/prep.css?v=4" />
+  <link rel="stylesheet" href="/css/style.css?v=12" />
+  <link rel="stylesheet" href="/css/prep.css?v=5" />
   <script src="/js/theme.js?v=1"></script>
   <script>document.documentElement.classList.add('js-boot');</script>
   <style>.js-boot .prep-ssr-only { display: none !important; }</style>
@@ -101,7 +101,7 @@
         </div>
       </header>
 
-      <main class="prep-main">
+      <main class="prep-main prep-main-wide">
         <h1 class="prep-page-title" id="prepHeading">Company-Wise DSA Questions for Top Companies</h1>
         <p class="prep-page-subtitle" id="prepSubtitle">Practice coding interview questions and DSA problems organized by company for placement preparation.</p>
 
@@ -118,19 +118,31 @@
           </div>
         </div>
 
-        <div class="filter-panel-card" style="padding:12px 14px;">
+        <div class="filter-panel-card" style="padding:10px 14px;">
           <input
             type="text"
             id="prepSearchInput"
             class="prep-search-input"
             style="width:100%;"
             placeholder="Search companies, patterns, or CS topics (e.g., Google, Amazon, DBMS)..."
+            autocomplete="off"
           />
         </div>
 
-        <div id="prepGrid" class="prep-grid">
-          <!-- SSR_HUB_START --><!-- SSR_HUB_END -->
+        <div id="prepSplitWrap" class="prep-split-layout">
+          <div id="prepGrid" class="jobs-feed-list">
+            <!-- SSR_HUB_START --><!-- SSR_HUB_END -->
+          </div>
+
+          <aside id="prepDetailPane" class="job-detail-pane prep-detail-pane" aria-live="polite">
+            <div class="job-detail-placeholder">
+              <strong>Select a sheet on the left</strong>
+              <span>Click any company or study guide to practice questions right here.</span>
+            </div>
+          </aside>
         </div>
+
+        <div id="directSheetWrap" style="display:none;"></div>
       </main>
 
       <footer class="footer-blue">
@@ -157,7 +169,7 @@
   </nav>
 
   <!-- PREP_INITIAL_DATA -->
-  <script src="/js/prep.js?v=3"></script>
+  <script src="/js/prep.js?v=4"></script>
   <script src="/js/prep-ui.js?v=1"></script>
   <script src="/js/footer.js?v=2"></script>
 </body>
