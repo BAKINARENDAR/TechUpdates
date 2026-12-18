@@ -9,6 +9,33 @@ const AUTH_SECRET = process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || 'te
 const COOKIE_NAME = 'tu_session';
 const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
 
+// ---------------- BODY PARSER GUARD ----------------
+
+const readBody = (req) =>
+  new Promise((resolve) => {
+    if (req.body && typeof req.body === 'object' && Object.keys(req.body).length > 0) {
+      return resolve(req.body);
+    }
+
+    let raw = '';
+    req.on('data', (chunk) => {
+      raw += chunk;
+      if (raw.length > 64 * 1024) req.destroy();
+    });
+    req.on('end', () => {
+      if (!raw) return resolve({});
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        const params = new URLSearchParams(raw);
+        const obj = {};
+        for (const [k, v] of params.entries()) obj[k] = v;
+        resolve(obj);
+      }
+    });
+    req.on('error', () => resolve({}));
+  });
+
 // ---------------- PASSWORD & TOKEN HELPERS ----------------
 
 const hashPassword = (password) => {
@@ -111,7 +138,7 @@ const getBaseUrl = (req) => {
 
 router.post('/signup', async (req, res) => {
   try {
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const body = await readBody(req);
     const name = String(body.name || '').trim();
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
@@ -148,7 +175,7 @@ router.post('/signup', async (req, res) => {
 
 router.post('/signin', async (req, res) => {
   try {
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const body = await readBody(req);
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
 
@@ -199,7 +226,7 @@ router.post('/sync-progress', async (req, res) => {
     const authUser = await getAuthUser(req);
     if (!authUser) return res.status(401).json({ message: 'Not signed in' });
 
-    const body = req.body && typeof req.body === 'object' ? req.body : {};
+    const body = await readBody(req);
     const incomingSolved = Array.isArray(body.solvedProblems)
       ? body.solvedProblems.map((s) => String(s)).slice(0, 5000)
       : [];
