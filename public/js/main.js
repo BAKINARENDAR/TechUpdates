@@ -17,6 +17,8 @@
   let mobileSheetOpen = false;
   const detailCache = new Map();
 
+  const ARROW_RIGHT_SVG = `<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
+
   const isMobileView = () => window.innerWidth <= 960;
 
   const esc = (str) =>
@@ -106,7 +108,6 @@
     return result.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   };
 
-  // Formats plain job text into clean bold headings, bullet lists, and paragraphs
   const formatDescriptionHtml = (text) => {
     const lines = String(text || '').split(/\r?\n/);
     const out = [];
@@ -262,7 +263,7 @@
       detailPane.innerHTML = `
         <div class="pane-mobile-topbar">
           <button type="button" class="pane-back-btn" id="paneCloseSheetBtn" aria-label="Back to all roles">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             <span>All roles</span>
           </button>
           <div class="pane-head-actions">
@@ -310,8 +311,8 @@
               <span>Practice company-wise DSA sheets &amp; OA questions.</span>
             </div>
             <div class="pane-prep-links">
-              <a href="/prep">DSA Hub &rarr;</a>
-              <a href="/oa">OA &rarr;</a>
+              <a href="/prep" class="inline-arrow-link"><span>DSA Hub</span>${ARROW_RIGHT_SVG}</a>
+              <a href="/oa" class="inline-arrow-link"><span>OA</span>${ARROW_RIGHT_SVG}</a>
             </div>
           </div>
 
@@ -323,7 +324,7 @@
 
         <div class="pane-footer">
           <a href="/prep?category=company-dsa" class="btn-card-ghost pane-footer-secondary">Practice DSA</a>
-          <a href="${esc(target.applyLink || jobUrl)}" target="_blank" rel="noopener noreferrer" class="btn-card-apply pane-footer-apply" data-track-click="${esc(id)}">Apply &rarr;</a>
+          <a href="${esc(target.applyLink || jobUrl)}" target="_blank" rel="noopener noreferrer" class="btn-card-apply pane-footer-apply" data-track-click="${esc(id)}"><span>Apply</span>${ARROW_RIGHT_SVG}</a>
         </div>
       `;
 
@@ -472,7 +473,7 @@
               <div class="jcard-actions-left">
                 <a href="/prep?category=company-dsa" class="btn-card-ghost" data-stop-bubble="1">Practice DSA</a>
               </div>
-              <a href="${esc(job.applyLink || jobUrl)}" target="_blank" rel="noopener noreferrer" class="btn-card-apply" data-stop-bubble="1" data-track-click="${esc(idStr)}">Apply &rarr;</a>
+              <a href="${esc(job.applyLink || jobUrl)}" target="_blank" rel="noopener noreferrer" class="btn-card-apply" data-stop-bubble="1" data-track-click="${esc(idStr)}"><span>Apply</span>${ARROW_RIGHT_SVG}</a>
             </div>
           </article>
         `;
@@ -502,7 +503,6 @@
     selectCard(card.getAttribute('data-job-id'), { openSheetOnMobile: true, pushHash: true });
   });
 
-  // Handle browser Back button cleanly on mobile & desktop
   window.addEventListener('hashchange', () => {
     const match = window.location.hash.match(/^#job-([a-f0-9]{24})$/i);
     if (match) {

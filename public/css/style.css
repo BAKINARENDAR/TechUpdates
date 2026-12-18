@@ -72,6 +72,25 @@ a {
   color: inherit;
 }
 
+/* Uniform inline SVG arrows */
+.inline-arrow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--blue);
+  font-weight: 600;
+}
+
+.inline-arrow-link:hover {
+  text-decoration: underline;
+}
+
+.inline-arrow-svg {
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+
 /* ---------------- FROSTED GLASS NAVBAR ---------------- */
 .navbar {
   position: sticky;
@@ -495,9 +514,8 @@ a {
 }
 .pane-prep-banner strong { display: block; font-size: 0.86rem; color: var(--dark); }
 .pane-prep-banner span { display: block; font-size: 0.79rem; color: var(--muted); }
-.pane-prep-links { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
-.pane-prep-links a { font-size: 0.82rem; font-weight: 700; color: var(--blue); }
-.pane-prep-links a:hover { text-decoration: underline; }
+.pane-prep-links { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+.pane-prep-links a { font-size: 0.84rem; font-weight: 700; color: var(--blue); }
 
 .pane-body {
   margin-top: 18px;
@@ -578,6 +596,7 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 6px;
   padding: 8px 20px;
   border-radius: 999px;
   background: var(--orange);
