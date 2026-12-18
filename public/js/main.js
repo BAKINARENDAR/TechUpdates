@@ -14,7 +14,10 @@
   let selectedJobId = null;
   let activeType = 'all';
   let activeDomain = 'all';
+  let mobileSheetOpen = false;
   const detailCache = new Map();
+
+  const isMobileView = () => window.innerWidth <= 960;
 
   const esc = (str) =>
     String(str || '')
@@ -103,6 +106,52 @@
     return result.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   };
 
+  // Formats plain job text into clean bold headings, bullet lists, and paragraphs
+  const formatDescriptionHtml = (text) => {
+    const lines = String(text || '').split(/\r?\n/);
+    const out = [];
+    let inList = false;
+
+    const closeList = () => {
+      if (inList) {
+        out.push('</ul>');
+        inList = false;
+      }
+    };
+
+    const HEADING_RX =
+      /^(?:job\s*description|about\s*(?:the\s*)?(?:role|company|team|internship|job)|key\s*responsibilities|responsibilities|what\s*you(?:'ll|\s*will)\s*do|requirements|qualifications|eligibility|skills(?:\s*required)?|perks|benefits|compensation|stipend|overview)\s*:?$/i;
+
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) {
+        closeList();
+        continue;
+      }
+
+      if (HEADING_RX.test(line)) {
+        closeList();
+        out.push(`<h3 class="pane-desc-heading">${esc(line.replace(/:$/, ''))}</h3>`);
+        continue;
+      }
+
+      if (/^[•\-*▪▸]\s+/.test(line)) {
+        if (!inList) {
+          out.push('<ul class="pane-desc-list">');
+          inList = true;
+        }
+        out.push(`<li>${esc(line.replace(/^[•\-*▪▸]\s+/, ''))}</li>`);
+        continue;
+      }
+
+      closeList();
+      out.push(`<p class="pane-desc-p">${esc(line)}</p>`);
+    }
+
+    closeList();
+    return out.join('');
+  };
+
   const moveSlider = (track, slider) => {
     if (!track || !slider) return;
     const activeBtn = track.querySelector('.seg-pill.active');
@@ -155,8 +204,23 @@
     requestAnimationFrame(syncAllSliders);
   };
 
+  const setMobileSheetState = (open) => {
+    mobileSheetOpen = Boolean(open && isMobileView());
+    if (detailPane) {
+      detailPane.classList.toggle('mobile-sheet-open', mobileSheetOpen);
+    }
+    document.body.classList.toggle('job-sheet-open', mobileSheetOpen);
+  };
+
+  const closeMobileSheet = (updateUrl = true) => {
+    setMobileSheetState(false);
+    if (updateUrl && window.location.hash.startsWith('#job-')) {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+  };
+
   const renderDetailPane = async (summaryJob) => {
-    if (!detailPane || window.innerWidth <= 960) return;
+    if (!detailPane) return;
 
     if (!summaryJob) {
       detailPane.innerHTML =
@@ -183,29 +247,27 @@
 
       const skills = Array.isArray(summaryJob.skills) ? summaryJob.skills : [];
       const skillsHtml = skills.length
-        ? `<div class="jcard-skills" style="margin-top:12px;">${skills.map((s) => `<span class="skill-chip">${esc(s)}</span>`).join('')}</div>`
+        ? `<div class="pane-skills">${skills.map((s) => `<span class="skill-chip">${esc(s)}</span>`).join('')}</div>`
         : '';
 
-      const metaParts = [target.location || 'India'];
-      if (summaryJob.workMode && !String(target.location || '').toLowerCase().includes(summaryJob.workMode.toLowerCase())) {
-        metaParts.push(summaryJob.workMode);
-      }
-      metaParts.push(summaryJob.isIntern ? 'Internship' : 'Full-time');
-      metaParts.push(`Posted ${age} ago`);
+      const locText = [
+        target.location || 'India',
+        summaryJob.workMode && !String(target.location || '').toLowerCase().includes(summaryJob.workMode.toLowerCase())
+          ? summaryJob.workMode
+          : ''
+      ]
+        .filter(Boolean)
+        .join(' · ');
 
       detailPane.innerHTML = `
-        <div class="pane-head">
-          <div class="jcard-identity">
-            <div class="jcard-logo pane-logo">${logoHtml}</div>
-            <div>
-              <div class="jcard-company">${esc(target.company)}</div>
-              <h2 class="pane-title">${esc(target.title)}</h2>
-              <div class="jcard-meta-line">${metaParts.map((m) => `<span>${esc(m)}</span>`).join('<span>&middot;</span>')}</div>
-            </div>
-          </div>
+        <div class="pane-mobile-topbar">
+          <button type="button" class="pane-back-btn" id="paneCloseSheetBtn" aria-label="Back to all roles">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>All roles</span>
+          </button>
           <div class="pane-head-actions">
-            <button type="button" class="pane-icon-btn" id="paneCopyLinkBtn" title="Copy job link" aria-label="Copy job link">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <button type="button" class="pane-icon-btn" data-copy-share="1" title="Copy job link" aria-label="Copy job link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
             </button>
             <a href="${jobUrl}" class="pane-icon-btn" title="Open full page" aria-label="Open full page">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
@@ -213,39 +275,70 @@
           </div>
         </div>
 
-        ${skillsHtml}
-
-        <div class="pane-prep-banner">
-          <div>
-            <strong>Preparing for ${esc(target.company)}?</strong>
-            <span>Practice company-wise DSA sheets, OA questions, and real interview experiences.</span>
+        <div class="pane-scroll-body">
+          <div class="pane-head">
+            <div class="jcard-identity">
+              <div class="jcard-logo pane-logo">${logoHtml}</div>
+              <div>
+                <div class="jcard-company">${esc(target.company)}</div>
+                <h2 class="pane-title">${esc(target.title)}</h2>
+              </div>
+            </div>
+            <div class="pane-head-actions pane-desktop-actions">
+              <button type="button" class="pane-icon-btn" data-copy-share="1" title="Copy job link" aria-label="Copy job link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+              </button>
+              <a href="${jobUrl}" class="pane-icon-btn" title="Open full page" aria-label="Open full page">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </a>
+            </div>
           </div>
-          <div class="pane-prep-links">
-            <a href="/prep">DSA Hub &rarr;</a>
-            <a href="/oa">OA &rarr;</a>
+
+          <div class="pane-meta-grid">
+            <span>${esc(locText)}</span>
+            <span>&middot;</span>
+            <span>${summaryJob.isIntern ? 'Internship' : 'Full-time'}</span>
+            <span>&middot;</span>
+            <span>Posted ${esc(age)} ago</span>
+          </div>
+
+          ${skillsHtml}
+
+          <div class="pane-prep-banner">
+            <div>
+              <strong>Preparing for ${esc(target.company)}?</strong>
+              <span>Practice company-wise DSA sheets &amp; OA questions.</span>
+            </div>
+            <div class="pane-prep-links">
+              <a href="/prep">DSA Hub &rarr;</a>
+              <a href="/oa">OA &rarr;</a>
+            </div>
+          </div>
+
+          <div class="pane-body">
+            ${formatDescriptionHtml(rawBody)}
+            ${isLoading ? '<p class="pane-desc-p" style="color:var(--muted);">Loading full description...</p>' : ''}
           </div>
         </div>
 
-        <div class="pane-section-label">Job description</div>
-        <div class="pane-body">${esc(rawBody)}${isLoading ? '\n\nLoading full description...' : ''}</div>
-
         <div class="pane-footer">
-          <div class="jcard-actions-left">
-            <a href="/experiences" class="btn-card-ghost">Experiences</a>
-            <a href="${jobUrl}" class="btn-card-ghost">Full Page</a>
-          </div>
-          <a href="${esc(target.applyLink || jobUrl)}" target="_blank" rel="noopener noreferrer" class="btn-card-apply" data-track-click="${esc(id)}">Apply &rarr;</a>
+          <a href="/prep?category=company-dsa" class="btn-card-ghost pane-footer-secondary">Practice DSA</a>
+          <a href="${esc(target.applyLink || jobUrl)}" target="_blank" rel="noopener noreferrer" class="btn-card-apply pane-footer-apply" data-track-click="${esc(id)}">Apply &rarr;</a>
         </div>
       `;
 
-      const copyBtn = document.getElementById('paneCopyLinkBtn');
-      if (copyBtn) {
-        copyBtn.addEventListener('click', () => {
-          navigator.clipboard.writeText(fullShareUrl).catch(() => {});
-          copyBtn.classList.add('copied');
-          setTimeout(() => copyBtn.classList.remove('copied'), 1200);
-        });
+      const closeBtn = document.getElementById('paneCloseSheetBtn');
+      if (closeBtn) {
+        closeBtn.addEventListener('click', () => closeMobileSheet(true));
       }
+
+      detailPane.querySelectorAll('[data-copy-share="1"]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          navigator.clipboard.writeText(fullShareUrl).catch(() => {});
+          btn.classList.add('copied');
+          setTimeout(() => btn.classList.remove('copied'), 1200);
+        });
+      });
 
       const applyLinkEl = detailPane.querySelector('[data-track-click]');
       if (applyLinkEl) {
@@ -275,7 +368,7 @@
     } catch {}
   };
 
-  const selectCard = (jobId, { navigateOnMobile = true } = {}) => {
+  const selectCard = (jobId, { openSheetOnMobile = true, pushHash = true } = {}) => {
     const job = allJobs.find((j) => String(j._id) === String(jobId));
     if (!job) return;
     selectedJobId = String(job._id);
@@ -284,12 +377,18 @@
       card.classList.toggle('is-selected', card.getAttribute('data-job-id') === selectedJobId);
     });
 
-    if (window.innerWidth <= 960 && navigateOnMobile) {
-      window.location.href = `/job/${createJobSlug(job)}`;
-      return;
+    if (pushHash) {
+      const nextHash = `#job-${selectedJobId}`;
+      if (window.location.hash !== nextHash) {
+        history.pushState({ jobId: selectedJobId }, '', nextHash);
+      }
     }
 
     renderDetailPane(job);
+
+    if (isMobileView() && openSheetOnMobile) {
+      setMobileSheetState(true);
+    }
   };
 
   const renderJobs = () => {
@@ -372,7 +471,6 @@
             <div class="jcard-actions">
               <div class="jcard-actions-left">
                 <a href="/prep?category=company-dsa" class="btn-card-ghost" data-stop-bubble="1">Practice DSA</a>
-                <a href="${jobUrl}" class="btn-card-ghost" data-stop-bubble="1">Details</a>
               </div>
               <a href="${esc(job.applyLink || jobUrl)}" target="_blank" rel="noopener noreferrer" class="btn-card-apply" data-stop-bubble="1" data-track-click="${esc(idStr)}">Apply &rarr;</a>
             </div>
@@ -381,8 +479,10 @@
       })
       .join('');
 
-    const activeJob = filtered.find((j) => String(j._id) === selectedJobId) || filtered[0];
-    renderDetailPane(activeJob);
+    if (!isMobileView() || mobileSheetOpen) {
+      const activeJob = filtered.find((j) => String(j._id) === selectedJobId) || filtered[0];
+      renderDetailPane(activeJob);
+    }
   };
 
   jobsContainer.addEventListener('click', (e) => {
@@ -399,7 +499,17 @@
 
     const card = e.target.closest('.job-card-compact[data-job-id]');
     if (!card) return;
-    selectCard(card.getAttribute('data-job-id'), { navigateOnMobile: true });
+    selectCard(card.getAttribute('data-job-id'), { openSheetOnMobile: true, pushHash: true });
+  });
+
+  // Handle browser Back button cleanly on mobile & desktop
+  window.addEventListener('hashchange', () => {
+    const match = window.location.hash.match(/^#job-([a-f0-9]{24})$/i);
+    if (match) {
+      selectCard(match[1], { openSheetOnMobile: true, pushHash: false });
+    } else if (mobileSheetOpen) {
+      setMobileSheetState(false);
+    }
   });
 
   if (typeTrack) {
@@ -429,8 +539,11 @@
   searchInput?.addEventListener('input', renderJobs);
   window.addEventListener('resize', () => {
     syncAllSliders();
+    if (!isMobileView() && mobileSheetOpen) {
+      setMobileSheetState(false);
+    }
     const current = allJobs.find((j) => String(j._id) === String(selectedJobId));
-    if (current) renderDetailPane(current);
+    if (current && !isMobileView()) renderDetailPane(current);
   });
 
   const loadJobs = async () => {
@@ -443,8 +556,21 @@
         liveUpdatedBadge.textContent = `Updated ${formatRelativeAge(allJobs[0].createdAt)} ago`;
       }
 
+      const hashMatch = window.location.hash.match(/^#job-([a-f0-9]{24})$/i);
+      if (hashMatch && allJobs.some((j) => String(j._id) === hashMatch[1])) {
+        selectedJobId = hashMatch[1];
+      }
+
       updateCounts();
       renderJobs();
+
+      if (hashMatch && isMobileView() && selectedJobId === hashMatch[1]) {
+        const targetJob = allJobs.find((j) => String(j._id) === selectedJobId);
+        if (targetJob) {
+          renderDetailPane(targetJob);
+          setMobileSheetState(true);
+        }
+      }
     } catch {
       jobsContainer.innerHTML =
         '<div class="empty-feed-box"><p>Failed to load jobs. Please refresh the page.</p></div>';
