@@ -10,11 +10,6 @@
   const domainTrack = document.getElementById('domainFilterTrack');
   const domainSlider = document.getElementById('domainPillSlider');
 
-  // Hide non-working Sign in button while signup/auth is not set up
-  document.querySelectorAll('.nav-signin-pill').forEach((el) => {
-    el.style.display = 'none';
-  });
-
   let allJobs = [];
   let selectedJobId = null;
   let activeType = 'all';
@@ -49,6 +44,63 @@
     const days = Math.floor(hours / 24);
     if (days < 30) return `${days}d`;
     return `${Math.floor(days / 30)}mo`;
+  };
+
+  const cleanJobContent = (rawContent, applyLink = '') => {
+    const normalizedApply = String(applyLink || '').trim().replace(/\/+$/, '').toLowerCase();
+    const lines = String(rawContent || '').split(/\r?\n/);
+    const result = [];
+    let skipNextStandaloneUrl = false;
+
+    const stripDecor = (line) =>
+      line
+        .replace(/^[\s\p{Emoji}\p{Extended_Pictographic}\uFE0F\u200D•▪▫▸►▻➤➢➔➜\-*#_=|>]+/gu, '')
+        .replace(/\*/g, '')
+        .trim();
+
+    for (const rawLine of lines) {
+      const trimmed = rawLine.trim();
+      const cleaned = stripDecor(trimmed);
+
+      if (!trimmed) {
+        result.push('');
+        continue;
+      }
+
+      if (skipNextStandaloneUrl && /^https?:\/\/\S+$/i.test(trimmed)) {
+        skipNextStandaloneUrl = false;
+        continue;
+      }
+      if (skipNextStandaloneUrl) skipNextStandaloneUrl = false;
+
+      const lowerTrimmed = trimmed.replace(/\/+$/, '').toLowerCase();
+      if (normalizedApply && lowerTrimmed.includes(normalizedApply)) continue;
+
+      if (
+        /^(?:apply(?:\s*now|\s*here|\s*link)?|direct\s*apply(?:\s*link)?|official\s*apply(?:\s*link)?|application\s*link|registration\s*link)\s*[:\-–—]?\s*(?:https?:\/\/\S+)?$/i.test(
+          cleaned
+        )
+      ) {
+        if (!/https?:\/\//i.test(cleaned)) skipNextStandaloneUrl = true;
+        continue;
+      }
+
+      if (
+        /^(?:join|follow|subscribe)\s+(?:techupdates|our\s+(?:whatsapp|telegram|youtube|linkedin|community))/i.test(
+          cleaned
+        ) ||
+        /join\s+techupdates\s+for\s+more/i.test(cleaned) ||
+        /(?:whatsapp\.com\/channel|chat\.whatsapp\.com|t\.me\/techupdates|youtube\.com\/@techupdates|linkedin\.com\/in\/bakinarendar)/i.test(
+          trimmed
+        )
+      ) {
+        continue;
+      }
+
+      result.push(rawLine);
+    }
+
+    return result.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   };
 
   const moveSlider = (track, slider) => {
@@ -105,6 +157,7 @@
 
   const renderDetailPane = async (summaryJob) => {
     if (!detailPane || window.innerWidth <= 960) return;
+
     if (!summaryJob) {
       detailPane.innerHTML =
         '<div class="job-detail-placeholder"><strong>Select a role on the left</strong><span>Click any job card to view full details here.</span></div>';
@@ -113,32 +166,86 @@
 
     const id = String(summaryJob._id);
     const jobUrl = `/job/${createJobSlug(summaryJob)}`;
+    const fullShareUrl = `${window.location.origin}${jobUrl}`;
 
-    const renderContent = (fullJob) => {
+    const paintPane = (fullJob, isLoading = false) => {
       const target = fullJob || summaryJob;
-      const bodyText =
-        target.content ||
-        (Array.isArray(target.highlights) && target.highlights.length
+      const age = formatRelativeAge(target.createdAt);
+      const rawBody = target.content
+        ? cleanJobContent(target.content, target.applyLink)
+        : Array.isArray(target.highlights) && target.highlights.length
           ? target.highlights.join('\n\n')
-          : `${target.title} at ${target.company} (${target.location || 'India'}).`);
+          : `${target.title} at ${target.company} (${target.location || 'India'}).`;
+
+      const logoHtml = target.companyImage
+        ? `<img src="${esc(target.companyImage)}" alt="${esc(target.company)}" onerror="this.parentElement.innerHTML='<span class=\\'jcard-logo-fallback\\'>${esc((target.company || 'T').charAt(0).toUpperCase())}</span>'" />`
+        : `<span class="jcard-logo-fallback">${esc((target.company || 'T').charAt(0).toUpperCase())}</span>`;
+
+      const skills = Array.isArray(summaryJob.skills) ? summaryJob.skills : [];
+      const skillsHtml = skills.length
+        ? `<div class="jcard-skills" style="margin-top:12px;">${skills.map((s) => `<span class="skill-chip">${esc(s)}</span>`).join('')}</div>`
+        : '';
+
+      const metaParts = [target.location || 'India'];
+      if (summaryJob.workMode && !String(target.location || '').toLowerCase().includes(summaryJob.workMode.toLowerCase())) {
+        metaParts.push(summaryJob.workMode);
+      }
+      metaParts.push(summaryJob.isIntern ? 'Internship' : 'Full-time');
+      metaParts.push(`Posted ${age} ago`);
 
       detailPane.innerHTML = `
         <div class="pane-head">
-          <div>
-            <div class="jcard-company">${esc(target.company)} &middot; ${esc(target.location || 'India')}</div>
-            <h2 class="pane-title">${esc(target.title)}</h2>
+          <div class="jcard-identity">
+            <div class="jcard-logo pane-logo">${logoHtml}</div>
+            <div>
+              <div class="jcard-company">${esc(target.company)}</div>
+              <h2 class="pane-title">${esc(target.title)}</h2>
+              <div class="jcard-meta-line">${metaParts.map((m) => `<span>${esc(m)}</span>`).join('<span>&middot;</span>')}</div>
+            </div>
           </div>
-          <span class="jcard-age">${formatRelativeAge(target.createdAt)}</span>
+          <div class="pane-head-actions">
+            <button type="button" class="pane-icon-btn" id="paneCopyLinkBtn" title="Copy job link" aria-label="Copy job link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            </button>
+            <a href="${jobUrl}" class="pane-icon-btn" title="Open full page" aria-label="Open full page">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+          </div>
         </div>
-        <div class="pane-body">${esc(bodyText)}</div>
+
+        ${skillsHtml}
+
+        <div class="pane-prep-banner">
+          <div>
+            <strong>Preparing for ${esc(target.company)}?</strong>
+            <span>Practice company-wise DSA sheets, OA questions, and real interview experiences.</span>
+          </div>
+          <div class="pane-prep-links">
+            <a href="/prep">DSA Hub &rarr;</a>
+            <a href="/oa">OA &rarr;</a>
+          </div>
+        </div>
+
+        <div class="pane-section-label">Job description</div>
+        <div class="pane-body">${esc(rawBody)}${isLoading ? '\n\nLoading full description...' : ''}</div>
+
         <div class="pane-footer">
           <div class="jcard-actions-left">
-            <a href="/prep?category=company-dsa" class="btn-card-ghost">Practice DSA</a>
-            <a href="${jobUrl}" class="btn-card-ghost">Open Full Page</a>
+            <a href="/experiences" class="btn-card-ghost">Experiences</a>
+            <a href="${jobUrl}" class="btn-card-ghost">Full Page</a>
           </div>
           <a href="${esc(target.applyLink || jobUrl)}" target="_blank" rel="noopener noreferrer" class="btn-card-apply" data-track-click="${esc(id)}">Apply &rarr;</a>
         </div>
       `;
+
+      const copyBtn = document.getElementById('paneCopyLinkBtn');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', () => {
+          navigator.clipboard.writeText(fullShareUrl).catch(() => {});
+          copyBtn.classList.add('copied');
+          setTimeout(() => copyBtn.classList.remove('copied'), 1200);
+        });
+      }
 
       const applyLinkEl = detailPane.querySelector('[data-track-click]');
       if (applyLinkEl) {
@@ -152,18 +259,18 @@
     };
 
     if (detailCache.has(id)) {
-      renderContent(detailCache.get(id));
+      paintPane(detailCache.get(id), false);
       return;
     }
 
-    renderContent(summaryJob);
+    paintPane(summaryJob, true);
 
     try {
       const res = await fetch(`/api/jobs/${encodeURIComponent(id)}`);
       if (res.ok) {
         const full = await res.json();
         detailCache.set(id, full);
-        if (String(selectedJobId) === id) renderContent(full);
+        if (String(selectedJobId) === id) paintPane(full, false);
       }
     } catch {}
   };
@@ -218,7 +325,7 @@
         const idStr = String(job._id);
         const jobUrl = `/job/${createJobSlug(job)}`;
         const age = formatRelativeAge(job.createdAt);
-        const delayMs = Math.min(idx * 22, 220);
+        const delayMs = Math.min(idx * 20, 200);
         const isSelected = idStr === selectedJobId;
 
         const logoHtml = job.companyImage
@@ -288,9 +395,7 @@
       }).catch(() => {});
     }
 
-    if (e.target.closest('[data-stop-bubble="1"]')) {
-      return;
-    }
+    if (e.target.closest('[data-stop-bubble="1"]')) return;
 
     const card = e.target.closest('.job-card-compact[data-job-id]');
     if (!card) return;
