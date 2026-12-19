@@ -428,12 +428,27 @@ const isNegatedContext = (str, idx) =>
     str.slice(Math.max(0, idx - 34), idx)
   );
 
-const extractRole = ({ title = '', h1 = '', fetchFailed = false }) => {
+const extractRole = ({ title = '', h1 = '', url = '', fetchFailed = false }) => {
+  const urlLeaf = (() => {
+    try {
+      const parts = decodeURIComponent(new URL(String(url || '').trim()).pathname || '')
+        .split('/')
+        .filter(Boolean);
+      return (parts[parts.length - 1] || '').toLowerCase().replace(/[-_]+/g, ' ').trim();
+    } catch {
+      return '';
+    }
+  })();
+
   const candidates = fetchFailed
-    ? [{ label: 'title', text: String(title || '') }]
+    ? [
+        { label: 'title', text: String(title || '') },
+        { label: 'url', text: urlLeaf }
+      ]
     : [
         { label: 'title', text: String(title || '') },
-        { label: 'h1', text: String(h1 || '') }
+        { label: 'h1', text: String(h1 || '') },
+        { label: 'url', text: urlLeaf }
       ];
 
   const detectBaseRole = (s) => {
@@ -497,53 +512,59 @@ const extractRole = ({ title = '', h1 = '', fetchFailed = false }) => {
     return `${base} Intern`;
   };
 
+  let bestBase = null;
+  let baseEv = null;
+  let dualFteEv = null;
+  let dualSlashEv = null;
+  let internEv = null;
+
+  const dualFteRx1 = /\b(?:intern(?:ship)?s?)(?:\s*[\/|+,&]\s*|\s+(?:and|or)\s+|\s+)(?:fte|full[\s-]?time)\b/i;
+  const dualFteRx2 = /\b(?:fte|full[\s-]?time)(?:\s*[\/|+,&]\s*|\s+(?:and|or)\s+|\s+)(?:intern(?:ship)?s?)\b/i;
+  const dualSlashRx = /\b(?:software\s+(?:engineer(?:ing)?|developer|dev)|swe|sde)\s*(?:\/|\||\bor\b)\s*intern(?:ship)?s?\b/i;
+  const internRx = /\b(?:intern|internship|internships|co[\s-]?op|summer\s+analyst)\b/i;
+
   for (const src of candidates) {
-    const s = src.text;
-    if (!s) continue;
-
-    const hasIntern = /\b(?:intern|internship|internships|co[\s-]?op|summer\s+analyst)\b/i.test(s);
-    const hasDualFteIntern =
-      /\b(?:intern(?:ship)?s?)\s*(?:\/|\||\+|&|\band\b|\bor\b)\s*(?:fte|full[\s-]?time)\b/i.test(s) ||
-      /\b(?:fte|full[\s-]?time)\s*(?:\/|\||\+|&|\band\b|\bor\b)\s*(?:intern(?:ship)?s?)\b/i.test(s);
-    const hasDualEngSlashIntern =
-      /\b(?:software\s+(?:engineer(?:ing)?|developer|dev)|swe|sde)\s*(?:\/|\||\bor\b)\s*intern(?:ship)?s?\b/i.test(
-        s
-      );
-
-    const { base, matched } = detectBaseRole(s);
-
-    if (hasDualFteIntern) {
-      const m = s.match(/.{0,14}(?:intern(?:ship)?s?|fte|full[\s-]?time).{0,22}/i);
-      return {
-        role: `${internLabel(base)} + FTE`,
-        evidence: `${src.label}: "${String(m ? m[0] : s).trim().slice(0, 45)}"`
-      };
+    if (!src.text) continue;
+    if (!bestBase) {
+      const { base, matched } = detectBaseRole(src.text);
+      if (base) {
+        bestBase = base;
+        baseEv = `${src.label}: "${String(matched).trim().slice(0, 35)}"`;
+      }
     }
-    if (hasDualEngSlashIntern) {
-      const m = s.match(
-        /\b(?:software\s+(?:engineer(?:ing)?|developer|dev)|swe|sde)\s*(?:\/|\||\bor\b)\s*intern(?:ship)?s?\b/i
-      );
-      const dual = base === 'SDE' || base === 'SDE-1' || base === 'SDE-2' ? 'SDE / Intern' : 'SWE / Intern';
-      return {
-        role: dual,
-        evidence: `${src.label}: "${String(m ? m[0] : s).trim().slice(0, 45)}"`
-      };
+    if (!dualFteEv) {
+      const m = src.text.match(dualFteRx1) || src.text.match(dualFteRx2);
+      if (m) dualFteEv = `${src.label}: "${m[0].trim().slice(0, 35)}"`;
     }
-    if (hasIntern) {
-      const hit = matched || (s.match(/\b(?:intern|internship|co[\s-]?op|summer\s+analyst)\b/i) || [''])[0];
-      return {
-        role: internLabel(base),
-        evidence: `${src.label}: "${String(hit).trim().slice(0, 45)}"`
-      };
+    if (!dualSlashEv) {
+      const m = src.text.match(dualSlashRx);
+      if (m) dualSlashEv = `${src.label}: "${m[0].trim().slice(0, 45)}"`;
     }
-    if (base) {
-      return {
-        role: base,
-        evidence: `${src.label}: "${String(matched).trim().slice(0, 45)}"`
-      };
+    if (!internEv) {
+      const m = src.text.match(internRx);
+      if (m) internEv = `${src.label}: "${m[0].trim().slice(0, 30)}"`;
     }
   }
 
+  if (dualFteEv) {
+    return {
+      role: `${internLabel(bestBase)} + FTE`,
+      evidence: baseEv && baseEv !== dualFteEv ? `${baseEv} + ${dualFteEv}` : dualFteEv
+    };
+  }
+  if (dualSlashEv) {
+    const dual = bestBase === 'SDE' || bestBase === 'SDE-1' || bestBase === 'SDE-2' ? 'SDE / Intern' : 'SWE / Intern';
+    return { role: dual, evidence: dualSlashEv };
+  }
+  if (internEv) {
+    return {
+      role: internLabel(bestBase),
+      evidence: baseEv && baseEv !== internEv ? `${baseEv} + ${internEv}` : internEv
+    };
+  }
+  if (bestBase) {
+    return { role: bestBase, evidence: baseEv };
+  }
   return { role: null, evidence: null };
 };
 
@@ -762,7 +783,7 @@ const analyzeExperienceSignals = ({
     offerConfidence = 'medium';
   }
 
-  const roleRes = extractRole({ title, h1, fetchFailed });
+  const roleRes = extractRole({ title, h1, url, fetchFailed });
   const batchRes = extractBatch({ title, h1, bodyLead, fetchFailed });
   const verdictRes = extractVerdict({
     title,
