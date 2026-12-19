@@ -10,10 +10,24 @@ const { resolveCompanyFavicon } = require('../utils/companyLogo');
 
 const router = express.Router();
 
+// ---------------- PROVIDER & ENV CONFIG ----------------
+
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
-const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
-const ALLOWED_MODELS = new Set(['gemini-3.5-flash-lite', 'gemini-3.5-flash', DEFAULT_MODEL]);
+const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const ALLOWED_MODELS = new Set([
+  'gemini-3.5-flash-lite',
+  'gemini-3.5-flash',
+  'gemini-3.8-flash',
+  DEFAULT_MODEL
+]);
+
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || '';
+const OPENROUTER_MODEL = process.env.OPENROUTER_MODEL || 'openrouter/free';
+
+const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
+const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+const GROQ_FALLBACK_MODEL = process.env.GROQ_FALLBACK_MODEL || 'openai/gpt-oss-20b';
 
 const GITHUB_PAT = process.env.GITHUB_PAT || '';
 const GITHUB_REPO = process.env.GITHUB_REPO || 'BAKINARENDAR/TechUpdates';
@@ -21,6 +35,8 @@ const GITHUB_BRANCH = process.env.GITHUB_BRANCH || 'main';
 const ADMIN_TOTP_SECRET = (process.env.ADMIN_TOTP_SECRET || '').replace(/[\s-]/g, '').toUpperCase();
 const TOKEN_SECRET = process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || 'tu-admin-agent-secret';
 const ADMIN_TOKEN_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours
+const MAX_AGENT_STEPS = 12;
+const PROVIDER_TIMEOUT_MS = 35000;
 
 // ---------------- TOTP (GOOGLE AUTHENTICATOR) HELPERS ----------------
 
@@ -142,6 +158,9 @@ const detectSource = (url) => {
   if (u.includes('medium.com')) return 'Medium';
   if (u.includes('linkedin.com')) return 'LinkedIn';
   if (u.includes('github.com')) return 'GitHub';
+  if (u.includes('naukri.com') || u.includes('codingninjas.com')) return 'CodingNinjas';
+  if (u.includes('glassdoor.')) return 'Glassdoor';
+  if (u.includes('ambitionbox.')) return 'AmbitionBox';
   return 'External Source';
 };
 
@@ -156,95 +175,283 @@ const resolveLogo = async (company, referenceUrl = '') => {
   return domainGuess ? `https://www.google.com/s2/favicons?domain=${domainGuess}.com&sz=128` : '';
 };
 
-const fetchWebpageText = async (url) => {
+const isBlockedHost = (hostname) => {
+  const h = String(hostname || '').toLowerCase();
+  return (
+    !h ||
+    h === 'localhost' ||
+    h === '::1' ||
+    /^127\./.test(h) ||
+    /^10\./.test(h) ||
+    /^169\.254\./.test(h) ||
+    /^192\.168\./.test(h) ||
+    /^172\.(1[6-9]|2\d|3[01])\./.test(h)
+  );
+};
+
+const decodeHtmlEntities = (s) =>
+  String(s || '')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
+
+const fetchWebpageText = async (url, maxChars = 5500, timeoutMs = 10000) => {
   const cleanUrl = String(url || '').trim();
-  if (!/^https?:\/\//i.test(cleanUrl)) {
+  let parsed;
+  try {
+    parsed = new URL(cleanUrl);
+  } catch {
+    throw new Error('Invalid URL format.');
+  }
+  if (!/^https?:$/i.test(parsed.protocol)) {
     throw new Error('URL must start with http:// or https://');
   }
+  if (isBlockedHost(parsed.hostname)) {
+    throw new Error('Blocked internal or localhost URL.');
+  }
+
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const resp = await fetch(cleanUrl, {
       signal: controller.signal,
+      redirect: 'follow',
       headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         Accept: 'text/html,application/xhtml+xml,application/json;q=0.9,*/*;q=0.8'
       }
     });
     const raw = await resp.text();
-    const cleaned = raw
-      .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-      .replace(/&nbsp;/gi, ' ')
-      .replace(/&amp;/gi, '&')
-      .replace(/&lt;/gi, '<')
-      .replace(/&gt;/gi, '>')
+    const titleMatch = raw.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const metaMatch = raw.match(
+      /<meta[^>]+name=["']description["'][^>]+content=["']([\s\S]*?)["'][^>]*>/i
+    );
+    const pageTitle = decodeHtmlEntities(titleMatch ? titleMatch[1] : '').replace(/\s+/g, ' ').trim();
+    const metaDesc = decodeHtmlEntities(metaMatch ? metaMatch[1] : '').replace(/\s+/g, ' ').trim();
+
+    const cleaned = decodeHtmlEntities(
+      raw
+        .replace(/<!--[\s\S]*?-->/g, ' ')
+        .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+        .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+        .replace(/<noscript[\s\S]*?<\/noscript>/gi, ' ')
+        .replace(/<svg[\s\S]*?<\/svg>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+    )
       .replace(/\s+/g, ' ')
       .trim();
-    return { url: cleanUrl, status: resp.status, text: cleaned.slice(0, 14000) };
+
+    const limit = Math.min(Math.max(Number(maxChars) || 5500, 1000), 10000);
+    return {
+      url: cleanUrl,
+      status: resp.status,
+      ok: resp.ok,
+      pageTitle: pageTitle.slice(0, 300),
+      metaDesc: metaDesc.slice(0, 500),
+      text: cleaned.slice(0, limit),
+      truncated: cleaned.length > limit
+    };
   } finally {
     clearTimeout(timer);
   }
 };
 
+// ---------------- INTERVIEW EXPERIENCE DYNAMIC ANALYZER ----------------
+
+const getEnumValues = (Model, subPath, fallback) => {
+  const pathObj =
+    Model.schema.path(subPath) ||
+    Model.schema.path(subPath.split('.')[0])?.schema?.path(subPath.split('.').slice(1).join('.'));
+  return Array.isArray(pathObj?.enumValues) && pathObj.enumValues.length
+    ? pathObj.enumValues
+    : fallback;
+};
+
+const normalizeOfferType = (raw) => {
+  const v = String(raw || '').trim().toLowerCase();
+  if (!v) return null;
+  if (/on[\s-]?campus|campus\s*(drive|placement|hiring)|pool\s*campus/.test(v)) return 'On-Campus';
+  if (/off[\s-]?campus|offcampus|direct\s*apply|career\s*portal/.test(v)) return 'Off-Campus';
+  if (/referral|referred/.test(v)) return 'Referral';
+  return null;
+};
+
+const normalizeVerdict = (raw) => {
+  const v = String(raw || '').trim().toLowerCase();
+  if (!v) return null;
+  if (/reject|not\s*selected|declin/.test(v)) return 'Rejected';
+  if (/select|offer|hired|accept/.test(v)) return 'Selected';
+  if (/pend|wait|await|hold/.test(v)) return 'Pending';
+  return null;
+};
+
+const analyzeExperienceSignals = ({ url = '', title = '', pageTitle = '', metaDesc = '', text = '' }) => {
+  const urlSlug = String(url).toLowerCase().replace(/[-_/]+/g, ' ');
+  const headline = `${title} ${pageTitle} ${metaDesc}`.toLowerCase();
+  const bodyLead = String(text || '').slice(0, 3500).toLowerCase();
+  const bodyTail = String(text || '').slice(3500, 9000).toLowerCase();
+
+  const buckets = [
+    {
+      label: 'On-Campus',
+      patterns: [
+        /\bon[\s-]?campus\b/g,
+        /\bcampus\s+(placement|drive|hiring|recruitment|interview)\b/g,
+        /\b(visited|came to)\s+(our|my|the)\s+(campus|college|university)\b/g,
+        /\bplacement\s+cell\b/g,
+        /\btpo\b/g,
+        /\bpool\s+campus\b/g,
+        /\bcollege\s+drive\b/g
+      ]
+    },
+    {
+      label: 'Referral',
+      patterns: [
+        /\b(via|through|with|got|using)\s+(a\s+)?referral\b/g,
+        /\breferred\s+by\b/g,
+        /\bemployee\s+referral\b/g
+      ]
+    },
+    {
+      label: 'Off-Campus',
+      patterns: [
+        /\boff[\s-]?campus\b/g,
+        /\boffcampus\b/g,
+        /\bapplied\s+(directly|online|through\s+careers|via\s+careers|on\s+careers)\b/g,
+        /\bcareer(s)?\s+(portal|page|site)\b/g,
+        /\bcold\s+(email|dm|message)\b/g,
+        /\bwalk[\s-]?in\b/g
+      ]
+    }
+  ];
+
+  const scores = {};
+  for (const b of buckets) {
+    let score = 0;
+    for (const rx of b.patterns) {
+      if ((urlSlug.match(rx) || []).length) score += 4;
+      if ((headline.match(rx) || []).length) score += 3;
+      if ((bodyLead.match(rx) || []).length) score += 2;
+      if ((bodyTail.match(rx) || []).length) score += 1;
+    }
+    scores[b.label] = score;
+  }
+
+  const ranked = Object.entries(scores).sort((a, b) => b[1] - a[1]);
+  const [topLabel, topScore] = ranked[0];
+  const secondScore = ranked[1]?.[1] || 0;
+  const offerType = topScore >= 2 && topScore > secondScore ? topLabel : null;
+
+  const combinedTop = `${urlSlug} ${headline} ${bodyLead}`;
+  let verdict = null;
+  if (
+    /\b(verdict\s*[:\-–]\s*rejected|not\s+selected|did\s+not\s+(make|clear|get)|got\s+rejected|rejected\s+after|unfortunately.*reject)\b/.test(
+      combinedTop
+    )
+  ) {
+    verdict = 'Rejected';
+  } else if (
+    /\b(verdict\s*[:\-–]\s*(pending|awaited|waitlisted)|awaiting\s+results?|result\s+pending|waitlisted)\b/.test(
+      combinedTop
+    )
+  ) {
+    verdict = 'Pending';
+  } else if (
+    /\b(verdict\s*[:\-–]\s*selected|\bselected\b|got\s+(the\s+)?offer|received\s+(an?\s+)?offer|offer\s+extended|accepted\s+the\s+offer)\b/.test(
+      combinedTop
+    )
+  ) {
+    verdict = 'Selected';
+  }
+
+  let batch = null;
+  const batchMatch =
+    combinedTop.match(/(?:batch|class\s+of|pass\s*out|graduat\w*)\s*(?:of|:|-)?\s*(202[0-8])\b/i) ||
+    combinedTop.match(/\b(202[0-8])\s*(?:batch|pass\s*out|grad)/i) ||
+    `${urlSlug} ${headline}`.match(/\b(202[1-8])\b/);
+  if (batchMatch) batch = batchMatch[1];
+
+  const roleText = `${title} ${pageTitle}`;
+  const rolePatterns = [
+    [/\bSDE[\s-]?Intern\b/i, 'SDE Intern'],
+    [/\bSoftware\s+(?:Engineering|Developer|Dev)\s+Intern\b/i, 'SDE Intern'],
+    [/\bSDE[\s-]?2\b|\bSDE[\s-]?II\b/i, 'SDE-2'],
+    [/\bSDE[\s-]?1\b|\bSDE[\s-]?I\b/i, 'SDE-1'],
+    [/\bSoftware\s+Development\s+Engineer\b|\bSDE\b/i, 'SDE'],
+    [/\bSoftware\s+Engineer\b|\bSWE\b/i, 'Software Engineer'],
+    [/\bML\s+Engineer\b|\bMachine\s+Learning\s+Engineer\b|\bAI\s+Engineer\b/i, 'AI / ML Engineer'],
+    [/\bData\s+Analyst\b/i, 'Data Analyst'],
+    [/\bData\s+Scientist\b/i, 'Data Scientist'],
+    [/\bFrontend\s+(?:Engineer|Developer)\b/i, 'Frontend Engineer'],
+    [/\bBackend\s+(?:Engineer|Developer)\b/i, 'Backend Engineer'],
+    [/\bFull[\s-]?Stack\s+(?:Engineer|Developer)\b/i, 'Full-Stack Engineer'],
+    [/\bQA\s+(?:Engineer|Intern)\b|\bSDET\b/i, 'QA / SDET'],
+    [/\bProduct\s+Engineer\b/i, 'Product Engineer'],
+    [/\bSystem\s+Engineer\b/i, 'System Engineer'],
+    [/\bGraduate\s+Engineer\s+Trainee\b|\bGET\b/i, 'GET'],
+    [/\bAssociate\s+Software\s+Engineer\b|\bASE\b/i, 'ASE'],
+    [/\bAnalyst\b/i, 'Analyst'],
+    [/\bIntern(?:ship)?\b/i, 'Intern']
+  ];
+  let role = null;
+  for (const [rx, label] of rolePatterns) {
+    if (rx.test(roleText)) {
+      role = label;
+      break;
+    }
+  }
+
+  return {
+    offerType,
+    offerScores: scores,
+    verdict,
+    batch,
+    role,
+    source: detectSource(url)
+  };
+};
+
 // ---------------- GITHUB API HELPERS ----------------
+
+const sanitizeRepoPath = (rawPath) => {
+  const cleaned = String(rawPath || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').trim();
+  if (cleaned.includes('..')) throw new Error('Invalid repository path.');
+  return cleaned;
+};
 
 const ghFetch = async (apiPath, options = {}) => {
   if (!GITHUB_PAT) {
-    throw new Error('GITHUB_PAT is not configured in environment variables.');
+    throw new Error('GITHUB_PAT is not configured in server environment variables.');
   }
-  const resp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}${apiPath}`, {
-    ...options,
-    headers: {
-      Authorization: `Bearer ${GITHUB_PAT}`,
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'TechUpdates-Admin-Agent',
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...(options.headers || {})
-    }
-  });
-  const data = await resp.json().catch(() => ({}));
-  if (!resp.ok) {
-    throw new Error(data.message || `GitHub API error (${resp.status})`);
-  }
-  return data;
-};
-
-// ---------------- GEMINI CALLER WITH AUTO-FALLBACK ----------------
-
-const callGemini = async (requestedModel, payload) => {
-  const modelToUse = ALLOWED_MODELS.has(requestedModel) ? requestedModel : DEFAULT_MODEL;
-
-  const invoke = async (model) => {
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-    const resp = await fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}${apiPath}`, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${GITHUB_PAT}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'TechUpdates-Admin-Agent',
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.headers || {})
+      }
     });
     const data = await resp.json().catch(() => ({}));
-    return { ok: resp.ok, status: resp.status, data, model };
-  };
-
-  const first = await invoke(modelToUse);
-  if (first.ok) {
-    return { ...first, fallbackUsed: false };
-  }
-
-  // Auto-fallback to gemini-3.5-flash-lite on 429 rate limit or 404/503 availability issues
-  if (modelToUse !== FALLBACK_MODEL && [429, 404, 503].includes(first.status)) {
-    const second = await invoke(FALLBACK_MODEL);
-    if (second.ok) {
-      return { ...second, fallbackUsed: true };
+    if (!resp.ok) {
+      const err = new Error(`GitHub API ${resp.status}: ${data.message || 'Request failed'}`);
+      err.status = resp.status;
+      throw err;
     }
-    return { ...second, fallbackUsed: true };
+    return data;
+  } finally {
+    clearTimeout(timer);
   }
-
-  return { ...first, fallbackUsed: false };
 };
 
 // ---------------- TOOL DEFINITIONS ----------------
@@ -252,15 +459,18 @@ const callGemini = async (requestedModel, payload) => {
 const TOOL_DECLARATIONS = [
   {
     name: 'get_site_stats',
-    description: 'Get total counts of Jobs, Prep Categories, Prep Sheets/Guides, OA Hubs, and Interview Experiences.',
+    description: 'Get counts of Jobs, Prep Categories, Prep Sheets/Guides, OA Hubs, and Interview Experiences.',
     parameters: { type: 'OBJECT', properties: {} }
   },
   {
     name: 'fetch_webpage_text',
-    description: 'Fetch and extract clean text from a career portal or webpage URL to analyze a job description, eligibility, batch, skills, and location.',
+    description: 'Fetch and extract clean text, title, and description from an HTTP/HTTPS URL.',
     parameters: {
       type: 'OBJECT',
-      properties: { url: { type: 'STRING' } },
+      properties: {
+        url: { type: 'STRING' },
+        maxChars: { type: 'INTEGER' }
+      },
       required: ['url']
     }
   },
@@ -296,7 +506,7 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'create_job',
-    description: 'Publish a new job or internship listing. Auto-resolves company logo if logoUrl is omitted.',
+    description: 'Publish a new job or internship listing. Auto-resolves company logo if omitted.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -349,7 +559,7 @@ const TOOL_DECLARATIONS = [
       type: 'OBJECT',
       properties: {
         name: { type: 'STRING' },
-        group: { type: 'STRING', description: 'Sheets, Core CS & AI, or Other' },
+        group: { type: 'STRING' },
         h1: { type: 'STRING' },
         intro: { type: 'STRING' }
       },
@@ -382,7 +592,7 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'list_prep_items',
-    description: 'List Prep Sheets and Core CS Study Guides.',
+    description: 'List Prep Sheets and Study Guides.',
     parameters: {
       type: 'OBJECT',
       properties: { category: { type: 'STRING' }, search: { type: 'STRING' } }
@@ -390,7 +600,7 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'get_prep_item',
-    description: 'Inspect a Prep Sheet or Study Guide by slug or _id, including its problems list.',
+    description: 'Inspect a Prep Sheet or Study Guide by slug or _id.',
     parameters: {
       type: 'OBJECT',
       properties: { slugOrId: { type: 'STRING' } },
@@ -531,6 +741,24 @@ const TOOL_DECLARATIONS = [
     }
   },
   {
+    name: 'update_oa_link',
+    description: 'Update an existing OA question link inside a company hub.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        slugOrId: { type: 'STRING' },
+        linkIdentifier: { type: 'STRING' },
+        title: { type: 'STRING' },
+        url: { type: 'STRING' },
+        examName: { type: 'STRING' },
+        topic: { type: 'STRING' },
+        difficulty: { type: 'STRING' },
+        batch: { type: 'STRING' }
+      },
+      required: ['slugOrId', 'linkIdentifier']
+    }
+  },
+  {
     name: 'delete_oa_link',
     description: 'Delete a single OA question link from a company hub.',
     parameters: {
@@ -555,7 +783,7 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'get_experience_hub',
-    description: 'Inspect all interview experience links inside a company hub.',
+    description: 'Inspect all interview experience links and tags (role, verdict, offerType, batch, source) inside a hub.',
     parameters: {
       type: 'OBJECT',
       properties: { slugOrId: { type: 'STRING' } },
@@ -564,13 +792,14 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'upsert_experience',
-    description: 'Create or append published Interview Experience links for a company.',
+    description: 'Create or update Interview Experience links for a company. Always analyze the link first to pass accurate offerType (On-Campus/Off-Campus/Referral), verdict, role, and batch.',
     parameters: {
       type: 'OBJECT',
       properties: {
         company: { type: 'STRING' },
         summary: { type: 'STRING' },
         logoUrl: { type: 'STRING' },
+        updateExisting: { type: 'BOOLEAN' },
         links: {
           type: 'ARRAY',
           items: {
@@ -591,6 +820,66 @@ const TOOL_DECLARATIONS = [
     }
   },
   {
+    name: 'update_experience_link',
+    description: 'Update tags/metadata of an existing interview experience link in place by _id, url, or title.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        slugOrId: { type: 'STRING' },
+        linkIdentifier: { type: 'STRING' },
+        title: { type: 'STRING' },
+        role: { type: 'STRING' },
+        verdict: { type: 'STRING' },
+        offerType: { type: 'STRING' },
+        batch: { type: 'STRING' },
+        source: { type: 'STRING' },
+        status: { type: 'STRING' }
+      },
+      required: ['slugOrId', 'linkIdentifier']
+    }
+  },
+  {
+    name: 'bulk_update_experiences',
+    description: 'Update multiple existing interview experience links in one call.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        updates: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              slugOrId: { type: 'STRING' },
+              linkIdentifier: { type: 'STRING' },
+              title: { type: 'STRING' },
+              role: { type: 'STRING' },
+              verdict: { type: 'STRING' },
+              offerType: { type: 'STRING' },
+              batch: { type: 'STRING' },
+              source: { type: 'STRING' }
+            },
+            required: ['slugOrId', 'linkIdentifier']
+          }
+        }
+      },
+      required: ['updates']
+    }
+  },
+  {
+    name: 'analyze_and_update_experience_links',
+    description: 'Fetch and analyze stored Interview Experience links in batches (single hub via slugOrId, or all hubs if omitted) and dynamically update offerType (On-Campus/Off-Campus/Referral), verdict, batch, generic role, and source. Leaves ambiguous links untouched.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        slugOrId: { type: 'STRING' },
+        offset: { type: 'INTEGER' },
+        limit: { type: 'INTEGER' },
+        dryRun: { type: 'BOOLEAN' },
+        fetchPages: { type: 'BOOLEAN' }
+      }
+    }
+  },
+  {
     name: 'delete_experience_link',
     description: 'Delete a single interview experience link from a company hub.',
     parameters: {
@@ -601,7 +890,7 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'clear_all_experience_links',
-    description: 'Remove all interview experience links from every company hub in one step while keeping all company cards intact.',
+    description: 'Remove all interview experience links from every company hub while keeping company cards.',
     parameters: { type: 'OBJECT', properties: {} }
   },
   {
@@ -620,7 +909,7 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'github_read_file',
-    description: 'Read the full text content of a file from the TechUpdates GitHub repository.',
+    description: 'Read a file from the TechUpdates GitHub repository (up to 28,000 chars).',
     parameters: {
       type: 'OBJECT',
       properties: { path: { type: 'STRING' } },
@@ -629,7 +918,7 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'github_commit_file',
-    description: 'Create or update a file in the TechUpdates GitHub repository. Triggers live auto-deploy.',
+    description: 'Create or update a complete file in the TechUpdates GitHub repository (triggers live deploy).',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -642,7 +931,7 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'github_delete_file',
-    description: 'Permanently delete a file from the TechUpdates GitHub repository.',
+    description: 'Delete a file from the TechUpdates GitHub repository.',
     parameters: {
       type: 'OBJECT',
       properties: { path: { type: 'STRING' }, commitMessage: { type: 'STRING' } },
@@ -650,6 +939,70 @@ const TOOL_DECLARATIONS = [
     }
   }
 ];
+
+const WRITE_TOOLS = new Set([
+  'update_company_logo',
+  'create_job',
+  'update_job',
+  'delete_job',
+  'create_prep_category',
+  'update_prep_category',
+  'delete_prep_category',
+  'create_prep_item',
+  'update_prep_item',
+  'append_prep_problems',
+  'delete_prep_problem',
+  'delete_prep_item',
+  'upsert_oa_hub',
+  'update_oa_link',
+  'delete_oa_link',
+  'delete_oa_hub',
+  'upsert_experience',
+  'update_experience_link',
+  'bulk_update_experiences',
+  'analyze_and_update_experience_links',
+  'delete_experience_link',
+  'clear_all_experience_links',
+  'delete_experience',
+  'github_commit_file',
+  'github_delete_file'
+]);
+
+const toJsonSchema = (schema) => {
+  if (!schema || typeof schema !== 'object') return schema;
+  const out = {};
+  for (const [k, v] of Object.entries(schema)) {
+    if (k === 'type' && typeof v === 'string') {
+      out[k] = v.toLowerCase();
+    } else if (k === 'properties' && v && typeof v === 'object') {
+      out.properties = {};
+      for (const [pk, pv] of Object.entries(v)) out.properties[pk] = toJsonSchema(pv);
+    } else if (k === 'items' && v && typeof v === 'object') {
+      out.items = toJsonSchema(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+};
+
+const OPENAI_TOOLS = TOOL_DECLARATIONS.map((t) => ({
+  type: 'function',
+  function: {
+    name: t.name,
+    description: t.description,
+    parameters: toJsonSchema(t.parameters)
+  }
+}));
+
+const COMPACT_OPENAI_TOOLS = TOOL_DECLARATIONS.map((t) => ({
+  type: 'function',
+  function: {
+    name: t.name,
+    description: t.description.slice(0, 90),
+    parameters: toJsonSchema(t.parameters)
+  }
+}));
 
 // ---------------- TOOL EXECUTOR ----------------
 
@@ -660,6 +1013,11 @@ const findBySlugOrId = async (Model, slugOrId, lean = false) => {
   const q = Model.findOne(query);
   return lean ? q.lean() : q;
 };
+
+const matchLink = (link, target) =>
+  String(link._id || '').toLowerCase() === target ||
+  String(link.url || '').toLowerCase().trim() === target ||
+  String(link.title || '').toLowerCase().trim() === target;
 
 const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => {
   switch (name) {
@@ -675,12 +1033,13 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
     }
 
     case 'fetch_webpage_text':
-      return fetchWebpageText(args.url);
+      return fetchWebpageText(args.url, args.maxChars || 5500);
 
     case 'update_company_logo': {
       const company = String(args.company || '').trim();
       if (!company) return { error: 'company is required.' };
-      const nextLogo = String(args.logoUrl || '').trim() || (await resolveLogo(company, args.referenceUrl || ''));
+      const nextLogo =
+        String(args.logoUrl || '').trim() || (await resolveLogo(company, args.referenceUrl || ''));
       if (!nextLogo) return { error: 'Could not resolve a logo URL.' };
       const rx = new RegExp(`^${company.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
       const [jobsRes, prepRes, oaRes, expRes] = await Promise.all([
@@ -689,22 +1048,25 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
         OAQuestion.updateMany({ company: rx }, { $set: { logoUrl: nextLogo } }),
         InterviewExperience.updateMany({ company: rx }, { $set: { logoUrl: nextLogo } })
       ]);
-      return {
-        success: true,
-        company,
-        logoUrl: nextLogo,
-        updated: {
-          jobs: jobsRes.modifiedCount || 0,
-          prepSheets: prepRes.modifiedCount || 0,
-          oaHubs: oaRes.modifiedCount || 0,
-          experiences: expRes.modifiedCount || 0
-        }
+      const matched = {
+        jobs: jobsRes.matchedCount || 0,
+        prepSheets: prepRes.matchedCount || 0,
+        oaHubs: oaRes.matchedCount || 0,
+        experiences: expRes.matchedCount || 0
       };
+      const updated = {
+        jobs: jobsRes.modifiedCount || 0,
+        prepSheets: prepRes.modifiedCount || 0,
+        oaHubs: oaRes.modifiedCount || 0,
+        experiences: expRes.modifiedCount || 0
+      };
+      const totalModified = updated.jobs + updated.prepSheets + updated.oaHubs + updated.experiences;
+      return { success: true, company, logoUrl: nextLogo, matched, updated, totalModified, noChange: totalModified === 0 };
     }
 
     case 'list_jobs': {
       const q = String(args.search || '').trim();
-      const limit = Math.min(Math.max(Number(args.limit) || 15, 1), 50);
+      const limit = Math.min(Math.max(Number(args.limit) || 15, 1), 40);
       const filter = q
         ? { $or: [{ company: { $regex: q, $options: 'i' } }, { title: { $regex: q, $options: 'i' } }] }
         : {};
@@ -745,12 +1107,28 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       if (!mongoose.Types.ObjectId.isValid(args.id)) return { error: 'Invalid job ID.' };
       const existing = await Job.findById(args.id);
       if (!existing) return { error: 'Job not found.' };
+      const changed = [];
       ['title', 'company', 'location', 'applyLink', 'content', 'logoUrl'].forEach((k) => {
-        if (args[k] !== undefined) existing[k] = String(args[k]).trim();
+        if (args[k] !== undefined && String(args[k]).trim() !== String(existing[k] || '').trim()) {
+          existing[k] = String(args[k]).trim();
+          changed.push(k);
+        }
       });
-      if (args.refreshLogo) existing.logoUrl = await resolveLogo(existing.company, existing.applyLink);
-      await existing.save();
-      return { success: true, id: String(existing._id), title: existing.title, logoUrl: existing.logoUrl };
+      if (args.refreshLogo) {
+        const nextLogo = await resolveLogo(existing.company, existing.applyLink);
+        if (nextLogo !== existing.logoUrl) {
+          existing.logoUrl = nextLogo;
+          changed.push('logoUrl');
+        }
+      }
+      if (changed.length) await existing.save();
+      return {
+        success: true,
+        id: String(existing._id),
+        title: existing.title,
+        changedFields: changed,
+        noChange: changed.length === 0
+      };
     }
 
     case 'delete_job': {
@@ -761,7 +1139,10 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
 
     case 'list_prep_categories': {
       const cats = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
-      return { count: cats.length, categories: cats.map((c) => ({ id: String(c._id), name: c.name, slug: c.slug, group: c.group })) };
+      return {
+        count: cats.length,
+        categories: cats.map((c) => ({ id: String(c._id), name: c.name, slug: c.slug, group: c.group }))
+      };
     }
 
     case 'create_prep_category': {
@@ -772,7 +1153,10 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const group = ['Sheets', 'Core CS & AI', 'Other'].includes(args.group) ? args.group : 'Sheets';
       const count = await PrepCategory.countDocuments();
       const created = await PrepCategory.create({
-        name, slug, group, order: count + 1,
+        name,
+        slug,
+        group,
+        order: count + 1,
         h1: String(args.h1 || '').trim(),
         intro: String(args.intro || '').trim()
       });
@@ -814,7 +1198,10 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       return {
         count: items.length,
         items: items.map((i) => ({
-          id: String(i._id), title: i.title, slug: i.slug, category: i.category,
+          id: String(i._id),
+          title: i.title,
+          slug: i.slug,
+          category: i.category,
           problemCount: Array.isArray(i.problems) ? i.problems.length : 0
         }))
       };
@@ -824,12 +1211,21 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const item = await findBySlugOrId(PrepItem, args.slugOrId, true);
       if (!item) return { error: 'Prep item not found.' };
       return {
-        id: String(item._id), title: item.title, slug: item.slug, category: item.category,
-        companyName: item.companyName, logoUrl: item.logoUrl, summary: item.summary,
-        contentPreview: String(item.content || '').slice(0, 3000),
+        id: String(item._id),
+        title: item.title,
+        slug: item.slug,
+        category: item.category,
+        companyName: item.companyName,
+        logoUrl: item.logoUrl,
+        summary: item.summary,
+        contentPreview: String(item.content || '').slice(0, 1500),
         problemCount: Array.isArray(item.problems) ? item.problems.length : 0,
-        problems: (item.problems || []).slice(0, 120).map((p) => ({
-          pid: p.pid, title: p.title, difficulty: p.difficulty, topic: p.topic, link: p.link
+        problems: (item.problems || []).slice(0, 80).map((p) => ({
+          pid: p.pid,
+          title: p.title,
+          difficulty: p.difficulty,
+          topic: p.topic,
+          link: p.link
         }))
       };
     }
@@ -842,21 +1238,29 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       if (await PrepItem.findOne({ slug }).lean()) return { error: `Prep item "${slug}" already exists.` };
       const companyName = String(args.companyName || '').trim();
       const problems = Array.isArray(args.problems)
-        ? args.problems.filter((p) => p && p.title).map((p, idx) => ({
-            pid: `${slug}-${toSlug(p.title) || idx + 1}`,
-            title: String(p.title).trim(),
-            topic: String(p.topic || 'General').trim(),
-            topics: [String(p.topic || 'General').trim()],
-            difficulty: ['Easy', 'Medium', 'Hard'].includes(p.difficulty) ? p.difficulty : 'Medium',
-            link: String(p.link || '').trim()
-          }))
+        ? args.problems
+            .filter((p) => p && p.title)
+            .map((p, idx) => ({
+              pid: `${slug}-${toSlug(p.title) || idx + 1}`,
+              title: String(p.title).trim(),
+              topic: String(p.topic || 'General').trim(),
+              topics: [String(p.topic || 'General').trim()],
+              difficulty: ['Easy', 'Medium', 'Hard'].includes(p.difficulty) ? p.difficulty : 'Medium',
+              link: String(p.link || '').trim()
+            }))
         : [];
       const logoUrl = String(args.logoUrl || '').trim() || (companyName ? await resolveLogo(companyName) : '');
       const created = await PrepItem.create({
-        title, slug, category, itemType: problems.length ? 'sheet' : 'guide',
-        companyName, logoUrl,
+        title,
+        slug,
+        category,
+        itemType: problems.length ? 'sheet' : 'guide',
+        companyName,
+        logoUrl,
         summary: String(args.summary || `Curated ${title} on TechUpdates.`).trim(),
-        content: String(args.content || ''), problems, order: 100
+        content: String(args.content || ''),
+        problems,
+        order: 100
       });
       return { success: true, id: String(created._id), slug: created.slug, url: `/prep/${created.slug}` };
     }
@@ -878,16 +1282,24 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const incoming = Array.isArray(args.problems) ? args.problems.filter((p) => p && p.title) : [];
       if (!incoming.length) return { error: 'Provide at least one problem.' };
       const seenTitles = new Set((item.problems || []).map((p) => String(p.title || '').toLowerCase().trim()));
-      const seenLinks = new Set((item.problems || []).map((p) => String(p.link || '').toLowerCase().trim()).filter(Boolean));
+      const seenLinks = new Set(
+        (item.problems || []).map((p) => String(p.link || '').toLowerCase().trim()).filter(Boolean)
+      );
       let added = 0;
+      let skipped = 0;
       incoming.forEach((p, idx) => {
         const cleanTitle = String(p.title).trim();
         const cleanLink = String(p.link || '').trim();
-        if (seenTitles.has(cleanTitle.toLowerCase()) || (cleanLink && seenLinks.has(cleanLink.toLowerCase()))) return;
+        if (seenTitles.has(cleanTitle.toLowerCase()) || (cleanLink && seenLinks.has(cleanLink.toLowerCase()))) {
+          skipped += 1;
+          return;
+        }
         const topic = String(p.topic || 'General').trim();
         item.problems.push({
           pid: `${item.slug}-${toSlug(cleanTitle) || Date.now() + idx}`,
-          title: cleanTitle, topic, topics: [topic],
+          title: cleanTitle,
+          topic,
+          topics: [topic],
           family: p.family ? String(p.family).trim() : undefined,
           subtopic: p.subtopic ? String(p.subtopic).trim() : undefined,
           difficulty: ['Easy', 'Medium', 'Hard'].includes(p.difficulty) ? p.difficulty : 'Medium',
@@ -897,9 +1309,19 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
         if (cleanLink) seenLinks.add(cleanLink.toLowerCase());
         added += 1;
       });
-      if (item.problems.length > 0) item.itemType = 'sheet';
-      await item.save();
-      return { success: true, slug: item.slug, added, totalProblems: item.problems.length, url: `/prep/${item.slug}` };
+      if (added > 0) {
+        item.itemType = 'sheet';
+        await item.save();
+      }
+      return {
+        success: true,
+        slug: item.slug,
+        added,
+        skipped,
+        totalProblems: item.problems.length,
+        url: `/prep/${item.slug}`,
+        noChange: added === 0
+      };
     }
 
     case 'delete_prep_problem': {
@@ -908,7 +1330,9 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const target = String(args.pidOrTitle || '').trim().toLowerCase();
       const before = item.problems.length;
       item.problems = item.problems.filter(
-        (p) => String(p.pid || '').toLowerCase() !== target && String(p.title || '').toLowerCase().trim() !== target
+        (p) =>
+          String(p.pid || '').toLowerCase() !== target &&
+          String(p.title || '').toLowerCase().trim() !== target
       );
       const removed = before - item.problems.length;
       if (!removed) return { error: `No problem matched "${args.pidOrTitle}".` };
@@ -926,23 +1350,47 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
     case 'list_oa_hubs': {
       const q = String(args.search || '').trim();
       const filter = q ? { company: { $regex: q, $options: 'i' } } : {};
-      const items = await OAQuestion.find(filter).select('_id company slug links').sort({ company: 1 }).limit(40).lean();
-      return { count: items.length, hubs: items.map((o) => ({ id: String(o._id), company: o.company, slug: o.slug, questionCount: (o.links || []).length })) };
+      const items = await OAQuestion.find(filter)
+        .select('_id company slug links')
+        .sort({ company: 1 })
+        .limit(40)
+        .lean();
+      return {
+        count: items.length,
+        hubs: items.map((o) => ({
+          id: String(o._id),
+          company: o.company,
+          slug: o.slug,
+          questionCount: (o.links || []).length
+        }))
+      };
     }
 
     case 'get_oa_hub': {
       const hub = await findBySlugOrId(OAQuestion, args.slugOrId, true);
       if (!hub) return { error: 'OA hub not found.' };
       return {
-        id: String(hub._id), company: hub.company, slug: hub.slug, logoUrl: hub.logoUrl,
-        links: (hub.links || []).map((l) => ({ id: String(l._id), title: l.title, url: l.url, difficulty: l.difficulty, topic: l.topic }))
+        id: String(hub._id),
+        company: hub.company,
+        slug: hub.slug,
+        logoUrl: hub.logoUrl,
+        links: (hub.links || []).map((l) => ({
+          id: String(l._id),
+          title: l.title,
+          url: l.url,
+          examName: l.examName,
+          difficulty: l.difficulty,
+          topic: l.topic,
+          batch: l.batch,
+          source: l.source
+        }))
       };
     }
 
     case 'upsert_oa_hub': {
       const company = String(args.company || '').trim();
       const cleanLinks = (Array.isArray(args.links) ? args.links : [])
-        .filter((l) => l && l.url && /^https?:\/\//i.test(l.url.trim()))
+        .filter((l) => l && l.url && /^https?:\/\//i.test(String(l.url).trim()))
         .map((l) => ({
           title: String(l.title || 'OA Coding Problem').trim().slice(0, 200),
           url: String(l.url).trim().slice(0, 500),
@@ -958,25 +1406,75 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       if (existing) {
         const seen = new Set(existing.links.map((x) => x.url.toLowerCase()));
         let added = 0;
+        let skipped = 0;
         cleanLinks.forEach((nl) => {
           if (!seen.has(nl.url.toLowerCase())) {
             existing.links.push(nl);
             seen.add(nl.url.toLowerCase());
             added += 1;
+          } else {
+            skipped += 1;
           }
         });
-        if (args.logoUrl) existing.logoUrl = String(args.logoUrl).trim();
-        else if (!existing.logoUrl) existing.logoUrl = await resolveLogo(company);
-        await existing.save();
-        return { success: true, slug, added, total: existing.links.length, url: `/oa/${slug}` };
+        let metaChanged = false;
+        if (args.logoUrl && args.logoUrl !== existing.logoUrl) {
+          existing.logoUrl = String(args.logoUrl).trim();
+          metaChanged = true;
+        } else if (!existing.logoUrl) {
+          existing.logoUrl = await resolveLogo(company);
+          metaChanged = true;
+        }
+        if (added > 0 || metaChanged) await existing.save();
+        return {
+          success: true,
+          slug,
+          added,
+          updated: 0,
+          skipped,
+          total: existing.links.length,
+          url: `/oa/${slug}`,
+          noChange: added === 0 && !metaChanged
+        };
       }
       const logoUrl = String(args.logoUrl || '').trim() || (await resolveLogo(company));
       const created = await OAQuestion.create({
-        company, slug, title: `${company} Online Assessment (OA) Questions (2026-27)`,
+        company,
+        slug,
+        title: `${company} Online Assessment (OA) Questions (2026-27)`,
         summary: String(args.summary || `Curated ${company} OA coding questions.`).trim(),
-        logoUrl, links: cleanLinks
+        logoUrl,
+        links: cleanLinks
       });
-      return { success: true, slug: created.slug, added: cleanLinks.length, url: `/oa/${created.slug}` };
+      return {
+        success: true,
+        slug: created.slug,
+        added: cleanLinks.length,
+        updated: 0,
+        skipped: 0,
+        total: cleanLinks.length,
+        url: `/oa/${created.slug}`
+      };
+    }
+
+    case 'update_oa_link': {
+      const hub = await findBySlugOrId(OAQuestion, args.slugOrId);
+      if (!hub) return { error: 'OA hub not found.' };
+      const target = String(args.linkIdentifier || '').trim().toLowerCase();
+      const link = (hub.links || []).find((l) => matchLink(l, target));
+      if (!link) return { error: `No OA link matched "${args.linkIdentifier}".` };
+      const changed = [];
+      ['title', 'url', 'examName', 'topic', 'difficulty', 'batch'].forEach((k) => {
+        if (args[k] !== undefined && String(args[k]).trim() !== String(link[k] || '').trim()) {
+          link[k] = String(args[k]).trim();
+          changed.push(k);
+        }
+      });
+      if (args.url !== undefined) link.source = detectSource(link.url);
+      if (changed.length) {
+        hub.markModified('links');
+        await hub.save();
+      }
+      return { success: true, slug: hub.slug, updated: changed.length > 0, changedFields: changed, noChange: changed.length === 0 };
     }
 
     case 'delete_oa_link': {
@@ -984,9 +1482,7 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       if (!hub) return { error: 'OA hub not found.' };
       const target = String(args.linkIdentifier || '').trim().toLowerCase();
       const before = hub.links.length;
-      hub.links = hub.links.filter(
-        (l) => String(l._id || '').toLowerCase() !== target && String(l.url || '').toLowerCase().trim() !== target && String(l.title || '').toLowerCase().trim() !== target
-      );
+      hub.links = hub.links.filter((l) => !matchLink(l, target));
       const removed = before - hub.links.length;
       if (!removed) return { error: `No OA link matched "${args.linkIdentifier}".` };
       await hub.save();
@@ -1003,58 +1499,470 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
     case 'list_experiences': {
       const q = String(args.search || '').trim();
       const filter = q ? { company: { $regex: q, $options: 'i' } } : {};
-      const items = await InterviewExperience.find(filter).select('_id company slug links').sort({ company: 1 }).limit(40).lean();
-      return { count: items.length, hubs: items.map((e) => ({ id: String(e._id), company: e.company, slug: e.slug, count: (e.links || []).length })) };
+      const items = await InterviewExperience.find(filter)
+        .select('_id company slug links')
+        .sort({ company: 1 })
+        .limit(60)
+        .lean();
+      return {
+        count: items.length,
+        hubs: items.map((e) => ({
+          id: String(e._id),
+          company: e.company,
+          slug: e.slug,
+          count: (e.links || []).length
+        }))
+      };
     }
 
     case 'get_experience_hub': {
       const hub = await findBySlugOrId(InterviewExperience, args.slugOrId, true);
       if (!hub) return { error: 'Experience hub not found.' };
       return {
-        id: String(hub._id), company: hub.company, slug: hub.slug, logoUrl: hub.logoUrl,
-        links: (hub.links || []).map((l) => ({ id: String(l._id), title: l.title, url: l.url, role: l.role, verdict: l.verdict, batch: l.batch }))
+        id: String(hub._id),
+        company: hub.company,
+        slug: hub.slug,
+        logoUrl: hub.logoUrl,
+        links: (hub.links || []).map((l) => ({
+          id: String(l._id),
+          title: l.title,
+          url: l.url,
+          role: l.role,
+          verdict: l.verdict,
+          offerType: l.offerType,
+          batch: l.batch,
+          source: l.source,
+          status: l.status
+        }))
       };
     }
 
     case 'upsert_experience': {
       const company = String(args.company || '').trim();
-      const cleanLinks = (Array.isArray(args.links) ? args.links : [])
-        .filter((l) => l && l.url && /^https?:\/\//i.test(l.url.trim()))
-        .map((l) => ({
-          title: String(l.title || `${company} Interview Experience`).trim().slice(0, 220),
-          url: String(l.url).trim().slice(0, 500),
-          role: String(l.role || 'SDE / Intern').trim().slice(0, 100),
-          verdict: ['Selected', 'Rejected', 'Pending'].includes(l.verdict) ? l.verdict : 'Selected',
-          offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(l.offerType) ? l.offerType : 'Off-Campus',
-          batch: String(l.batch || '2026').trim().slice(0, 40),
-          source: detectSource(l.url),
-          status: 'published'
-        }));
-      if (!company || !cleanLinks.length) return { error: 'company and at least one valid link are required.' };
+      const updateExisting = args.updateExisting !== false;
+      const offerEnum = getEnumValues(InterviewExperience, 'links.offerType', ['Off-Campus', 'On-Campus', 'Referral']);
+      const verdictEnum = getEnumValues(InterviewExperience, 'links.verdict', ['Selected', 'Rejected', 'Pending']);
+      const rawLinks = (Array.isArray(args.links) ? args.links : []).filter(
+        (l) => l && l.url && /^https?:\/\//i.test(String(l.url).trim())
+      );
+      if (!company || !rawLinks.length) return { error: 'company and at least one valid link are required.' };
+
+      const needsOfferReview = [];
+      const cleanLinks = rawLinks.map((l) => {
+        const cleanUrl = String(l.url).trim().slice(0, 500);
+        const cleanTitle = String(l.title || `${company} Interview Experience`).trim().slice(0, 220);
+        const explicitOffer = normalizeOfferType(l.offerType);
+        const guessed = analyzeExperienceSignals({ url: cleanUrl, title: cleanTitle });
+        const resolvedOffer =
+          (explicitOffer && offerEnum.includes(explicitOffer) ? explicitOffer : null) ||
+          (guessed.offerType && offerEnum.includes(guessed.offerType) ? guessed.offerType : null);
+        if (!resolvedOffer) needsOfferReview.push(cleanUrl);
+
+        const explicitVerdict = normalizeVerdict(l.verdict);
+        const resolvedVerdict =
+          (explicitVerdict && verdictEnum.includes(explicitVerdict) ? explicitVerdict : null) ||
+          (guessed.verdict && verdictEnum.includes(guessed.verdict) ? guessed.verdict : verdictEnum[0]);
+
+        return {
+          title: cleanTitle,
+          url: cleanUrl,
+          role: String(l.role || guessed.role || 'SDE / Intern').trim().slice(0, 100),
+          verdict: resolvedVerdict,
+          offerType: resolvedOffer || (offerEnum.includes('Off-Campus') ? 'Off-Campus' : offerEnum[0]),
+          offerTypeExplicit: Boolean(resolvedOffer),
+          batch: String(l.batch || guessed.batch || '2026').trim().slice(0, 40),
+          source: detectSource(cleanUrl),
+          status: 'published',
+          _hasExplicitRole: Boolean(l.role),
+          _hasExplicitVerdict: Boolean(explicitVerdict),
+          _hasExplicitBatch: Boolean(l.batch)
+        };
+      });
+
       const slug = `${toSlug(company)}-interview-experiences`;
       const existing = await InterviewExperience.findOne({ slug });
       if (existing) {
-        const seen = new Set(existing.links.map((x) => x.url.toLowerCase()));
+        const byUrl = new Map(existing.links.map((x) => [String(x.url || '').toLowerCase().trim(), x]));
         let added = 0;
+        let updated = 0;
+        let skipped = 0;
         cleanLinks.forEach((nl) => {
-          if (!seen.has(nl.url.toLowerCase())) {
-            existing.links.push(nl);
-            seen.add(nl.url.toLowerCase());
+          const match = byUrl.get(nl.url.toLowerCase());
+          const payload = {
+            title: nl.title,
+            url: nl.url,
+            role: nl.role,
+            verdict: nl.verdict,
+            offerType: nl.offerType,
+            batch: nl.batch,
+            source: nl.source,
+            status: nl.status
+          };
+          if (!match) {
+            existing.links.push(payload);
+            byUrl.set(nl.url.toLowerCase(), existing.links[existing.links.length - 1]);
             added += 1;
+          } else if (updateExisting) {
+            let changed = false;
+            if (nl.offerTypeExplicit && match.offerType !== nl.offerType) {
+              match.offerType = nl.offerType;
+              changed = true;
+            }
+            if (nl._hasExplicitRole && match.role !== nl.role) {
+              match.role = nl.role;
+              changed = true;
+            }
+            if (nl._hasExplicitVerdict && match.verdict !== nl.verdict) {
+              match.verdict = nl.verdict;
+              changed = true;
+            }
+            if (nl._hasExplicitBatch && match.batch !== nl.batch) {
+              match.batch = nl.batch;
+              changed = true;
+            }
+            if (match.source !== nl.source) {
+              match.source = nl.source;
+              changed = true;
+            }
+            if (changed) updated += 1;
+            else skipped += 1;
+          } else {
+            skipped += 1;
           }
         });
-        if (args.logoUrl) existing.logoUrl = String(args.logoUrl).trim();
-        else if (!existing.logoUrl) existing.logoUrl = await resolveLogo(company);
-        await existing.save();
-        return { success: true, slug, added, total: existing.links.length, url: `/experiences/${slug}` };
+        let metaChanged = false;
+        if (args.logoUrl && args.logoUrl !== existing.logoUrl) {
+          existing.logoUrl = String(args.logoUrl).trim();
+          metaChanged = true;
+        } else if (!existing.logoUrl) {
+          existing.logoUrl = await resolveLogo(company);
+          metaChanged = true;
+        }
+        if (added > 0 || updated > 0 || metaChanged) {
+          existing.markModified('links');
+          await existing.save();
+        }
+        return {
+          success: true,
+          slug,
+          added,
+          updated,
+          skipped,
+          total: existing.links.length,
+          needsOfferReview: needsOfferReview.slice(0, 10),
+          url: `/experiences/${slug}`,
+          noChange: added === 0 && updated === 0 && !metaChanged
+        };
       }
+
       const logoUrl = String(args.logoUrl || '').trim() || (await resolveLogo(company));
+      const docs = cleanLinks.map(({ offerTypeExplicit, _hasExplicitRole, _hasExplicitVerdict, _hasExplicitBatch, ...rest }) => rest);
       const created = await InterviewExperience.create({
-        company, slug, title: `${company} Interview Experiences (2026-27)`,
+        company,
+        slug,
+        title: `${company} Interview Experiences (2026-27)`,
         summary: String(args.summary || `Curated ${company} interview experiences.`).trim(),
-        logoUrl, links: cleanLinks
+        logoUrl,
+        links: docs
       });
-      return { success: true, slug: created.slug, added: cleanLinks.length, url: `/experiences/${created.slug}` };
+      return {
+        success: true,
+        slug: created.slug,
+        added: docs.length,
+        updated: 0,
+        skipped: 0,
+        total: docs.length,
+        needsOfferReview: needsOfferReview.slice(0, 10),
+        url: `/experiences/${created.slug}`
+      };
+    }
+
+    case 'update_experience_link': {
+      const hub = await findBySlugOrId(InterviewExperience, args.slugOrId);
+      if (!hub) return { error: 'Experience hub not found.' };
+      const target = String(args.linkIdentifier || '').trim().toLowerCase();
+      const link = (hub.links || []).find((l) => matchLink(l, target));
+      if (!link) return { error: `No experience link matched "${args.linkIdentifier}".` };
+
+      const offerEnum = getEnumValues(InterviewExperience, 'links.offerType', ['Off-Campus', 'On-Campus', 'Referral']);
+      const verdictEnum = getEnumValues(InterviewExperience, 'links.verdict', ['Selected', 'Rejected', 'Pending']);
+      const before = {
+        offerType: link.offerType,
+        role: link.role,
+        verdict: link.verdict,
+        batch: link.batch,
+        source: link.source
+      };
+      const changed = [];
+
+      if (args.title !== undefined && String(args.title).trim() !== String(link.title || '').trim()) {
+        link.title = String(args.title).trim().slice(0, 220);
+        changed.push('title');
+      }
+      if (args.role !== undefined && String(args.role).trim() !== String(link.role || '').trim()) {
+        link.role = String(args.role).trim().slice(0, 100);
+        changed.push('role');
+      }
+      if (args.batch !== undefined && String(args.batch).trim() !== String(link.batch || '').trim()) {
+        link.batch = String(args.batch).trim().slice(0, 40);
+        changed.push('batch');
+      }
+      if (args.source !== undefined && String(args.source).trim() !== String(link.source || '').trim()) {
+        link.source = String(args.source).trim();
+        changed.push('source');
+      }
+      if (args.status !== undefined && String(args.status).trim() !== String(link.status || '').trim()) {
+        link.status = String(args.status).trim();
+        changed.push('status');
+      }
+      if (args.offerType !== undefined) {
+        const norm = normalizeOfferType(args.offerType);
+        if (!norm || !offerEnum.includes(norm)) {
+          return { error: `Invalid offerType "${args.offerType}". Allowed: ${offerEnum.join(', ')}` };
+        }
+        if (link.offerType !== norm) {
+          link.offerType = norm;
+          changed.push('offerType');
+        }
+      }
+      if (args.verdict !== undefined) {
+        const norm = normalizeVerdict(args.verdict);
+        if (!norm || !verdictEnum.includes(norm)) {
+          return { error: `Invalid verdict "${args.verdict}". Allowed: ${verdictEnum.join(', ')}` };
+        }
+        if (link.verdict !== norm) {
+          link.verdict = norm;
+          changed.push('verdict');
+        }
+      }
+
+      if (changed.length) {
+        hub.markModified('links');
+        await hub.save();
+      }
+      return {
+        success: true,
+        slug: hub.slug,
+        title: link.title,
+        updated: changed.length > 0,
+        changedFields: changed,
+        before,
+        after: {
+          offerType: link.offerType,
+          role: link.role,
+          verdict: link.verdict,
+          batch: link.batch,
+          source: link.source
+        },
+        noChange: changed.length === 0
+      };
+    }
+
+    case 'bulk_update_experiences': {
+      const updates = Array.isArray(args.updates) ? args.updates : [];
+      if (!updates.length) return { error: 'Provide at least one update item.' };
+      const offerEnum = getEnumValues(InterviewExperience, 'links.offerType', ['Off-Campus', 'On-Campus', 'Referral']);
+      const verdictEnum = getEnumValues(InterviewExperience, 'links.verdict', ['Selected', 'Rejected', 'Pending']);
+      const hubCache = new Map();
+      const dirtyHubs = new Set();
+      let updated = 0;
+      let unchanged = 0;
+      let notFound = 0;
+      const errors = [];
+
+      for (const u of updates) {
+        const hubKey = String(u.slugOrId || '').trim();
+        let hub = hubCache.get(hubKey);
+        if (hub === undefined) {
+          hub = await findBySlugOrId(InterviewExperience, hubKey);
+          hubCache.set(hubKey, hub || null);
+        }
+        if (!hub) {
+          notFound += 1;
+          errors.push(`Hub not found: ${hubKey}`);
+          continue;
+        }
+        const target = String(u.linkIdentifier || '').trim().toLowerCase();
+        const link = (hub.links || []).find((l) => matchLink(l, target));
+        if (!link) {
+          notFound += 1;
+          errors.push(`Link not found in ${hub.slug}: ${u.linkIdentifier}`);
+          continue;
+        }
+        let changed = false;
+        if (u.title !== undefined && String(u.title).trim() !== String(link.title || '').trim()) {
+          link.title = String(u.title).trim().slice(0, 220);
+          changed = true;
+        }
+        if (u.role !== undefined && String(u.role).trim() !== String(link.role || '').trim()) {
+          link.role = String(u.role).trim().slice(0, 100);
+          changed = true;
+        }
+        if (u.batch !== undefined && String(u.batch).trim() !== String(link.batch || '').trim()) {
+          link.batch = String(u.batch).trim().slice(0, 40);
+          changed = true;
+        }
+        if (u.source !== undefined && String(u.source).trim() !== String(link.source || '').trim()) {
+          link.source = String(u.source).trim();
+          changed = true;
+        }
+        if (u.offerType !== undefined) {
+          const norm = normalizeOfferType(u.offerType);
+          if (norm && offerEnum.includes(norm) && link.offerType !== norm) {
+            link.offerType = norm;
+            changed = true;
+          }
+        }
+        if (u.verdict !== undefined) {
+          const norm = normalizeVerdict(u.verdict);
+          if (norm && verdictEnum.includes(norm) && link.verdict !== norm) {
+            link.verdict = norm;
+            changed = true;
+          }
+        }
+        if (changed) {
+          updated += 1;
+          dirtyHubs.add(hub);
+        } else {
+          unchanged += 1;
+        }
+      }
+
+      for (const hub of dirtyHubs) {
+        hub.markModified('links');
+        await hub.save();
+      }
+      return {
+        success: true,
+        updated,
+        unchanged,
+        notFound,
+        savedHubs: dirtyHubs.size,
+        errors: errors.slice(0, 15),
+        noChange: updated === 0
+      };
+    }
+
+    case 'analyze_and_update_experience_links': {
+      const dryRun = Boolean(args.dryRun);
+      const fetchPages = args.fetchPages !== false;
+      const offset = Math.max(Number(args.offset) || 0, 0);
+      const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 40);
+      const offerEnum = getEnumValues(InterviewExperience, 'links.offerType', ['Off-Campus', 'On-Campus', 'Referral']);
+      const verdictEnum = getEnumValues(InterviewExperience, 'links.verdict', ['Selected', 'Rejected', 'Pending']);
+
+      const hubs = args.slugOrId
+        ? [await findBySlugOrId(InterviewExperience, args.slugOrId)].filter(Boolean)
+        : await InterviewExperience.find({}).sort({ company: 1 });
+
+      if (!hubs.length) return { error: 'No matching experience hubs found.' };
+
+      const flatLinks = [];
+      for (const hub of hubs) {
+        for (const link of hub.links || []) {
+          flatLinks.push({ hub, link });
+        }
+      }
+
+      const slice = flatLinks.slice(offset, offset + limit);
+      const dirtyHubs = new Set();
+      let updated = 0;
+      let unchanged = 0;
+      let skipped = 0;
+      let failedFetches = 0;
+      const changes = [];
+      const skippedList = [];
+
+      for (const { hub, link } of slice) {
+        let pageData = { pageTitle: '', metaDesc: '', text: '' };
+        let fetchFailed = false;
+        if (fetchPages && /^https?:\/\//i.test(String(link.url || ''))) {
+          try {
+            pageData = await fetchWebpageText(link.url, 6000, 8000);
+            if (!pageData.ok) fetchFailed = true;
+          } catch {
+            fetchFailed = true;
+          }
+          if (fetchFailed) failedFetches += 1;
+        }
+
+        const analysis = analyzeExperienceSignals({
+          url: link.url,
+          title: link.title,
+          pageTitle: pageData.pageTitle,
+          metaDesc: pageData.metaDesc,
+          text: pageData.text
+        });
+
+        const diff = {};
+        if (analysis.offerType && offerEnum.includes(analysis.offerType) && link.offerType !== analysis.offerType) {
+          diff.offerType = { from: link.offerType, to: analysis.offerType };
+          if (!dryRun) link.offerType = analysis.offerType;
+        }
+        if (analysis.verdict && verdictEnum.includes(analysis.verdict) && link.verdict !== analysis.verdict) {
+          diff.verdict = { from: link.verdict, to: analysis.verdict };
+          if (!dryRun) link.verdict = analysis.verdict;
+        }
+        if (analysis.batch && link.batch !== analysis.batch) {
+          diff.batch = { from: link.batch, to: analysis.batch };
+          if (!dryRun) link.batch = analysis.batch;
+        }
+        if (
+          analysis.role &&
+          (!link.role || /^sde\s*\/\s*intern$/i.test(String(link.role).trim())) &&
+          link.role !== analysis.role
+        ) {
+          diff.role = { from: link.role, to: analysis.role };
+          if (!dryRun) link.role = analysis.role;
+        }
+        if (analysis.source && link.source !== analysis.source) {
+          diff.source = { from: link.source, to: analysis.source };
+          if (!dryRun) link.source = analysis.source;
+        }
+
+        if (Object.keys(diff).length > 0) {
+          updated += 1;
+          dirtyHubs.add(hub);
+          if (changes.length < 20) {
+            changes.push({ company: hub.company, title: String(link.title || '').slice(0, 80), diff, fetchFailed });
+          }
+        } else if (!analysis.offerType) {
+          skipped += 1;
+          if (skippedList.length < 15) {
+            skippedList.push({
+              company: hub.company,
+              title: String(link.title || '').slice(0, 70),
+              reason: fetchFailed ? 'fetch_blocked_and_ambiguous_url' : 'ambiguous_offer_type'
+            });
+          }
+        } else {
+          unchanged += 1;
+        }
+      }
+
+      if (!dryRun) {
+        for (const hub of dirtyHubs) {
+          hub.markModified('links');
+          await hub.save();
+        }
+      }
+
+      const nextOffset = offset + slice.length;
+      return {
+        success: true,
+        dryRun,
+        totalLinksInScope: flatLinks.length,
+        analyzed: slice.length,
+        offset,
+        nextOffset: nextOffset < flatLinks.length ? nextOffset : null,
+        updated,
+        unchanged,
+        skipped,
+        failedFetches,
+        savedHubs: dryRun ? 0 : dirtyHubs.size,
+        changes,
+        skippedSample: skippedList
+      };
     }
 
     case 'delete_experience_link': {
@@ -1062,9 +1970,7 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       if (!hub) return { error: 'Experience hub not found.' };
       const target = String(args.linkIdentifier || '').trim().toLowerCase();
       const before = hub.links.length;
-      hub.links = hub.links.filter(
-        (l) => String(l._id || '').toLowerCase() !== target && String(l.url || '').toLowerCase().trim() !== target && String(l.title || '').toLowerCase().trim() !== target
-      );
+      hub.links = hub.links.filter((l) => !matchLink(l, target));
       const removed = before - hub.links.length;
       if (!removed) return { error: `No experience link matched "${args.linkIdentifier}".` };
       await hub.save();
@@ -1076,7 +1982,8 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       return {
         success: true,
         companiesKept: result.matchedCount || 0,
-        companiesCleared: result.modifiedCount || 0
+        companiesCleared: result.modifiedCount || 0,
+        noChange: (result.modifiedCount || 0) === 0
       };
     }
 
@@ -1088,40 +1995,64 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
     }
 
     case 'github_list_files': {
-      const dir = String(args.path || '').replace(/^\/+|\/+$/g, '');
+      const dir = sanitizeRepoPath(args.path || '');
       const entries = await ghFetch(`/contents${dir ? `/${dir}` : ''}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
       const list = Array.isArray(entries) ? entries : [entries];
-      return { repo: GITHUB_REPO, branch: GITHUB_BRANCH, files: list.map((f) => ({ name: f.name, path: f.path, type: f.type, size: f.size })) };
+      return {
+        repo: GITHUB_REPO,
+        branch: GITHUB_BRANCH,
+        count: list.length,
+        files: list.map((f) => ({ name: f.name, path: f.path, type: f.type, size: f.size }))
+      };
     }
 
     case 'github_read_file': {
-      const filePath = String(args.path || '').replace(/^\/+/, '');
+      const filePath = sanitizeRepoPath(args.path);
       if (!filePath) return { error: 'path is required.' };
       const data = await ghFetch(`/contents/${filePath}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
       const decoded = data.content ? Buffer.from(data.content, 'base64').toString('utf8') : '';
-      return { path: data.path, sha: data.sha, content: decoded.slice(0, 45000) };
+      const limit = 28000;
+      return {
+        path: data.path,
+        sha: data.sha,
+        totalChars: decoded.length,
+        truncated: decoded.length > limit,
+        content: decoded.slice(0, limit)
+      };
     }
 
     case 'github_commit_file': {
-      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "GitHub Code Edits" first.' };
-      const filePath = String(args.path || '').replace(/^\/+/, '');
+      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "GitHub Edits" first.' };
+      const filePath = sanitizeRepoPath(args.path);
       const content = String(args.content || '');
       const commitMessage = String(args.commitMessage || `Update ${filePath} via Admin AI Agent`).trim();
-      if (!filePath || !content) return { error: 'path and complete content are required.' };
+      if (!filePath || !content.trim()) return { error: 'path and non-empty complete content are required.' };
       let existingSha;
       try {
         const existing = await ghFetch(`/contents/${filePath}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
         existingSha = existing.sha;
-      } catch {}
-      const payload = { message: commitMessage, content: Buffer.from(content, 'utf8').toString('base64'), branch: GITHUB_BRANCH };
+      } catch (err) {
+        if (err.status !== 404) throw err; // Surface real 401/403/500 auth errors immediately
+      }
+      const payload = {
+        message: commitMessage,
+        content: Buffer.from(content, 'utf8').toString('base64'),
+        branch: GITHUB_BRANCH
+      };
       if (existingSha) payload.sha = existingSha;
       const result = await ghFetch(`/contents/${filePath}`, { method: 'PUT', body: JSON.stringify(payload) });
-      return { success: true, path: filePath, commitSha: result.commit?.sha, commitUrl: result.commit?.html_url };
+      return {
+        success: true,
+        path: filePath,
+        sizeBytes: Buffer.byteLength(content, 'utf8'),
+        commitSha: result.commit?.sha || '',
+        commitUrl: result.commit?.html_url || ''
+      };
     }
 
     case 'github_delete_file': {
-      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "GitHub Code Edits" first.' };
-      const filePath = String(args.path || '').replace(/^\/+/, '');
+      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "GitHub Edits" first.' };
+      const filePath = sanitizeRepoPath(args.path);
       const commitMessage = String(args.commitMessage || `Delete ${filePath} via Admin AI Agent`).trim();
       if (!filePath) return { error: 'path is required.' };
       const existing = await ghFetch(`/contents/${filePath}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
@@ -1129,12 +2060,326 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
         method: 'DELETE',
         body: JSON.stringify({ message: commitMessage, sha: existing.sha, branch: GITHUB_BRANCH })
       });
-      return { success: true, deletedPath: filePath, commitSha: result.commit?.sha };
+      return { success: true, deletedPath: filePath, commitSha: result.commit?.sha || '' };
     }
 
     default:
       return { error: `Unknown tool: ${name}` };
   }
+};
+
+// ---------------- VERIFIED RECEIPT SUMMARIES ----------------
+
+const summarizeToolResult = (name, res) => {
+  if (!res || typeof res !== 'object') return 'Done';
+  if (res.error) return `Error: ${res.error}`;
+
+  switch (name) {
+    case 'analyze_and_update_experience_links':
+      return `${res.dryRun ? '[DRY RUN] ' : ''}Analyzed ${res.analyzed}/${res.totalLinksInScope}: updated ${res.updated}, unchanged ${res.unchanged}, skipped ${res.skipped}${res.nextOffset !== null ? ` (nextOffset=${res.nextOffset})` : ''}`;
+    case 'bulk_update_experiences':
+      return `Updated ${res.updated}, unchanged ${res.unchanged}, not found ${res.notFound}`;
+    case 'update_experience_link':
+    case 'update_oa_link':
+      return `${res.slug}: ${res.updated ? `updated [${(res.changedFields || []).join(', ')}]` : 'no change'}`;
+    case 'upsert_experience':
+    case 'upsert_oa_hub':
+      return `${res.slug}: added ${res.added || 0}, updated ${res.updated || 0}, skipped ${res.skipped || 0} (total ${res.total ?? res.added ?? 0})`;
+    case 'append_prep_problems':
+      return `${res.slug}: added ${res.added || 0}, skipped ${res.skipped || 0} (total ${res.totalProblems || 0})`;
+    case 'update_company_logo':
+      return `${res.company}: modified ${res.totalModified || 0} docs`;
+    case 'clear_all_experience_links':
+      return `Matched ${res.companiesKept || 0} hubs, cleared ${res.companiesCleared || 0}`;
+    case 'github_commit_file':
+      return `Committed ${res.path} (${String(res.commitSha || '').slice(0, 7)})`;
+    case 'github_delete_file':
+      return `Deleted ${res.deletedPath} (${String(res.commitSha || '').slice(0, 7)})`;
+    case 'github_read_file':
+      return `Read ${res.path} (${res.totalChars || 0} chars${res.truncated ? ', TRUNCATED' : ''})`;
+    case 'github_list_files':
+      return `Listed ${res.count || 0} entries in ${res.repo}`;
+    default:
+      if (res.noChange) return 'No change (already matched)';
+      return res.url || res.slug || res.path || (res.count !== undefined ? `${res.count} items` : 'Done');
+  }
+};
+
+// ---------------- HISTORY & TOKEN TRIMMING ----------------
+
+const buildCanonicalHistory = (rawMessages) => {
+  const recent = (Array.isArray(rawMessages) ? rawMessages : []).slice(-6);
+  return recent.map((m, idx) => {
+    const isLast = idx === recent.length - 1;
+    const role = m.role === 'assistant' ? 'assistant' : 'user';
+    const textParts = [];
+    const images = [];
+
+    if (String(m.text || '').trim()) {
+      textParts.push(String(m.text).trim());
+    }
+
+    if (Array.isArray(m.attachments)) {
+      m.attachments.forEach((att) => {
+        if (!att) return;
+        if (att.isText && att.textContent) {
+          const cap = isLast ? 18000 : 1200;
+          const rawTxt = String(att.textContent);
+          const clipped = rawTxt.slice(0, cap);
+          const note = rawTxt.length > cap ? `\n[Truncated ${rawTxt.length - cap} chars]` : '';
+          textParts.push(`--- Attached File: ${att.name || 'file'} ---\n${clipped}${note}\n--- End File ---`);
+        } else if (att.data && att.mimeType && att.mimeType.startsWith('image/')) {
+          if (isLast && images.length < 2) {
+            images.push({ mimeType: att.mimeType, data: att.data });
+          } else {
+            textParts.push(`[Earlier image attachment omitted to save tokens: ${att.name || 'image'}]`);
+          }
+        }
+      });
+    }
+
+    const text = textParts.join('\n\n').trim() || (images.length ? 'Please inspect the attached image.' : 'Continue.');
+    return { role, text, images };
+  });
+};
+
+const pruneOlderToolOutputs = (history) => {
+  const cutoff = Math.max(history.length - 4, 0);
+  for (let i = 0; i < cutoff; i++) {
+    const msg = history[i];
+    if (msg.role === 'tool' && !msg.pruned) {
+      const len = JSON.stringify(msg.result || {}).length;
+      if (len > 1500) {
+        msg.result = {
+          pruned: true,
+          summary: summarizeToolResult(msg.name, msg.result),
+          note: 'Earlier large output pruned to prevent rate limits.'
+        };
+        msg.pruned = true;
+      }
+    }
+  }
+};
+
+const toGeminiContents = (history) => {
+  const contents = [];
+  let i = 0;
+  while (i < history.length) {
+    const entry = history[i];
+    if (entry.role === 'user') {
+      const parts = [{ text: entry.text }];
+      (entry.images || []).forEach((img) => {
+        parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
+      });
+      contents.push({ role: 'user', parts });
+      i += 1;
+    } else if (entry.role === 'assistant') {
+      if (Array.isArray(entry.geminiRawParts) && entry.geminiRawParts.length) {
+        contents.push({ role: 'model', parts: entry.geminiRawParts });
+      } else {
+        const parts = [];
+        if (entry.text) parts.push({ text: entry.text });
+        (entry.toolCalls || []).forEach((tc) => {
+          parts.push({ functionCall: { name: tc.name, args: tc.args || {} } });
+        });
+        contents.push({ role: 'model', parts: parts.length ? parts : [{ text: '' }] });
+      }
+      i += 1;
+    } else if (entry.role === 'tool') {
+      const responseParts = [];
+      while (i < history.length && history[i].role === 'tool') {
+        responseParts.push({
+          functionResponse: {
+            name: history[i].name,
+            response: { result: history[i].result }
+          }
+        });
+        i += 1;
+      }
+      contents.push({ role: 'user', parts: responseParts });
+    } else {
+      i += 1;
+    }
+  }
+  return contents;
+};
+
+const toOpenAIMessages = (systemText, history, { includeImages = true, compact = false, turnStartIndex = 0 } = {}) => {
+  const slice = compact ? history.slice(Math.max(turnStartIndex - 1, 0)) : history;
+  while (slice.length && slice[0].role !== 'user') slice.shift();
+
+  const messages = [{ role: 'system', content: systemText }];
+  for (const entry of slice) {
+    if (entry.role === 'user') {
+      const imgs = entry.images || [];
+      if (includeImages && imgs.length) {
+        messages.push({
+          role: 'user',
+          content: [
+            { type: 'text', text: entry.text },
+            ...imgs.map((img) => ({
+              type: 'image_url',
+              image_url: { url: `data:${img.mimeType};base64,${img.data}` }
+            }))
+          ]
+        });
+      } else {
+        const imgNote = imgs.length ? '\n[Note: image attached but omitted on text-only fallback provider.]' : '';
+        messages.push({ role: 'user', content: `${entry.text}${imgNote}` });
+      }
+    } else if (entry.role === 'assistant') {
+      const msg = {
+        role: 'assistant',
+        content: entry.text || (entry.toolCalls?.length ? null : '')
+      };
+      if (entry.toolCalls?.length) {
+        msg.tool_calls = entry.toolCalls.map((tc) => ({
+          id: tc.id,
+          type: 'function',
+          function: {
+            name: tc.name,
+            arguments: JSON.stringify(tc.args || {})
+          }
+        }));
+      }
+      messages.push(msg);
+    } else if (entry.role === 'tool') {
+      const raw = JSON.stringify(entry.result || {});
+      messages.push({
+        role: 'tool',
+        tool_call_id: entry.callId,
+        content: raw.slice(0, compact ? 3500 : 12000)
+      });
+    }
+  }
+  return messages;
+};
+
+// ---------------- MULTI-PROVIDER CALLERS ----------------
+
+const fetchWithTimeout = async (url, options = {}, timeoutMs = PROVIDER_TIMEOUT_MS) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+const callProvider = async (target, systemText, history, turnStartIndex) => {
+  if (target.provider === 'gemini') {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      target.model
+    )}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const payload = {
+      systemInstruction: { parts: [{ text: systemText }] },
+      contents: toGeminiContents(history),
+      tools: [{ functionDeclarations: TOOL_DECLARATIONS }]
+    };
+    const resp = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(`Gemini (${target.model}) ${resp.status}: ${data?.error?.message || 'Request failed'}`);
+    }
+    const parts = data?.candidates?.[0]?.content?.parts;
+    if (!Array.isArray(parts) || !parts.length) {
+      throw new Error(`Gemini (${target.model}) returned empty content.`);
+    }
+    const text = parts
+      .filter((p) => !p.thought && typeof p.text === 'string')
+      .map((p) => p.text)
+      .join('\n')
+      .trim();
+    const toolCalls = parts
+      .filter((p) => p.functionCall)
+      .map((p, idx) => ({
+        id: `gm_${Date.now()}_${idx}`,
+        name: p.functionCall.name,
+        args: p.functionCall.args || {}
+      }));
+    return { text, toolCalls, geminiRawParts: parts };
+  }
+
+  // OpenAI-compatible (OpenRouter or Groq)
+  const isOpenRouter = target.provider === 'openrouter';
+  const endpoint = isOpenRouter
+    ? 'https://openrouter.ai/api/v1/chat/completions'
+    : 'https://api.groq.com/openai/v1/chat/completions';
+  const apiKey = isOpenRouter ? OPENROUTER_API_KEY : GROQ_API_KEY;
+  const headers = {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+    ...(isOpenRouter ? { 'HTTP-Referer': 'https://techupdates.me', 'X-Title': 'TechUpdates Admin Bot' } : {})
+  };
+  const body = {
+    model: target.model,
+    messages: toOpenAIMessages(systemText, history, {
+      includeImages: target.vision,
+      compact: target.compact,
+      turnStartIndex
+    }),
+    tools: target.compact ? COMPACT_OPENAI_TOOLS : OPENAI_TOOLS,
+    tool_choice: 'auto',
+    temperature: 0.2
+  };
+  const resp = await fetchWithTimeout(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(body)
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const errMsg = data?.error?.message || data?.message || 'Request failed';
+    throw new Error(`${target.provider} (${target.model}) ${resp.status}: ${errMsg}`);
+  }
+  const msg = data?.choices?.[0]?.message;
+  if (!msg) {
+    throw new Error(`${target.provider} (${target.model}) returned empty message.`);
+  }
+  const text = typeof msg.content === 'string' ? msg.content.trim() : '';
+  const toolCalls = Array.isArray(msg.tool_calls)
+    ? msg.tool_calls.map((tc, idx) => {
+        let parsedArgs = {};
+        try {
+          parsedArgs = tc.function?.arguments ? JSON.parse(tc.function.arguments) : {};
+        } catch {
+          parsedArgs = {};
+        }
+        return {
+          id: tc.id || `call_${Date.now()}_${idx}`,
+          name: tc.function?.name || '',
+          args: parsedArgs
+        };
+      }).filter((tc) => tc.name)
+    : [];
+  return { text, toolCalls, geminiRawParts: null };
+};
+
+const buildProviderChain = (requestedModel) => {
+  const chain = [];
+  const geminiModel = ALLOWED_MODELS.has(requestedModel) ? requestedModel : DEFAULT_MODEL;
+
+  if (GEMINI_API_KEY) {
+    chain.push({ provider: 'gemini', model: geminiModel, vision: true, compact: false });
+    if (geminiModel !== FALLBACK_GEMINI_MODEL) {
+      chain.push({ provider: 'gemini', model: FALLBACK_GEMINI_MODEL, vision: true, compact: false });
+    }
+  }
+  if (OPENROUTER_API_KEY) {
+    chain.push({ provider: 'openrouter', model: OPENROUTER_MODEL, vision: true, compact: false });
+  }
+  if (GROQ_API_KEY) {
+    chain.push({ provider: 'groq', model: GROQ_MODEL, vision: false, compact: true });
+    if (GROQ_FALLBACK_MODEL && GROQ_FALLBACK_MODEL !== GROQ_MODEL) {
+      chain.push({ provider: 'groq', model: GROQ_FALLBACK_MODEL, vision: false, compact: true });
+    }
+  }
+  return chain;
 };
 
 // ---------------- AUTH & CHAT ROUTES ----------------
@@ -1161,6 +2406,8 @@ router.post('/login', async (req, res) => {
     res.json({
       token,
       geminiConfigured: Boolean(GEMINI_API_KEY),
+      openrouterConfigured: Boolean(OPENROUTER_API_KEY),
+      groqConfigured: Boolean(GROQ_API_KEY),
       githubConfigured: Boolean(GITHUB_PAT),
       totpEnabled: Boolean(ADMIN_TOTP_SECRET),
       repo: GITHUB_REPO,
@@ -1175,124 +2422,117 @@ router.post('/login', async (req, res) => {
 
 router.post('/chat', verifyAdmin, async (req, res) => {
   try {
-    if (!GEMINI_API_KEY) {
-      return res.status(500).json({ message: 'GEMINI_API_KEY is missing in server environment variables.' });
-    }
-
     const body = await readBody(req);
-    const messages = Array.isArray(body.messages) ? body.messages.slice(-14) : [];
     const allowCodeEdits = Boolean(body.allowCodeEdits);
     const requestedModel = String(body.model || DEFAULT_MODEL).trim();
 
-    if (!messages.length) {
-      return res.status(400).json({ message: 'Please enter a message or attach a file.' });
+    const chain = buildProviderChain(requestedModel);
+    if (!chain.length) {
+      return res.status(500).json({
+        message: 'No AI API keys configured. Add GEMINI_API_KEY, OPENROUTER_API_KEY, or GROQ_API_KEY.'
+      });
     }
 
-    const systemInstruction = {
-      parts: [
-        {
-          text: [
-            'You are TU Bot, the official TechUpdates Admin AI Agent with complete control over techupdates.me.',
-            'You can see and analyze attached screenshots/images (UI references, bug screenshots, job posters) AND read attached code/text files.',
-            'Capabilities:',
-            '- Jobs: fetch & analyze career URLs, extract JD details from pasted text or job-poster images, publish cleanly formatted listings, refresh logos, edit, and delete.',
-            '- Prep Hub, OA Questions, Interview Experiences: full CRUD including appending/deleting single problems or links, and clear_all_experience_links to empty all experience links while keeping company cards.',
-            '- Logos: update_company_logo updates or auto-resolves company logos site-wide.',
-            '- Code & Features: list, read, commit complete updated files, and delete files on GitHub (when GitHub Code Edits is enabled).',
-            'Rules:',
-            '1. When the user attaches a reference image and asks for UI edits, read the target file from GitHub first, apply the visual/layout changes cleanly matching TechUpdates CSS variables, and commit the complete file.',
-            '2. Keep replies crisp, conversational, and action-oriented.'
-          ].join('\n')
-        }
-      ]
-    };
+    const history = buildCanonicalHistory(body.messages);
+    if (!history.length) {
+      return res.status(400).json({ message: 'Please enter a message or attach a file.' });
+    }
+    const turnStartIndex = history.length - 1;
 
-    const contents = messages.map((m) => {
-      const parts = [];
-      let textBlock = String(m.text || '');
-
-      if (Array.isArray(m.attachments)) {
-        m.attachments.forEach((att) => {
-          if (!att) return;
-          if (att.isText && att.textContent) {
-            textBlock += `\n\n--- Attached File: ${att.name || 'file'} ---\n${String(att.textContent).slice(0, 45000)}\n--- End File ---`;
-          } else if (att.data && att.mimeType && att.mimeType.startsWith('image/')) {
-            parts.push({ inlineData: { mimeType: att.mimeType, data: att.data } });
-          }
-        });
-      }
-
-      if (textBlock.trim()) parts.unshift({ text: textBlock.trim() });
-      if (!parts.length) parts.push({ text: 'Please inspect the attached item.' });
-
-      return { role: m.role === 'assistant' ? 'model' : 'user', parts };
-    });
+    const systemText = [
+      'You are TU Bot, the official TechUpdates Admin AI Agent with full authorized control over techupdates.me.',
+      'Execute requested database, content, logo, link-analysis, and GitHub edits directly using tools without stalling or unnecessary caveats.',
+      'Rules:',
+      '1. Never claim work is done unless tool results confirm real non-zero changes (added/updated/modified/removed > 0 or commitSha present). If a tool returns an error or noChange=true, state that clearly.',
+      '2. For Interview Experiences: NEVER default links blindly to Off-Campus. Use analyze_and_update_experience_links for bulk link analysis/tagging (call again with nextOffset until null), or fetch_webpage_text + update_experience_link / bulk_update_experiences for specific links.',
+      '3. When editing GitHub files with GitHub Edits enabled: read the target file first with github_read_file. If truncated=true, DO NOT overwrite it with a partial file—report that the file is too large for a safe single commit.',
+      '4. If a GitHub or DB tool throws an auth/permission error (e.g., 401/403), report the exact error message instead of pretending it succeeded.',
+      '5. Keep replies concise and factual.'
+    ].join('\n');
 
     const actionsTaken = [];
+    const providerErrors = [];
     let finalReply = '';
-    let activeModel = requestedModel;
-    let fallbackTriggered = false;
+    let providerIdx = 0;
+    let activeTarget = chain[0];
+    let fallbackUsed = false;
+    let finishedCleanly = false;
 
-    for (let step = 0; step < 12; step++) {
-      const result = await callGemini(activeModel, {
-        systemInstruction,
-        contents,
-        tools: [{ functionDeclarations: TOOL_DECLARATIONS }]
-      });
+    for (let step = 0; step < MAX_AGENT_STEPS; step++) {
+      pruneOlderToolOutputs(history);
 
-      activeModel = result.model;
-      if (result.fallbackUsed) fallbackTriggered = true;
+      let response = null;
+      while (providerIdx < chain.length) {
+        activeTarget = chain[providerIdx];
+        try {
+          response = await callProvider(activeTarget, systemText, history, turnStartIndex);
+          if (providerIdx > 0) fallbackUsed = true;
+          break;
+        } catch (err) {
+          providerErrors.push(err.message || `${activeTarget.provider} failed`);
+          console.error(`AdminAgent provider error [${activeTarget.provider}/${activeTarget.model}]:`, err.message);
+          providerIdx += 1;
+        }
+      }
 
-      if (!result.ok) {
+      if (!response) {
         return res.status(502).json({
-          message: result.data?.error?.message || `Gemini API error (${result.status})`
+          message: `All configured AI providers failed:\n- ${providerErrors.join('\n- ')}`,
+          actionsTaken
         });
       }
 
-      const modelContent = result.data?.candidates?.[0]?.content;
-      if (!modelContent || !Array.isArray(modelContent.parts)) {
-        finalReply = 'No response returned by the model.';
+      history.push({
+        role: 'assistant',
+        text: response.text,
+        toolCalls: response.toolCalls,
+        geminiRawParts: response.geminiRawParts
+      });
+
+      if (!response.toolCalls || !response.toolCalls.length) {
+        finalReply = response.text;
+        finishedCleanly = true;
         break;
       }
 
-      contents.push(modelContent);
-
-      const functionCalls = modelContent.parts.filter((p) => p.functionCall);
-      if (!functionCalls.length) {
-        finalReply = modelContent.parts
-          .map((p) => p.text || '')
-          .join('\n')
-          .trim();
-        break;
-      }
-
-      const responseParts = [];
-      for (const part of functionCalls) {
-        const { name, args } = part.functionCall;
+      for (const tc of response.toolCalls) {
         let toolResult;
         try {
-          toolResult = await executeTool(name, args || {}, { allowCodeEdits });
+          toolResult = await executeTool(tc.name, tc.args || {}, { allowCodeEdits });
         } catch (toolErr) {
           toolResult = { error: toolErr.message || 'Tool execution failed' };
         }
         actionsTaken.push({
-          tool: name,
-          ok: !toolResult.error,
-          summary: toolResult.error || toolResult.url || toolResult.slug || toolResult.path || 'Done'
+          tool: tc.name,
+          ok: !toolResult.error && !toolResult.noChange,
+          summary: summarizeToolResult(tc.name, toolResult)
         });
-        responseParts.push({
-          functionResponse: { name, response: { result: toolResult } }
+        history.push({
+          role: 'tool',
+          callId: tc.id,
+          name: tc.name,
+          result: toolResult
         });
       }
-
-      contents.push({ role: 'user', parts: responseParts });
     }
 
+    if (!finishedCleanly && !finalReply) {
+      finalReply = `Reached the ${MAX_AGENT_STEPS}-step limit before finishing. Check the verified backend actions below for what actually saved.`;
+    }
+
+    const receiptLines = actionsTaken
+      .filter((a) => WRITE_TOOLS.has(a.tool) || !a.ok)
+      .map((a) => `- ${a.tool}: ${a.summary}`);
+
+    const replyWithReceipts = receiptLines.length
+      ? `${finalReply || 'Actions processed.'}\n\nVerified backend actions:\n${receiptLines.join('\n')}`
+      : finalReply || 'No response returned by the model.';
+
     res.json({
-      reply: finalReply || 'Completed requested actions.',
+      reply: replyWithReceipts,
       actionsTaken,
-      usedModel: activeModel,
-      fallbackUsed: fallbackTriggered
+      usedModel: `${activeTarget.provider}:${activeTarget.model}`,
+      fallbackUsed
     });
   } catch (err) {
     console.error('POST /api/admin-agent/chat error:', err);
