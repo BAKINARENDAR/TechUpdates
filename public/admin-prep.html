@@ -6,9 +6,9 @@
   <title>Prep Hub &amp; DSA | TU Admin</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" href="/images/logo2.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)" />
+  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin />
+  <link href="[https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap](https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap)" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=13" />
   <link rel="stylesheet" href="/css/admin.css?v=4" />
   <script src="/js/theme.js?v=2"></script>
@@ -231,7 +231,7 @@
               id="prepContent"
               class="adm-textarea adm-textarea-mono"
               style="min-height:170px;"
-              placeholder="Write notes, explanations, or paste ```cpp code blocks..."
+              placeholder="Write notes, explanations, or paste &#96;&#96;&#96;cpp code blocks..."
             ></textarea>
             <div id="prepContentPreview" class="adm-md-preview" style="display:none; margin-top:10px;"></div>
 
@@ -540,7 +540,7 @@
                             <span>Explain Code</span>
                           </button>
                         </div>
-                        <textarea class="adm-textarea adm-textarea-mono" data-field="note" style="min-height:105px;" placeholder="Paste ```cpp code or explanation notes...">${esc(p.note)}</textarea>
+                        <textarea class="adm-textarea adm-textarea-mono" data-field="note" style="min-height:105px;" placeholder="Paste &#96;&#96;&#96;cpp code or explanation notes...">${esc(p.note)}</textarea>
                         <div class="adm-md-preview" style="margin-top:8px; max-height:260px;" data-note-preview="${idx}">${notePreview}</div>
                       </div>`
                     : ''
@@ -1125,7 +1125,7 @@
 
         if (e.target.closest('.js-prob-code-bot')) {
           openBotPopup({
-            title: `TU Bot — Explain Code (${p.title || `Q#${idx + 1}`})`,
+            title: `TU Bot — Explain Code (${p.title || 'Q#' + (idx + 1)})`,
             subtitle: 'Paste your solution code for an easy explanation',
             mode: 'explain_code',
             defaultUrl: p.link || '',
