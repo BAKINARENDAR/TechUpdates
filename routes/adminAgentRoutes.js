@@ -582,7 +582,6 @@ const extractBatch = ({ title = '', h1 = '', bodyLead = '', fetchFailed = false 
       str.slice(Math.max(0, idx - 32), idx)
     );
 
-  // Priority 1: Explicit batch / graduation / passout wording
   const explicitPatterns = [
     /(?:batch|class\s+of|pass(?:ing)?\s*out|graduat(?:ing|ion|e|es)?)\s*(?:of|is|for|:|–|-)?\s*(202[0-9])\b/gi,
     /\b(202[0-9])\s*(?:batch|pass(?:ing)?\s*out|grad(?:s|uates?|uating)?)\b/gi
@@ -601,7 +600,6 @@ const extractBatch = ({ title = '', h1 = '', bodyLead = '', fetchFailed = false 
     }
   }
 
-  // Priority 2: Explicit season/month + year or parenthesized year in title/h1 ONLY (never raw URL slugs)
   const titleSources = fetchFailed
     ? [{ label: 'title', text: String(title || '') }]
     : [
@@ -1263,7 +1261,7 @@ const TOOL_DECLARATIONS = [
   },
   {
     name: 'analyze_and_update_experience_links',
-    description: 'Fetch article body of stored Interview Experience links in batches (single hub via slugOrId, or all hubs if omitted) and accurately update offerType, verdict, batch, role, and source with matched evidence quotes. Leaves ambiguous links untouched.',
+    description: 'Fetch article body of stored Interview Experience links in batches and accurately update offerType, verdict, batch, role, and source with matched evidence quotes.',
     parameters: {
       type: 'OBJECT',
       properties: {
@@ -1836,7 +1834,7 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const created = await OAQuestion.create({
         company,
         slug,
-        title: `${company} Online Assessment (OA) Questions (2026-27)`,
+        title: `${company} Online Assessment (OA) Questions`,
         summary: String(args.summary || `Curated ${company} OA coding questions.`).trim(),
         logoUrl,
         links: cleanLinks
@@ -2058,7 +2056,7 @@ const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => 
       const created = await InterviewExperience.create({
         company,
         slug,
-        title: `${company} Interview Experiences (2026-27)`,
+        title: `${company} Interview Experiences`,
         summary: String(args.summary || `Curated ${company} interview experiences.`).trim(),
         logoUrl,
         links: docs
@@ -2799,6 +2797,83 @@ const callProvider = async (target, systemText, history, turnStartIndex) => {
   return { text, toolCalls, geminiRawParts: null };
 };
 
+const callAssistProvider = async (target, systemText, userText) => {
+  if (target.provider === 'gemini') {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      target.model
+    )}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const payload = {
+      systemInstruction: { parts: [{ text: systemText }] },
+      contents: [{ role: 'user', parts: [{ text: userText }] }],
+      generationConfig: { temperature: 0.25 }
+    };
+    const resp = await fetchWithTimeout(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      throw new Error(`Gemini (${target.model}) ${resp.status}: ${data?.error?.message || 'Request failed'}`);
+    }
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const text = parts
+      .filter((p) => !p.thought && typeof p.text === 'string')
+      .map((p) => p.text)
+      .join('\n')
+      .trim();
+    if (!text) throw new Error(`Gemini (${target.model}) returned empty text.`);
+    return text;
+  }
+
+  const isOpenRouter = target.provider === 'openrouter';
+  const endpoint = isOpenRouter
+    ? 'https://openrouter.ai/api/v1/chat/completions'
+    : 'https://api.groq.com/openai/v1/chat/completions';
+  const apiKey = isOpenRouter ? OPENROUTER_API_KEY : GROQ_API_KEY;
+  const headers = {
+    Authorization: `Bearer ${apiKey}`,
+    'Content-Type': 'application/json',
+    ...(isOpenRouter ? { 'HTTP-Referer': 'https://techupdates.me', 'X-Title': 'TechUpdates Admin Bot' } : {})
+  };
+  const resp = await fetchWithTimeout(endpoint, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model: target.model,
+      messages: [
+        { role: 'system', content: systemText },
+        { role: 'user', content: userText }
+      ],
+      temperature: 0.25
+    })
+  });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    const errMsg = data?.error?.message || data?.message || 'Request failed';
+    throw new Error(`${target.provider} (${target.model}) ${resp.status}: ${errMsg}`);
+  }
+  const text = String(data?.choices?.[0]?.message?.content || '').trim();
+  if (!text) throw new Error(`${target.provider} (${target.model}) returned empty text.`);
+  return text;
+};
+
+const parseJsonSafe = (raw) => {
+  const s = String(raw || '').trim();
+  const unfenced = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+  try {
+    return JSON.parse(unfenced);
+  } catch {}
+  const start = unfenced.indexOf('{');
+  const end = unfenced.lastIndexOf('}');
+  if (start !== -1 && end > start) {
+    try {
+      return JSON.parse(unfenced.slice(start, end + 1));
+    } catch {}
+  }
+  return null;
+};
+
 const buildProviderChain = (requestedModel) => {
   const chain = [];
   const geminiModel = ALLOWED_MODELS.has(requestedModel) ? requestedModel : DEFAULT_MODEL;
@@ -2821,7 +2896,57 @@ const buildProviderChain = (requestedModel) => {
   return chain;
 };
 
-// ---------------- AUTH & CHAT ROUTES ----------------
+const ASSIST_PROMPTS = {
+  seo: {
+    expectJson: true,
+    system: [
+      'You are an SEO assistant for techupdates.me (engineering internships, DSA sheets, OA prep, and interview experiences for India).',
+      'Return ONLY valid JSON with these exact keys:',
+      '{ "h1": "", "intro": "", "seoTitle": "", "seoDescription": "", "ogTitle": "", "ogDescription": "", "keywords": "" }',
+      'Rules: Do NOT include years like 2026-27 unless explicitly requested. Keep seoTitle under 60 chars, seoDescription under 155 chars, clear and search-friendly.'
+    ].join('\n')
+  },
+  analyze_dsa: {
+    expectJson: true,
+    system: [
+      'You analyze a DSA / LeetCode / coding problem link or title for techupdates.me.',
+      'Return ONLY valid JSON with these exact keys:',
+      '{ "title": "", "company": "", "topic": "", "difficulty": "Easy|Medium|Hard", "platform": "" }',
+      'Use only clear facts from the input/fetched page. Do not invent broken URLs.'
+    ].join('\n')
+  },
+  analyze_experience: {
+    expectJson: true,
+    system: [
+      'You analyze an interview experience link or pasted text for techupdates.me.',
+      'Return ONLY valid JSON with these exact keys:',
+      '{ "company": "", "title": "", "role": "", "offerType": "On-Campus|Off-Campus|Referral|", "verdict": "Selected|Rejected|Pending|", "batch": "", "evidence": "" }',
+      'Never guess Off-Campus blindly—leave offerType blank if ambiguous.'
+    ].join('\n')
+  },
+  rewrite_experience: {
+    expectJson: false,
+    system: [
+      'You write original, clean, structured interview experience articles in Markdown for techupdates.me.',
+      'Rewrite all facts completely in your own clear English so there is no copied wording or outbound link back to any source platform.',
+      'Structure with: ## Overview, ## Hiring Rounds (round-by-round), ## Topics & Questions Asked, ## Key Takeaways & Tips.'
+    ].join('\n')
+  },
+  explain_code: {
+    expectJson: false,
+    system: [
+      'You are a DSA mentor writing simple, clear explanations for techupdates.me.',
+      'Analyze the provided code and respond in clean Markdown with:',
+      '## Approach (in easy words)\n## Step-by-Step Walkthrough\n## Edge Cases\n## Time & Space Complexity\nPlus the clean code block wrapped in ```cpp (or the detected language) if helpful.'
+    ].join('\n')
+  },
+  general: {
+    expectJson: false,
+    system: 'You are TU Bot, a concise and practical editing assistant for techupdates.me. Follow the admin instruction directly in clean Markdown.'
+  }
+};
+
+// ---------------- AUTH & ADMIN ROUTES ----------------
 
 router.get('/auth-config', (req, res) => {
   res.json({ totpRequired: Boolean(ADMIN_TOTP_SECRET) });
@@ -2859,6 +2984,151 @@ router.post('/login', async (req, res) => {
   }
 });
 
+// Zero-AI dashboard overview stats for /admin
+router.get('/overview', verifyAdmin, async (req, res) => {
+  try {
+    const [
+      jobs,
+      activeJobs,
+      expiredJobs,
+      categories,
+      prepItems,
+      oaHubs,
+      experiences,
+      recentJobs
+    ] = await Promise.all([
+      Job.countDocuments(),
+      Job.countDocuments({ isActive: { $ne: false } }),
+      Job.countDocuments({ isActive: false }),
+      PrepCategory.countDocuments(),
+      PrepItem.countDocuments(),
+      OAQuestion.countDocuments(),
+      InterviewExperience.countDocuments(),
+      Job.find({})
+        .select('_id title company location source isActive createdAt')
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean()
+    ]);
+
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      counts: { jobs, activeJobs, expiredJobs, categories, prepItems, oaHubs, experiences },
+      recentJobs,
+      githubConfigured: Boolean(GITHUB_PAT),
+      totpEnabled: Boolean(ADMIN_TOTP_SECRET),
+      repo: GITHUB_REPO,
+      branch: GITHUB_BRANCH,
+      defaultModel: DEFAULT_MODEL
+    });
+  } catch (err) {
+    console.error('GET /api/admin-agent/overview error:', err);
+    res.status(500).json({ message: 'Failed to load dashboard overview.' });
+  }
+});
+
+// Inline TU Bot popup helper for any field/row/code block
+router.post('/assist', verifyAdmin, async (req, res) => {
+  try {
+    const body = await readBody(req);
+    const mode = ASSIST_PROMPTS[body.mode] ? body.mode : 'general';
+    const instruction = String(body.instruction || '').trim();
+    const url = String(body.url || '').trim();
+    const code = String(body.code || '').trim();
+    const contextText = String(body.context || '').trim();
+    const requestedModel = String(body.model || DEFAULT_MODEL).trim();
+
+    if (!instruction && !url && !code && !contextText) {
+      return res.status(400).json({ message: 'Paste a link, code, or instruction first.' });
+    }
+
+    const chain = buildProviderChain(requestedModel);
+    if (!chain.length) {
+      return res.status(500).json({ message: 'No AI API keys configured.' });
+    }
+
+    let fetchedMeta = null;
+    let fetchError = '';
+    let fetchedBlock = '';
+
+    if (url && /^https?:\/\//i.test(url)) {
+      const isExpMode = mode === 'analyze_experience' || mode === 'rewrite_experience';
+      try {
+        const page = await fetchWebpageText(url, 11000, 10000, isExpMode);
+        fetchedMeta = {
+          url: page.url,
+          ok: page.ok,
+          blockedOrEmpty: page.blockedOrEmpty,
+          pageTitle: page.pageTitle,
+          h1: page.h1,
+          metaDesc: page.metaDesc
+        };
+        if (page.ok) {
+          fetchedBlock = [
+            `Fetched URL: ${page.url}`,
+            page.pageTitle ? `Page Title: ${page.pageTitle}` : '',
+            page.h1 ? `H1: ${page.h1}` : '',
+            page.metaDesc ? `Meta Description: ${page.metaDesc}` : '',
+            `Page Text:\n${page.text.slice(0, 8500)}`
+          ]
+            .filter(Boolean)
+            .join('\n');
+        } else {
+          fetchError = 'Source page blocked automated access or returned empty text.';
+        }
+      } catch (err) {
+        fetchError = err.message || 'Failed to fetch URL.';
+      }
+    }
+
+    const userSections = [];
+    if (instruction) userSections.push(`Admin Instruction:\n${instruction}`);
+    if (contextText) userSections.push(`Current Field Context:\n${contextText.slice(0, 3000)}`);
+    if (url) userSections.push(`Reference URL:\n${url}`);
+    if (fetchedBlock) userSections.push(fetchedBlock);
+    if (code) userSections.push(`Code:\n\`\`\`\n${code.slice(0, 12000)}\n\`\`\``);
+    const userText = userSections.join('\n\n');
+
+    const promptSpec = ASSIST_PROMPTS[mode];
+    const providerErrors = [];
+    let outputText = '';
+    let activeTarget = chain[0];
+    let fallbackUsed = false;
+
+    for (let i = 0; i < chain.length; i++) {
+      activeTarget = chain[i];
+      try {
+        outputText = await callAssistProvider(activeTarget, promptSpec.system, userText);
+        if (i > 0) fallbackUsed = true;
+        break;
+      } catch (err) {
+        providerErrors.push(err.message || `${activeTarget.provider} failed`);
+      }
+    }
+
+    if (!outputText) {
+      return res.status(502).json({
+        message: `All AI providers failed:\n- ${providerErrors.join('\n- ')}`
+      });
+    }
+
+    const parsedData = promptSpec.expectJson ? parseJsonSafe(outputText) : null;
+    res.json({
+      mode,
+      text: outputText,
+      data: parsedData,
+      fetchedMeta,
+      fetchError,
+      usedModel: `${activeTarget.provider}:${activeTarget.model}`,
+      fallbackUsed
+    });
+  } catch (err) {
+    console.error('POST /api/admin-agent/assist error:', err);
+    res.status(500).json({ message: err.message || 'TU Bot assist failed.' });
+  }
+});
+
+// Existing full-chat endpoint kept intact during migration
 router.post('/chat', verifyAdmin, async (req, res) => {
   try {
     const body = await readBody(req);
@@ -2883,9 +3153,9 @@ router.post('/chat', verifyAdmin, async (req, res) => {
       'Execute requested database, content, logo, link-analysis, and GitHub edits directly using tools without stalling or unnecessary caveats.',
       'Rules:',
       '1. Never claim work is done unless tool results confirm real non-zero changes (added/updated/modified/removed > 0 or commitSha present). If a tool returns an error or noChange=true, state that clearly.',
-      '2. For Interview Experiences: NEVER default links blindly to Off-Campus. Use analyze_and_update_experience_links for bulk link analysis/tagging (include the matched evidence quote when presenting changes, and call again with nextOffset until null), or fetch_webpage_text (articleOnly: true) + update_experience_link / bulk_update_experiences for specific links.',
-      '3. When editing GitHub files with GitHub Edits enabled: read the target file first with github_read_file. If truncated=true, DO NOT overwrite it with a partial file—report that the file is too large for a safe single commit.',
-      '4. If a GitHub or DB tool throws an auth/permission error (e.g., 401/403), report the exact error message instead of pretending it succeeded.',
+      '2. For Interview Experiences: NEVER default links blindly to Off-Campus. Use analyze_and_update_experience_links for bulk link analysis/tagging, or fetch_webpage_text (articleOnly: true) + update_experience_link / bulk_update_experiences for specific links.',
+      '3. When editing GitHub files with GitHub Edits enabled: read the target file first with github_read_file. If truncated=true, DO NOT overwrite it with a partial file.',
+      '4. If a GitHub or DB tool throws an auth/permission error (e.g., 401/403), report the exact error message.',
       '5. Keep replies concise and factual.'
     ].join('\n');
 
@@ -2978,5 +3248,8 @@ router.post('/chat', verifyAdmin, async (req, res) => {
     res.status(500).json({ message: err.message || 'Agent execution failed.' });
   }
 });
+
+router.verifyAdmin = verifyAdmin;
+router.verifyAdminToken = verifyAdminToken;
 
 module.exports = router;

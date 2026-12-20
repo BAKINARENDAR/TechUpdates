@@ -3,620 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>TU AI Admin | TechUpdates</title>
+  <title>Admin | TechUpdates</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" href="/images/logo2.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css?v=12" />
+  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)" />
+  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin />
+  <link href="[https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap](https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap)" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/admin.css?v=1" />
   <script src="/js/theme.js?v=2"></script>
-  <style>
-    .admin-stage {
-      max-width: 1080px;
-      margin: 0 auto;
-      padding: 20px 16px 28px;
-      min-height: calc(100vh - 72px);
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-    }
-
-    /* ---- LOCK / 2FA CARD ---- */
-    .lock-wrap {
-      width: 100%;
-      max-width: 430px;
-      margin: 48px auto;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 26px;
-      padding: 30px 26px 28px;
-      box-shadow: 0 18px 46px rgba(15, 23, 42, 0.08);
-      animation: cardReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    .lock-brand-head {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      text-align: center;
-      margin-bottom: 22px;
-    }
-
-    .lock-avatar {
-      width: 60px;
-      height: 60px;
-      border-radius: 18px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      padding: 8px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-bottom: 12px;
-      box-shadow: var(--shadow-sm);
-    }
-
-    .lock-avatar img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-
-    .lock-brand-head h1 {
-      font-size: 1.5rem;
-      font-weight: 900;
-      color: var(--dark);
-      letter-spacing: -0.02em;
-      margin-bottom: 5px;
-    }
-
-    .lock-brand-head p {
-      font-size: 0.88rem;
-      color: var(--muted);
-      line-height: 1.5;
-    }
-
-    .lock-field {
-      margin-bottom: 14px;
-    }
-
-    .lock-label {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.82rem;
-      font-weight: 700;
-      color: var(--dark);
-      margin-bottom: 6px;
-    }
-
-    .lock-input-wrap {
-      position: relative;
-      display: flex;
-      align-items: center;
-    }
-
-    .lock-input {
-      width: 100%;
-      height: 46px;
-      padding: 0 14px;
-      border-radius: 13px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--dark);
-      font-family: inherit;
-      font-size: 0.94rem;
-      outline: none;
-      transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
-    }
-
-    .lock-input:focus {
-      border-color: var(--blue);
-      background: var(--surface);
-      box-shadow: 0 0 0 3px rgba(29, 91, 167, 0.12);
-    }
-
-    .lock-input.otp-input {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 1.25rem;
-      font-weight: 700;
-      letter-spacing: 0.35em;
-      text-align: center;
-    }
-
-    .pass-eye-btn {
-      position: absolute;
-      right: 10px;
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-size: 0.8rem;
-      font-weight: 600;
-      cursor: pointer;
-      padding: 6px 8px;
-    }
-
-    .lock-submit {
-      width: 100%;
-      height: 48px;
-      margin-top: 6px;
-      border: none;
-      border-radius: 999px;
-      background: var(--orange);
-      color: #ffffff;
-      font-family: inherit;
-      font-size: 0.96rem;
-      font-weight: 700;
-      cursor: pointer;
-      transition: background-color 0.16s ease, transform 0.15s ease, box-shadow 0.16s ease;
-    }
-
-    .lock-submit:hover:not(:disabled) {
-      background: var(--orange-hover);
-      transform: translateY(-1px);
-      box-shadow: 0 8px 20px rgba(245, 146, 29, 0.28);
-    }
-
-    .lock-err {
-      margin-top: 12px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: rgba(220, 38, 38, 0.1);
-      border: 1px solid rgba(220, 38, 38, 0.24);
-      color: #dc2626;
-      font-size: 0.84rem;
-      font-weight: 600;
-      display: none;
-    }
-
-    .lock-foot-note {
-      margin-top: 14px;
-      text-align: center;
-      font-size: 0.78rem;
-      color: var(--muted);
-    }
-
-    /* ---- AGENT CHAT WORKSPACE ---- */
-    .agent-shell {
-      display: none;
-      flex-direction: column;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 24px;
-      overflow: hidden;
-      box-shadow: 0 18px 46px rgba(15, 23, 42, 0.08);
-      height: calc(100vh - 116px);
-      min-height: 540px;
-      position: relative;
-      animation: cardReveal 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-
-    .agent-shell.drag-over {
-      border-color: var(--blue);
-      box-shadow: 0 0 0 3px rgba(29, 91, 167, 0.2);
-    }
-
-    .agent-topbar {
-      padding: 12px 18px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      background: var(--bg-soft);
-    }
-
-    .bot-identity {
-      display: flex;
-      align-items: center;
-      gap: 11px;
-    }
-
-    .bot-face-ring {
-      position: relative;
-      width: 40px;
-      height: 40px;
-      border-radius: 13px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      padding: 5px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    .bot-face-ring img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-
-    .bot-online-dot {
-      position: absolute;
-      right: -2px;
-      bottom: -2px;
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      background: #16a34a;
-      border: 2px solid var(--surface);
-    }
-
-    .bot-title-block strong {
-      display: block;
-      font-size: 0.95rem;
-      color: var(--dark);
-      line-height: 1.2;
-    }
-
-    .bot-badges {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      margin-top: 3px;
-      flex-wrap: wrap;
-    }
-
-    .status-pill {
-      font-size: 0.7rem;
-      font-weight: 700;
-      padding: 2px 8px;
-      border-radius: 999px;
-      background: var(--chip-bg);
-      color: var(--muted);
-      border: 1px solid var(--border);
-    }
-
-    .status-pill.ok {
-      background: rgba(22, 163, 74, 0.12);
-      border-color: rgba(22, 163, 74, 0.28);
-      color: #16a34a;
-    }
-
-    .status-pill.warn {
-      background: rgba(217, 119, 6, 0.12);
-      border-color: rgba(217, 119, 6, 0.28);
-      color: #d97706;
-    }
-
-    .topbar-controls {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
-
-    .model-select {
-      height: 32px;
-      padding: 0 11px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      color: var(--dark);
-      font-family: inherit;
-      font-size: 0.78rem;
-      font-weight: 700;
-      outline: none;
-      cursor: pointer;
-    }
-
-    .model-select:focus {
-      border-color: var(--blue);
-    }
-
-    .pill-toggle {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: var(--dark);
-      cursor: pointer;
-      padding: 5px 10px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
-      user-select: none;
-    }
-
-    .agent-messages {
-      flex: 1;
-      overflow-y: auto;
-      padding: 20px 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      scroll-behavior: smooth;
-    }
-
-    .msg-row {
-      display: flex;
-      align-items: flex-end;
-      gap: 10px;
-      max-width: 88%;
-    }
-
-    .msg-row.user {
-      align-self: flex-end;
-      flex-direction: row-reverse;
-    }
-
-    .msg-row.assistant {
-      align-self: flex-start;
-    }
-
-    .msg-avatar {
-      width: 32px;
-      height: 32px;
-      border-radius: 11px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      padding: 4px;
-      flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .msg-avatar img {
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-    }
-
-    .msg-bubble {
-      padding: 12px 15px;
-      border-radius: 18px;
-      font-size: 0.92rem;
-      line-height: 1.58;
-      word-break: break-word;
-    }
-
-    .msg-row.user .msg-bubble {
-      background: var(--blue);
-      color: #ffffff;
-      border-bottom-right-radius: 4px;
-    }
-
-    .msg-row.assistant .msg-bubble {
-      background: var(--bg);
-      color: var(--dark);
-      border: 1px solid var(--border);
-      border-bottom-left-radius: 4px;
-    }
-
-    .msg-bubble pre {
-      margin: 8px 0;
-      padding: 10px 12px;
-      border-radius: 10px;
-      background: rgba(15, 23, 42, 0.9);
-      color: #f8fafc;
-      overflow-x: auto;
-      font-size: 0.82rem;
-    }
-
-    .msg-bubble code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.84em;
-    }
-
-    .msg-attachments {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-
-    .msg-thumb {
-      width: 92px;
-      height: 70px;
-      object-fit: cover;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, 0.3);
-    }
-
-    .msg-file-chip {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      padding: 4px 10px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.16);
-      font-size: 0.76rem;
-      font-weight: 600;
-    }
-
-    .msg-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 8px;
-    }
-
-    .action-chip {
-      font-size: 0.72rem;
-      font-weight: 700;
-      padding: 3px 9px;
-      border-radius: 999px;
-      background: rgba(22, 163, 74, 0.14);
-      color: #16a34a;
-    }
-
-    .action-chip.fail {
-      background: rgba(220, 38, 38, 0.14);
-      color: #dc2626;
-    }
-
-    .action-chip.info {
-      background: rgba(29, 91, 167, 0.12);
-      color: var(--blue);
-    }
-
-    .quick-prompts {
-      padding: 8px 18px 0;
-      display: flex;
-      gap: 7px;
-      flex-wrap: wrap;
-    }
-
-    .quick-chip {
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--muted);
-      font-family: inherit;
-      font-size: 0.77rem;
-      font-weight: 600;
-      padding: 5px 11px;
-      border-radius: 999px;
-      cursor: pointer;
-      transition: border-color 0.15s ease, color 0.15s ease;
-    }
-
-    .quick-chip:hover {
-      border-color: var(--blue);
-      color: var(--blue);
-    }
-
-    .pending-attachments {
-      display: none;
-      padding: 8px 16px 0;
-      gap: 8px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-
-    .pending-attachments.has-items {
-      display: flex;
-    }
-
-    .pending-item {
-      position: relative;
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 5px 10px;
-      border-radius: 12px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      font-size: 0.78rem;
-      font-weight: 600;
-      color: var(--dark);
-    }
-
-    .pending-item img {
-      width: 28px;
-      height: 28px;
-      border-radius: 6px;
-      object-fit: cover;
-    }
-
-    .pending-remove {
-      border: none;
-      background: transparent;
-      color: var(--muted);
-      font-weight: 900;
-      cursor: pointer;
-      padding: 0 2px;
-    }
-
-    .agent-composer {
-      padding: 10px 14px 14px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      gap: 8px;
-      align-items: flex-end;
-      background: var(--surface);
-    }
-
-    .composer-icon-btn {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--dark);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
-    }
-
-    .composer-icon-btn:hover {
-      border-color: var(--blue);
-      color: var(--blue);
-    }
-
-    .composer-icon-btn.recording {
-      background: #dc2626;
-      border-color: #dc2626;
-      color: #ffffff;
-      animation: pulseMic 1.2s infinite;
-    }
-
-    @keyframes pulseMic {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
-      50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0); }
-    }
-
-    .agent-textarea {
-      flex: 1;
-      min-height: 42px;
-      max-height: 140px;
-      padding: 10px 14px;
-      border-radius: 16px;
-      border: 1px solid var(--border);
-      background: var(--bg);
-      color: var(--dark);
-      font-family: inherit;
-      font-size: 0.92rem;
-      resize: none;
-      outline: none;
-    }
-
-    .agent-textarea:focus {
-      border-color: var(--blue);
-    }
-
-    .agent-send-btn {
-      height: 42px;
-      padding: 0 20px;
-      border-radius: 999px;
-      border: none;
-      background: var(--orange);
-      color: #ffffff;
-      font-family: inherit;
-      font-size: 0.9rem;
-      font-weight: 700;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    .agent-send-btn:disabled {
-      opacity: 0.6;
-      cursor: not-allowed;
-    }
-
-    @media (max-width: 720px) {
-      .admin-stage {
-        padding: 10px 10px 16px;
-      }
-      .agent-shell {
-        height: calc(100vh - 86px);
-        border-radius: 18px;
-      }
-      .msg-row {
-        max-width: 96%;
-      }
-      .quick-prompts {
-        display: none;
-      }
-    }
-  </style>
 </head>
 <body>
   <nav class="navbar">
@@ -628,11 +23,11 @@
           <a href="/prep">Prep Hub</a>
           <a href="/oa">OA Questions</a>
           <a href="/experiences">Experiences</a>
-          <a href="/admin" class="active">AI Admin</a>
+          <a href="/admin" class="active">Admin</a>
         </div>
       </div>
       <div class="nav-right">
-        <button type="button" id="lockAgentBtn" class="btn-card-ghost" style="display:none; padding:6px 12px; font-size:0.8rem;">Lock</button>
+        <button type="button" id="lockAdminBtn" class="adm-btn-ghost" style="display:none; height:34px; padding:0 13px; font-size:0.8rem;">Lock</button>
         <div class="tu-menu-wrap">
           <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
@@ -657,35 +52,35 @@
     </div>
   </nav>
 
-  <main class="admin-stage">
-    <!-- 2FA LOCK SCREEN (ALWAYS SHOWN ON REFRESH) -->
-    <section id="lockCard" class="lock-wrap">
-      <div class="lock-brand-head">
-        <div class="lock-avatar">
-          <img src="/images/logo2.png" alt="TechUpdates Bot" />
+  <!-- UNTOUCHED 2FA LOGIN -->
+  <main id="admLockStage" class="adm-lock-stage">
+    <section class="adm-lock-card">
+      <div class="adm-lock-head">
+        <div class="adm-lock-avatar">
+          <img src="/images/logo2.png" alt="TechUpdates" />
         </div>
-        <h1>TU Command Center</h1>
-        <p>Verify your admin password and Google Authenticator code to unlock full site control.</p>
+        <h1>TU Admin</h1>
+        <p>Verify your admin password and Google Authenticator code to manage techupdates.me.</p>
       </div>
 
       <form id="unlockForm" autocomplete="off">
-        <div class="lock-field">
-          <label class="lock-label" for="adminPassInput">Admin Password</label>
-          <div class="lock-input-wrap">
-            <input type="password" id="adminPassInput" class="lock-input" placeholder="Enter admin password" required />
-            <button type="button" id="togglePassBtn" class="pass-eye-btn">Show</button>
+        <div class="adm-field">
+          <label class="adm-label" for="adminPassInput">Admin Password</label>
+          <div class="adm-input-wrap">
+            <input type="password" id="adminPassInput" class="adm-input" placeholder="Enter admin password" required />
+            <button type="button" id="togglePassBtn" class="adm-eye-btn">Show</button>
           </div>
         </div>
 
-        <div class="lock-field" id="totpFieldWrap">
-          <label class="lock-label" for="totpInput">
+        <div class="adm-field">
+          <label class="adm-label" for="totpInput">
             <span>Google Authenticator Code</span>
             <span id="totpHint" style="font-weight:500; color:var(--muted);">6-digit code</span>
           </label>
           <input
             type="text"
             id="totpInput"
-            class="lock-input otp-input"
+            class="adm-input adm-otp"
             inputmode="numeric"
             pattern="[0-9]{6}"
             maxlength="6"
@@ -694,496 +89,185 @@
           />
         </div>
 
-        <button type="submit" id="unlockSubmitBtn" class="lock-submit">Verify &amp; Unlock</button>
+        <button type="submit" id="unlockSubmitBtn" class="adm-btn-primary adm-btn-full">Verify &amp; Unlock</button>
       </form>
 
-      <div id="unlockErr" class="lock-err" role="alert"></div>
-      <p class="lock-foot-note">Session clears automatically whenever you refresh or close this tab.</p>
-    </section>
-
-    <!-- AI AGENT WORKSPACE -->
-    <section id="agentShell" class="agent-shell">
-      <div class="agent-topbar">
-        <div class="bot-identity">
-          <div class="bot-face-ring">
-            <img src="/images/logo2.png" alt="TU Bot" />
-            <span class="bot-online-dot"></span>
-          </div>
-          <div class="bot-title-block">
-            <strong>TU Admin Bot</strong>
-            <div class="bot-badges">
-              <span id="githubStatusBadge" class="status-pill">GitHub</span>
-              <span id="totpStatusBadge" class="status-pill">2FA</span>
-            </div>
-          </div>
-        </div>
-
-        <div class="topbar-controls">
-          <select id="modelSelect" class="model-select" title="Choose Gemini model">
-            <option value="gemini-3.5-flash-lite">Flash-Lite (Fast / Default)</option>
-            <option value="gemini-3.5-flash">Flash (Coding &amp; UI)</option>
-          </select>
-          <label class="pill-toggle" title="Bot reads replies aloud">
-            <input type="checkbox" id="voiceReplyToggle" />
-            <span>Voice</span>
-          </label>
-          <label class="pill-toggle" title="Allow bot to commit or delete files in GitHub">
-            <input type="checkbox" id="allowCodeEditsToggle" />
-            <span>GitHub Edits</span>
-          </label>
-          <button type="button" id="clearChatBtn" class="btn-card-ghost" style="padding:5px 11px; font-size:0.78rem;">Clear</button>
-        </div>
-      </div>
-
-      <div id="agentMessages" class="agent-messages"></div>
-
-      <div class="quick-prompts" id="quickPrompts">
-        <button type="button" class="quick-chip" data-prompt="Show site stats and the 5 most recent jobs.">Site stats</button>
-        <button type="button" class="quick-chip" data-prompt="List all Prep Hub categories and sheets.">Prep sheets</button>
-        <button type="button" class="quick-chip" data-prompt="List all OA hubs and Interview Experience hubs.">OA &amp; Experiences</button>
-        <button type="button" class="quick-chip" data-prompt="List files in the root and public folder of our GitHub repo.">Repo files</button>
-      </div>
-
-      <div id="pendingAttachments" class="pending-attachments"></div>
-
-      <form id="composerForm" class="agent-composer">
-        <input
-          type="file"
-          id="filePicker"
-          multiple
-          accept="image/*,.html,.htm,.css,.js,.mjs,.cjs,.ts,.json,.md,.txt,.py,.cpp,.c,.java,.yml,.yaml,.xml,.svg"
-          style="display:none;"
-        />
-        <button type="button" id="attachBtn" class="composer-icon-btn" title="Attach images or code files">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
-          </svg>
-        </button>
-
-        <button type="button" id="micBtn" class="composer-icon-btn" title="Speak your command">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
-            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
-            <line x1="12" y1="19" x2="12" y2="23"/>
-            <line x1="8" y1="23" x2="16" y2="23"/>
-          </svg>
-        </button>
-
-        <textarea
-          id="agentPrompt"
-          class="agent-textarea"
-          rows="1"
-          placeholder="Message TU Bot, paste a screenshot (Ctrl+V), attach code, or click the mic..."
-        ></textarea>
-
-        <button type="submit" id="sendBtn" class="agent-send-btn">Send</button>
-      </form>
+      <div id="unlockErr" class="adm-err-box" role="alert"></div>
+      <p class="adm-lock-foot">Session clears automatically when you lock or close this tab.</p>
     </section>
   </main>
 
+  <!-- ADMIN OVERVIEW WORKSPACE (NO DIRECT BOT SCREEN) -->
+  <div id="admShell" class="adm-shell">
+    <div id="admSideBackdrop" class="adm-side-backdrop"></div>
+    <aside id="admSidebar" class="adm-sidebar" aria-label="Admin sections"></aside>
+
+    <main class="adm-main">
+      <div class="adm-topbar">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+            <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
+            <h1>Overview</h1>
+          </div>
+          <p>Direct site dashboard. Every section opens in its own separate page.</p>
+        </div>
+        <div class="adm-topbar-actions">
+          <span id="admTotpPill" class="adm-pill">2FA</span>
+          <span id="admGithubPill" class="adm-pill">GitHub</span>
+          <button type="button" id="openQuickBotBtn" class="tu-bot-btn" title="Open TU Bot popup">
+            <img src="/images/logo2.png" alt="TU Bot" />
+            <span>TU Bot</span>
+          </button>
+        </div>
+      </div>
+
+      <section class="adm-stats-grid" aria-label="Site counts">
+        <div class="adm-stat-card">
+          <div class="adm-stat-label">Active Jobs</div>
+          <div class="adm-stat-val" id="statActiveJobs">—</div>
+        </div>
+        <div class="adm-stat-card">
+          <div class="adm-stat-label">Expired Jobs</div>
+          <div class="adm-stat-val" id="statExpiredJobs">—</div>
+        </div>
+        <div class="adm-stat-card">
+          <div class="adm-stat-label">Prep Categories</div>
+          <div class="adm-stat-val" id="statCategories">—</div>
+        </div>
+        <div class="adm-stat-card">
+          <div class="adm-stat-label">Prep Sheets</div>
+          <div class="adm-stat-val" id="statPrepItems">—</div>
+        </div>
+        <div class="adm-stat-card">
+          <div class="adm-stat-label">OA Hubs</div>
+          <div class="adm-stat-val" id="statOaHubs">—</div>
+        </div>
+        <div class="adm-stat-card">
+          <div class="adm-stat-label">Experiences</div>
+          <div class="adm-stat-val" id="statExperiences">—</div>
+        </div>
+      </section>
+
+      <section class="adm-card">
+        <div class="adm-card-head">
+          <h2>Latest 5 Jobs</h2>
+          <span class="adm-pill">Text-only DB</span>
+        </div>
+        <div id="recentJobsList" class="adm-row-list">
+          <div class="adm-row-item"><span class="adm-row-sub">Loading...</span></div>
+        </div>
+      </section>
+
+      <section class="adm-card">
+        <div class="adm-card-head">
+          <h2>Admin Build Roadmap</h2>
+          <span class="adm-pill ok">Step 1 Active</span>
+        </div>
+        <div class="adm-row-list">
+          <div class="adm-row-item">
+            <div>
+              <div class="adm-row-title">Step 1 — Admin Shell, 2FA Login &amp; TU Bot Popup</div>
+              <div class="adm-row-sub">Homepage-matching layout, separate sidebar, and reusable TU Bot popup button.</div>
+            </div>
+            <span class="adm-pill ok">Done</span>
+          </div>
+          <div class="adm-row-item">
+            <div>
+              <div class="adm-row-title">Step 2 — Categories &amp; SEO Manager</div>
+              <div class="adm-row-sub">Separate page to add/edit/delete categories, headings, slugs, SEO &amp; OG tags.</div>
+            </div>
+            <span class="adm-pill">Next</span>
+          </div>
+          <div class="adm-row-item">
+            <div>
+              <div class="adm-row-title">Step 3 — Prep Hub &amp; DSA Questions</div>
+              <div class="adm-row-sub">Edit every sheet, PDF/link note, question, difficulty, topic &amp; redirect link + bot auto-fill.</div>
+            </div>
+            <span class="adm-pill">Queued</span>
+          </div>
+          <div class="adm-row-item">
+            <div>
+              <div class="adm-row-title">Step 4 — Interview Experiences</div>
+              <div class="adm-row-sub">Full original articles (no source links), dark code blocks with copy button &amp; bot rewriter.</div>
+            </div>
+            <span class="adm-pill">Queued</span>
+          </div>
+          <div class="adm-row-item">
+            <div>
+              <div class="adm-row-title">Step 5 — Jobs, OA Questions &amp; Blog</div>
+              <div class="adm-row-sub">Separate pages to add/edit/delete every single item, link, and tag.</div>
+            </div>
+            <span class="adm-pill">Queued</span>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/admin-core.js?v=1"></script>
+  <script src="/js/footer.js?v=4"></script>
   <script>
     (() => {
-      let adminToken = '';
-      let history = [];
-      let pendingFiles = [];
+      const { esc, apiFetch, renderSidebar, bindLockForm, openBotPopup } = window.TUAdmin;
 
-      const lockCard = document.getElementById('lockCard');
-      const agentShell = document.getElementById('agentShell');
-      const unlockForm = document.getElementById('unlockForm');
-      const adminPassInput = document.getElementById('adminPassInput');
-      const togglePassBtn = document.getElementById('togglePassBtn');
-      const totpInput = document.getElementById('totpInput');
-      const totpHint = document.getElementById('totpHint');
-      const unlockSubmitBtn = document.getElementById('unlockSubmitBtn');
-      const unlockErr = document.getElementById('unlockErr');
-      const lockAgentBtn = document.getElementById('lockAgentBtn');
+      renderSidebar('overview');
 
-      const modelSelect = document.getElementById('modelSelect');
-      const githubStatusBadge = document.getElementById('githubStatusBadge');
-      const totpStatusBadge = document.getElementById('totpStatusBadge');
-      const voiceReplyToggle = document.getElementById('voiceReplyToggle');
-      const allowCodeEditsToggle = document.getElementById('allowCodeEditsToggle');
-      const agentMessages = document.getElementById('agentMessages');
-      const pendingAttachmentsEl = document.getElementById('pendingAttachments');
-      const composerForm = document.getElementById('composerForm');
-      const agentPrompt = document.getElementById('agentPrompt');
-      const filePicker = document.getElementById('filePicker');
-      const attachBtn = document.getElementById('attachBtn');
-      const micBtn = document.getElementById('micBtn');
-      const sendBtn = document.getElementById('sendBtn');
-      const clearChatBtn = document.getElementById('clearChatBtn');
-
-      fetch('/api/admin-agent/auth-config')
-        .then((r) => r.json())
-        .then((cfg) => {
-          if (cfg && cfg.totpRequired) {
-            totpInput.required = true;
-            totpHint.textContent = 'Required';
-          } else {
-            totpInput.required = false;
-            totpHint.textContent = 'Optional until ADMIN_TOTP_SECRET is set';
-          }
-        })
-        .catch(() => {});
-
-      togglePassBtn.addEventListener('click', () => {
-        const isPass = adminPassInput.type === 'password';
-        adminPassInput.type = isPass ? 'text' : 'password';
-        togglePassBtn.textContent = isPass ? 'Hide' : 'Show';
+      document.getElementById('openQuickBotBtn').addEventListener('click', () => {
+        openBotPopup({
+          title: 'TU Bot Popup',
+          subtitle: 'Try pasting code to explain, a link to analyze, or SEO text',
+          mode: 'explain_code',
+          defaultPrompt: 'Analyse this code and write the explanation in easy way.'
+        });
       });
 
-      const esc = (s) =>
-        String(s || '')
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;');
+      const loadOverview = async (sessionInfo) => {
+        try {
+          const res = await apiFetch('/api/admin-agent/overview');
+          if (!res.ok) return;
+          const data = await res.json();
+          const c = data.counts || {};
 
-      const formatBotText = (text) => {
-        let html = esc(text);
-        html = html.replace(/```([\s\S]*?)```/g, '<pre><code>$1</code></pre>');
-        html = html.replace(/`([^`]+)`/g, '<code>$1</code>');
-        html = html.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-        html = html.replace(/\n/g, '<br>');
-        return html;
-      };
+          document.getElementById('statActiveJobs').textContent = c.activeJobs ?? 0;
+          document.getElementById('statExpiredJobs').textContent = c.expiredJobs ?? 0;
+          document.getElementById('statCategories').textContent = c.categories ?? 0;
+          document.getElementById('statPrepItems').textContent = c.prepItems ?? 0;
+          document.getElementById('statOaHubs').textContent = c.oaHubs ?? 0;
+          document.getElementById('statExperiences').textContent = c.experiences ?? 0;
 
-      const speakText = (text) => {
-        if (!voiceReplyToggle.checked || !('speechSynthesis' in window)) return;
-        window.speechSynthesis.cancel();
-        const clean = String(text || '')
-          .replace(/```[\s\S]*?```/g, ' Code updated. ')
-          .replace(/[*`#_]/g, '')
-          .slice(0, 600);
-        if (!clean.trim()) return;
-        const utter = new SpeechSynthesisUtterance(clean);
-        utter.rate = 1.04;
-        window.speechSynthesis.speak(utter);
-      };
+          const totpPill = document.getElementById('admTotpPill');
+          const ghPill = document.getElementById('admGithubPill');
+          const totpOn = data.totpEnabled ?? sessionInfo?.totpEnabled;
+          const ghOn = data.githubConfigured ?? sessionInfo?.githubConfigured;
 
-      const appendMessage = (role, text, actions = [], attachments = [], metaNote = '') => {
-        const row = document.createElement('div');
-        row.className = `msg-row ${role}`;
+          totpPill.textContent = totpOn ? '2FA Active' : '2FA Off';
+          totpPill.className = `adm-pill ${totpOn ? 'ok' : ''}`;
+          ghPill.textContent = ghOn ? (data.repo || 'GitHub Ready') : 'GitHub Off';
+          ghPill.className = `adm-pill ${ghOn ? 'ok' : ''}`;
 
-        const avatarHtml =
-          role === 'assistant'
-            ? `<div class="msg-avatar"><img src="/images/logo2.png" alt="TU Bot" /></div>`
-            : '';
+          const listEl = document.getElementById('recentJobsList');
+          const jobs = Array.isArray(data.recentJobs) ? data.recentJobs : [];
+          if (!jobs.length) {
+            listEl.innerHTML = '<div class="adm-row-item"><span class="adm-row-sub">No jobs found.</span></div>';
+            return;
+          }
 
-        let inner = '';
-        if (role === 'assistant' && ((Array.isArray(actions) && actions.length) || metaNote)) {
-          inner += `<div class="msg-actions">`;
-          if (metaNote) inner += `<span class="action-chip info">${esc(metaNote)}</span>`;
-          (actions || []).forEach((a) => {
-            inner += `<span class="action-chip ${a.ok ? '' : 'fail'}">${a.ok ? '✓' : '✕'} ${esc(a.tool)}</span>`;
-          });
-          inner += `</div>`;
-        }
-
-        if (Array.isArray(attachments) && attachments.length) {
-          inner += `<div class="msg-attachments">${attachments
-            .map((att) =>
-              att.previewUrl
-                ? `<img src="${att.previewUrl}" alt="${esc(att.name)}" class="msg-thumb" />`
-                : `<span class="msg-file-chip">📄 ${esc(att.name)}</span>`
+          listEl.innerHTML = jobs
+            .map(
+              (j) => `
+              <div class="adm-row-item">
+                <div>
+                  <div class="adm-row-title">${esc(j.company)} — ${esc(j.title)}</div>
+                  <div class="adm-row-sub">${esc(j.location || 'India')} &middot; ${esc(j.source || 'manual')}</div>
+                </div>
+                <span class="adm-pill ${j.isActive === false ? '' : 'ok'}">${j.isActive === false ? 'Expired' : 'Active'}</span>
+              </div>`
             )
-            .join('')}</div>`;
-        }
-
-        inner += role === 'assistant' ? formatBotText(text) : esc(text).replace(/\n/g, '<br>');
-        row.innerHTML = `${avatarHtml}<div class="msg-bubble">${inner}</div>`;
-        agentMessages.appendChild(row);
-        agentMessages.scrollTop = agentMessages.scrollHeight;
-        return row;
+            .join('');
+        } catch {}
       };
 
-      // ---- FILE & IMAGE HANDLING ----
-
-      const renderPending = () => {
-        pendingAttachmentsEl.innerHTML = '';
-        pendingAttachmentsEl.classList.toggle('has-items', pendingFiles.length > 0);
-        pendingFiles.forEach((f, idx) => {
-          const item = document.createElement('div');
-          item.className = 'pending-item';
-          item.innerHTML = `${f.previewUrl ? `<img src="${f.previewUrl}" alt="" />` : '<span>📄</span>'}<span>${esc(f.name)}</span><button type="button" class="pending-remove" data-idx="${idx}">×</button>`;
-          pendingAttachmentsEl.appendChild(item);
-        });
-      };
-
-      pendingAttachmentsEl.addEventListener('click', (e) => {
-        const btn = e.target.closest('.pending-remove');
-        if (!btn) return;
-        pendingFiles.splice(Number(btn.dataset.idx), 1);
-        renderPending();
-      });
-
-      const addFiles = async (fileList) => {
-        const files = Array.from(fileList || []).slice(0, 5);
-        for (const file of files) {
-          if (file.size > 6 * 1024 * 1024) {
-            appendMessage('assistant', `Skipped "${file.name}" because it exceeds the 6 MB limit.`);
-            continue;
-          }
-          if (file.type.startsWith('image/')) {
-            const dataUrl = await new Promise((resolve) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(String(reader.result || ''));
-              reader.readAsDataURL(file);
-            });
-            pendingFiles.push({
-              name: file.name || 'image.png',
-              mimeType: file.type,
-              data: dataUrl.split(',')[1] || '',
-              previewUrl: dataUrl,
-              isText: false
-            });
-          } else {
-            const textContent = await file.text();
-            pendingFiles.push({
-              name: file.name,
-              mimeType: file.type || 'text/plain',
-              textContent: textContent.slice(0, 45000),
-              isText: true
-            });
-          }
-        }
-        renderPending();
-      };
-
-      attachBtn.addEventListener('click', () => filePicker.click());
-      filePicker.addEventListener('change', () => {
-        addFiles(filePicker.files);
-        filePicker.value = '';
-      });
-
-      agentPrompt.addEventListener('paste', (e) => {
-        const items = Array.from(e.clipboardData?.items || []);
-        const imageFiles = items
-          .filter((it) => it.kind === 'file')
-          .map((it) => it.getAsFile())
-          .filter(Boolean);
-        if (imageFiles.length) addFiles(imageFiles);
-      });
-
-      ['dragenter', 'dragover'].forEach((ev) =>
-        agentShell.addEventListener(ev, (e) => {
-          e.preventDefault();
-          agentShell.classList.add('drag-over');
-        })
-      );
-      ['dragleave', 'drop'].forEach((ev) =>
-        agentShell.addEventListener(ev, (e) => {
-          e.preventDefault();
-          agentShell.classList.remove('drag-over');
-        })
-      );
-      agentShell.addEventListener('drop', (e) => {
-        if (e.dataTransfer?.files?.length) addFiles(e.dataTransfer.files);
-      });
-
-      // ---- VOICE INPUT ----
-
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      let recognition = null;
-      let isListening = false;
-
-      if (SpeechRecognition) {
-        recognition = new SpeechRecognition();
-        recognition.lang = 'en-IN';
-        recognition.interimResults = false;
-        recognition.onresult = (e) => {
-          const transcript = e.results?.[0]?.[0]?.transcript || '';
-          if (transcript) {
-            agentPrompt.value = agentPrompt.value ? `${agentPrompt.value} ${transcript}` : transcript;
-            agentPrompt.focus();
-          }
-        };
-        recognition.onend = () => {
-          isListening = false;
-          micBtn.classList.remove('recording');
-        };
-        recognition.onerror = () => {
-          isListening = false;
-          micBtn.classList.remove('recording');
-        };
-      }
-
-      micBtn.addEventListener('click', () => {
-        if (!recognition) {
-          appendMessage('assistant', 'Voice input is not supported in this browser. Try Chrome or Edge.');
-          return;
-        }
-        if (isListening) {
-          recognition.stop();
-        } else {
-          isListening = true;
-          micBtn.classList.add('recording');
-          recognition.start();
-        }
-      });
-
-      // ---- LOGIN & LOCK ----
-
-      unlockForm.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        unlockErr.style.display = 'none';
-        unlockSubmitBtn.disabled = true;
-        unlockSubmitBtn.textContent = 'Verifying...';
-
-        try {
-          const res = await fetch('/api/admin-agent/login', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              password: adminPassInput.value,
-              totp: totpInput.value.trim()
-            })
-          });
-          const data = await res.json();
-          if (!res.ok) {
-            unlockErr.textContent = data.message || 'Verification failed.';
-            unlockErr.style.display = 'block';
-            unlockSubmitBtn.disabled = false;
-            unlockSubmitBtn.textContent = 'Verify & Unlock';
-            return;
-          }
-
-          adminToken = data.token;
-          lockCard.style.display = 'none';
-          agentShell.style.display = 'flex';
-          lockAgentBtn.style.display = 'inline-flex';
-          adminPassInput.value = '';
-          totpInput.value = '';
-
-          if (data.defaultModel && [...modelSelect.options].some((o) => o.value === data.defaultModel)) {
-            modelSelect.value = data.defaultModel;
-          }
-
-          githubStatusBadge.textContent = data.githubConfigured ? data.repo : 'GitHub PAT Missing';
-          githubStatusBadge.className = `status-pill ${data.githubConfigured ? 'ok' : 'warn'}`;
-
-          totpStatusBadge.textContent = data.totpEnabled ? '2FA Active' : '2FA Off';
-          totpStatusBadge.className = `status-pill ${data.totpEnabled ? 'ok' : 'warn'}`;
-
-          appendMessage(
-            'assistant',
-            'Hey! TU Admin Bot is ready. Use Flash-Lite for fast DB/job tasks, or switch to Flash in the top bar for UI screenshots and coding.'
-          );
-        } catch {
-          unlockErr.textContent = 'Network error. Please try again.';
-          unlockErr.style.display = 'block';
-        } finally {
-          unlockSubmitBtn.disabled = false;
-          unlockSubmitBtn.textContent = 'Verify & Unlock';
-        }
-      });
-
-      const lockNow = () => {
-        adminToken = '';
-        history = [];
-        pendingFiles = [];
-        renderPending();
-        agentMessages.innerHTML = '';
-        agentShell.style.display = 'none';
-        lockAgentBtn.style.display = 'none';
-        lockCard.style.display = 'block';
-        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
-      };
-
-      lockAgentBtn.addEventListener('click', lockNow);
-
-      clearChatBtn.addEventListener('click', () => {
-        history = [];
-        agentMessages.innerHTML = '';
-        appendMessage('assistant', 'Conversation cleared. What would you like to do next?');
-      });
-
-      // ---- SEND MESSAGE ----
-
-      const sendPrompt = async (text) => {
-        const clean = String(text || '').trim();
-        if (!clean && !pendingFiles.length) return;
-
-        const currentAttachments = [...pendingFiles];
-        pendingFiles = [];
-        renderPending();
-
-        history.push({
-          role: 'user',
-          text: clean,
-          attachments: currentAttachments.map(({ previewUrl, ...rest }) => rest)
-        });
-
-        appendMessage('user', clean || 'Attached file(s)', [], currentAttachments);
-        agentPrompt.value = '';
-        agentPrompt.style.height = '42px';
-        sendBtn.disabled = true;
-
-        const thinkingEl = appendMessage('assistant', 'Thinking & running tools...');
-
-        try {
-          const res = await fetch('/api/admin-agent/chat', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'x-admin-token': adminToken
-            },
-            body: JSON.stringify({
-              messages: history,
-              allowCodeEdits: allowCodeEditsToggle.checked,
-              model: modelSelect.value
-            })
-          });
-
-          const data = await res.json();
-          thinkingEl.remove();
-
-          if (res.status === 401) {
-            lockNow();
-            unlockErr.textContent = data.message || 'Session expired. Please verify again.';
-            unlockErr.style.display = 'block';
-            return;
-          }
-
-          if (!res.ok) {
-            appendMessage('assistant', `Error: ${data.message || 'Request failed.'}`);
-          } else {
-            const replyText = data.reply || 'Done.';
-            const metaNote = data.fallbackUsed ? `Auto-fallback → ${data.usedModel}` : '';
-            history.push({ role: 'assistant', text: replyText });
-            appendMessage('assistant', replyText, data.actionsTaken || [], [], metaNote);
-            speakText(replyText);
-          }
-        } catch {
-          thinkingEl.remove();
-          appendMessage('assistant', 'Network error while contacting TU Bot.');
-        } finally {
-          sendBtn.disabled = false;
-          agentPrompt.focus();
-        }
-      };
-
-      composerForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        sendPrompt(agentPrompt.value);
-      });
-
-      agentPrompt.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          sendPrompt(agentPrompt.value);
-        }
-      });
-
-      agentPrompt.addEventListener('input', () => {
-        agentPrompt.style.height = '42px';
-        agentPrompt.style.height = `${Math.min(agentPrompt.scrollHeight, 140)}px`;
-      });
-
-      document.getElementById('quickPrompts').addEventListener('click', (e) => {
-        const btn = e.target.closest('[data-prompt]');
-        if (!btn) return;
-        sendPrompt(btn.getAttribute('data-prompt'));
-      });
+      bindLockForm(loadOverview);
     })();
   </script>
 </body>
