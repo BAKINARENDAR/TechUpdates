@@ -6,11 +6,11 @@
   <title>Prep Hub &amp; DSA | TU Admin</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" href="/images/logo2.png" />
-  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)" />
-  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin />
-  <link href="[https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap](https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap)" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=13" />
-  <link rel="stylesheet" href="/css/admin.css?v=4" />
+  <link rel="stylesheet" href="/css/admin.css?v=5" />
   <script src="/js/theme.js?v=2"></script>
 </head>
 <body>
@@ -129,13 +129,13 @@
             </select>
           </div>
 
-          <input
-            type="text"
-            id="prepListSearch"
-            class="adm-input adm-input-sm"
-            placeholder="Search company, sheet, or guide..."
-            autocomplete="off"
-          />
+          <div class="adm-search-pill" style="height:36px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="prepListSearch" placeholder="Search company or guide..." autocomplete="off" />
+          </div>
 
           <div id="prepItemList" class="adm-cat-list adm-list-scroll">
             <p class="adm-hint">Loading prep items...</p>
@@ -251,12 +251,12 @@
               <textarea
                 id="quickProbUrls"
                 class="adm-textarea"
-                style="min-height:66px;"
+                style="min-height:68px;"
                 placeholder="Paste 1 or more LeetCode / coding URLs (one per line) to auto-fill title, difficulty, topic &amp; link..."
               ></textarea>
               <div class="adm-toolbox-actions">
                 <span class="adm-hint" style="margin:0;">Duplicates are skipped automatically.</span>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
                   <button type="button" id="botQuickAddBtn" class="tu-bot-btn is-compact" title="Analyze link with TU Bot">
                     <img src="/images/logo2.png" alt="TU Bot" />
                     <span>TU Bot Analyze</span>
@@ -267,8 +267,14 @@
             </div>
 
             <div class="adm-prob-toolbar">
-              <input type="text" id="probSearchInput" class="adm-input adm-input-sm" placeholder="Filter questions by title, topic, or link..." autocomplete="off" />
-              <select id="probDiffFilter" class="adm-select adm-select-sm">
+              <div class="adm-search-pill">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input type="text" id="probSearchInput" placeholder="Filter questions by title, topic, or link..." autocomplete="off" />
+              </div>
+              <select id="probDiffFilter" class="adm-select adm-select-pill">
                 <option value="all">All Difficulties</option>
                 <option value="Easy">Easy</option>
                 <option value="Medium">Medium</option>
@@ -314,6 +320,12 @@
       } = window.TUAdmin;
 
       renderSidebar('prep');
+
+      const SVG_NOTE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+      const SVG_UP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>';
+      const SVG_DOWN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="6 13 12 19 18 13"/></svg>';
+      const SVG_EXT = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>';
+      const SVG_DEL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
 
       const PAGE_SIZE = 20;
       let categories = [];
@@ -406,7 +418,7 @@
 
       const syncSlugHint = () => {
         const s = toSlug(prepSlug.value || prepTitle.value);
-        prepSlugPreview.textContent = `Live URL: [https://techupdates.me/prep/$](https://techupdates.me/prep/$){s || 'slug'}`;
+        prepSlugPreview.textContent = `Live URL: https://techupdates.me/prep/${s || 'slug'}`;
       };
 
       const renderContentPreview = () => {
@@ -498,35 +510,43 @@
         const pageSlice = filtered.slice(start, start + PAGE_SIZE);
 
         prepProblemsList.innerHTML = pageSlice
-          .map(({ p, idx }) => {
+          .map(({ p, idx }, rowPos) => {
             const topicsStr = (Array.isArray(p.topics) && p.topics.length ? p.topics : [p.topic || 'General']).join(', ');
             const linkHref = safeHref(p.link);
             const noteOpen = openNotes.has(idx);
-            const notePreview = p.note ? formatRichText(p.note) : '<p class="adm-hint" style="margin:0;">No note/code explanation yet.</p>';
+            const hasNote = Boolean(String(p.note || '').trim());
+            const notePreview = hasNote
+              ? formatRichText(p.note)
+              : '<p class="adm-hint" style="margin:0;">No note/code explanation yet.</p>';
+            const safeDiff = ['Easy', 'Medium', 'Hard'].includes(p.difficulty) ? p.difficulty : 'Medium';
             const upDis = reorderDisabled || idx === 0 ? 'disabled' : '';
             const downDis = reorderDisabled || idx === problems.length - 1 ? 'disabled' : '';
+            const delayMs = Math.min(rowPos * 16, 160);
 
             return `
-              <div class="adm-prob-row" data-prob-idx="${idx}">
-                <div class="adm-prob-top">
-                  <input type="text" class="adm-input adm-input-sm" data-field="title" value="${esc(p.title)}" placeholder="Problem title" />
-                  <select class="adm-select adm-select-sm" data-field="difficulty">
-                    <option value="Easy" ${p.difficulty === 'Easy' ? 'selected' : ''}>Easy</option>
-                    <option value="Medium" ${p.difficulty !== 'Easy' && p.difficulty !== 'Hard' ? 'selected' : ''}>Medium</option>
-                    <option value="Hard" ${p.difficulty === 'Hard' ? 'selected' : ''}>Hard</option>
-                  </select>
-                  <input type="text" class="adm-input adm-input-sm" data-field="topics" value="${esc(topicsStr)}" placeholder="Topics (comma separated)" />
+              <div class="adm-prob-row" data-prob-idx="${idx}" style="animation-delay:${delayMs}ms;">
+                <div class="adm-prob-head">
+                  <span class="adm-prob-index">#${idx + 1}</span>
+                  <input type="text" class="adm-input adm-input-sm adm-prob-title-input" data-field="title" value="${esc(p.title)}" placeholder="Problem title" />
                   <div class="adm-prob-actions">
-                    ${botTriggerHtml({ iconOnly: true, title: 'TU Bot: Analyze link or explain code for this question', className: 'js-prob-bot' })}
-                    <button type="button" class="adm-mini-btn" data-act="note" title="Code / Explanation Note">${noteOpen ? '−' : 'N'}</button>
-                    <button type="button" class="adm-mini-btn" data-act="up" title="Move up" ${upDis}>&uarr;</button>
-                    <button type="button" class="adm-mini-btn" data-act="down" title="Move down" ${downDis}>&darr;</button>
-                    ${linkHref ? `<a href="${esc(linkHref)}" target="_blank" rel="noopener noreferrer" class="adm-mini-btn" title="Open link">&#8599;</a>` : ''}
-                    <button type="button" class="adm-mini-btn is-danger" data-act="del" title="Remove question">&times;</button>
+                    ${botTriggerHtml({ iconOnly: true, title: 'TU Bot: Analyze link or explain code', className: 'js-prob-bot' })}
+                    <button type="button" class="adm-mini-btn ${noteOpen || hasNote ? 'is-active' : ''}" data-act="note" title="Code / Explanation Note">${SVG_NOTE}</button>
+                    <button type="button" class="adm-mini-btn" data-act="up" title="Move up" ${upDis}>${SVG_UP}</button>
+                    <button type="button" class="adm-mini-btn" data-act="down" title="Move down" ${downDis}>${SVG_DOWN}</button>
+                    ${linkHref ? `<a href="${esc(linkHref)}" target="_blank" rel="noopener noreferrer" class="adm-mini-btn" title="Open link">${SVG_EXT}</a>` : ''}
+                    <button type="button" class="adm-mini-btn is-danger" data-act="del" title="Remove question">${SVG_DEL}</button>
                   </div>
                 </div>
-                <div class="adm-prob-bottom">
-                  <input type="url" class="adm-input adm-input-sm" data-field="link" value="${esc(p.link)}" placeholder="Redirect URL ([https://leetcode.com/](https://leetcode.com/)...)" />
+                <div class="adm-prob-url-row">
+                  <select class="adm-select adm-select-sm adm-diff-select" data-field="difficulty" data-diff="${safeDiff}">
+                    <option value="Easy" ${safeDiff === 'Easy' ? 'selected' : ''}>Easy</option>
+                    <option value="Medium" ${safeDiff === 'Medium' ? 'selected' : ''}>Medium</option>
+                    <option value="Hard" ${safeDiff === 'Hard' ? 'selected' : ''}>Hard</option>
+                  </select>
+                  <input type="url" class="adm-input adm-input-sm" data-field="link" value="${esc(p.link)}" placeholder="Redirect URL (https://leetcode.com/problems/...)" />
+                </div>
+                <div class="adm-prob-meta-row">
+                  <input type="text" class="adm-input adm-input-sm" data-field="topics" value="${esc(topicsStr)}" placeholder="Topics (comma separated)" />
                   <input type="text" class="adm-input adm-input-sm" data-field="family" value="${esc(p.family)}" placeholder="Family (optional)" />
                   <input type="text" class="adm-input adm-input-sm" data-field="subtopic" value="${esc(p.subtopic)}" placeholder="Subtopic (optional)" />
                 </div>
@@ -1072,6 +1092,7 @@
         const p = problems[Number(row.dataset.probIdx)];
         if (!p) return;
         p.difficulty = e.target.value;
+        e.target.setAttribute('data-diff', p.difficulty);
         updateProbCounts();
         setDirty(true);
       });
