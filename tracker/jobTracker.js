@@ -40,6 +40,31 @@ const FAST_ATS = new Set([
   'recruiterbox'
 ]);
 
+// Third value uses canonical wording that also matches SKILL_MATCHERS in routes/jobRoutes.js
+const SKILL_EXTRACTORS = [
+  ['Python', /\bpython\b/i, 'Python'],
+  ['Java', /\bjava\b(?!script)/i, 'Java'],
+  ['C++', /(?:^|[\s,/(])c\+\+(?:$|[\s,/.)])/i, 'C++'],
+  ['JavaScript', /\b(?:javascript|js)\b/i, 'JavaScript'],
+  ['TypeScript', /\b(?:typescript|ts)\b/i, 'TypeScript'],
+  ['React', /\breact(?:\.?js)?\b/i, 'React'],
+  ['Node.js', /\bnode(?:\.?js)?\b/i, 'Node.js'],
+  ['Next.js', /\bnext(?:\.?js)?\b/i, 'Next.js'],
+  ['SQL', /\b(?:sql|mysql|postgresql|postgres)\b/i, 'SQL'],
+  ['MongoDB', /\bmongodb\b/i, 'MongoDB'],
+  ['AWS', /\baws\b/i, 'AWS'],
+  ['Docker', /\bdocker\b/i, 'Docker'],
+  ['Kubernetes', /\b(?:kubernetes|k8s)\b/i, 'Kubernetes'],
+  ['Git', /\bgit\b/i, 'Git'],
+  ['Go', /\bgolang\b/i, 'Golang'],
+  ['Spring Boot', /\bspring\s*boot\b/i, 'Spring Boot'],
+  ['GenAI / ML', /\b(?:genai|llm|machine learning|deep learning|pytorch|tensorflow|nlp)\b/i, 'Machine Learning / GenAI'],
+  ['APIs', /\b(?:rest\s*api|graphql|apis?)\b/i, 'REST APIs'],
+  ['DSA', /\b(?:dsa|data structures|algorithms)\b/i, 'Data Structures & Algorithms'],
+  ['Cloud', /\b(?:gcp|azure|cloud)\b/i, 'Cloud'],
+  ['Testing', /\b(?:selenium|qa|automation testing|manual testing)\b/i, 'QA / Automation Testing']
+];
+
 const normalizeUrl = (raw) => {
   try {
     const u = new URL(String(raw || '').trim());
@@ -107,24 +132,130 @@ const pickBatch = (list, batchSize) => {
   return picked;
 };
 
-const buildContent = (j) => {
-  const desc = String(j.description || '').trim();
-  const posted = formatPostedDate(j.postedAt);
+const extractWorkMode = (text) => {
+  const s = String(text || '');
+  if (/\bhybrid\b/i.test(s)) return 'Hybrid';
+  if (/\b(?:fully\s+remote|remote\s+(?:role|internship|position|work|option)|work\s+from\s+home|wfh)\b/i.test(s)) {
+    return 'Remote';
+  }
+  if (/\b(?:on[\s-]?site|in[\s-]?office|work\s+from\s+office)\b/i.test(s)) return 'On-site';
+  if (/\bremote\b/i.test(s) && !/\b(?:not|no|non)[\s-]+remote\b/i.test(s)) return 'Remote';
+  return '';
+};
 
-  if (desc.length >= 80) {
-    const blocks = [desc];
-    if (posted) blocks.push(`Posted: ${posted}`);
-    return blocks.join('\n\n');
+const extractDuration = (text) => {
+  const s = String(text || '');
+  const m =
+    s.match(/\b(?:duration|length|period|tenure)\s*[:\-–]?\s*(\d{1,2}(?:\s*(?:-|–|to)\s*\d{1,2})?\s*(?:months?|weeks?))\b/i) ||
+    s.match(/\b(\d{1,2}(?:\s*(?:-|–|to)\s*\d{1,2})?\s*(?:months?|weeks?))\s+(?:paid\s+)?(?:intern(?:ship)?|co-?op|program|stint)\b/i);
+  return m ? m[1].replace(/\s+/g, ' ').trim() : '';
+};
+
+const extractBatches = (text) => {
+  const s = String(text || '');
+  const chunks =
+    s.match(/(?:graduat\w*|class\s+of|batch(?:es)?|pass(?:ing)?\s+out|cohort)[^.\n]{0,45}/gi) || [];
+  const years = new Set();
+  for (const chunk of chunks) {
+    const found = chunk.match(/\b202[5-9]\b|\b2030\b/g) || [];
+    for (const y of found) years.add(y);
+  }
+  return [...years].sort();
+};
+
+const extractDegreeHint = (text) => {
+  const s = String(text || '');
+  const degrees = [];
+  if (/\b(?:b\.?\s?tech|b\.?\s?e\.?|b\.?\s?sc\.?|b\.?\s?s\.?\s+(?:in|degree)|bachelor(?:'s)?|undergraduate)\b/i.test(s)) {
+    degrees.push("Bachelor's (B.Tech/B.E.)");
+  }
+  if (/\b(?:m\.?\s?tech|m\.?\s?e\.?|m\.?\s?sc\.?|m\.?\s?s\.?\s+(?:in|degree)|master(?:'s)?|postgraduate|mca)\b/i.test(s)) {
+    degrees.push("Master's (M.Tech/MS/MCA)");
+  }
+  if (/\bph\.?\s?d\b/i.test(s)) {
+    degrees.push('PhD');
   }
 
-  const lines = [
-    `${j.company} has an open ${j.title} internship opportunity.`,
-    `Location: ${cleanLocation(j.location) || 'India / Remote'}`,
-    `Category: Engineering & Tech Internship`
+  const branches = [];
+  if (/\b(?:computer science|cse\b|cs\s*[/,&]|[/,&]\s*cs\b)\b/i.test(s)) {
+    branches.push('Computer Science');
+  }
+  if (/\binformation technology\b/i.test(s)) {
+    branches.push('Information Technology');
+  }
+  if (/\b(?:data science|artificial intelligence|machine learning)\b/i.test(s)) {
+    branches.push('Data Science / AI');
+  }
+  if (/\b(?:electronics|ece\b|electrical|eee\b|circuital)\b/i.test(s)) {
+    branches.push('Electronics / Electrical');
+  }
+
+  return { degrees, branches };
+};
+
+const extractSkills = (text, maxCount = 6) => {
+  const s = String(text || '');
+  const found = [];
+  for (const [, regex, storedText] of SKILL_EXTRACTORS) {
+    if (regex.test(s)) {
+      found.push(storedText);
+      if (found.length >= maxCount) break;
+    }
+  }
+  return found;
+};
+
+const detectCategoryLabel = (title) => {
+  if (/\b(ai|ml|machine learning|data\s*(?:science|scientist|analyst|engineer)|genai|llm|deep learning|nlp|computer vision)\b/i.test(title)) {
+    return 'AI & Data Internship';
+  }
+  return 'Software & Engineering Internship';
+};
+
+// Saves a short structured summary instead of storing verbatim portal descriptions
+const buildContent = (j) => {
+  const title = String(j.title || '').trim();
+  const company = String(j.company || '').trim();
+  const locLabel = cleanLocation(j.location) || 'India';
+  const desc = String(j.description || '');
+  const combined = `${title} ${locLabel} ${desc}`;
+
+  const categoryLabel = detectCategoryLabel(title);
+  const workMode = extractWorkMode(combined);
+  const duration = extractDuration(combined);
+  const batches = extractBatches(combined);
+  const { degrees, branches } = extractDegreeHint(desc);
+  const skills = extractSkills(combined, 6);
+  const posted = formatPostedDate(j.postedAt);
+
+  const overviewLines = [
+    `${company} has an open ${title} position based in ${locLabel}${workMode ? ` (${workMode})` : ''}.`,
+    `- Category: ${categoryLabel}`
   ];
-  if (posted) lines.push(`Posted: ${posted}`);
-  lines.push(`Apply directly via the official career portal link.`);
-  return lines.join('\n');
+  if (duration) overviewLines.push(`- Duration mentioned: ${duration}`);
+  if (posted) overviewLines.push(`- Posted on portal: ${posted}`);
+  overviewLines.push('Full role description, stipend, and latest hiring status are maintained on the official employer portal.');
+
+  const sections = [`Overview\n${overviewLines.join('\n')}`];
+
+  if (skills.length) {
+    sections.push(`Skills Required\n${skills.map((s) => `- ${s}`).join('\n')}`);
+  }
+
+  const eligBullets = [];
+  if (degrees.length) {
+    eligBullets.push(`- Degree track mentioned: ${degrees.join(', ')}.`);
+  }
+  if (branches.length) {
+    eligBullets.push(`- Relevant backgrounds: ${branches.join(', ')} or equivalent.`);
+  }
+  if (batches.length) {
+    eligBullets.push(`- Graduating batch mentioned: ${batches.join(', ')}.`);
+  }
+  eligBullets.push('- Verify exact eligibility, stipend, and closing status directly on the official application page.');
+  sections.push(`Eligibility\n${eligBullets.join('\n')}`);
+
+  return sections.join('\n\n');
 };
 
 const run = async () => {
@@ -280,8 +411,9 @@ const run = async () => {
         j.description = await fetchJobDescription(j);
         await sleep(300);
       }
+      const summary = buildContent(j);
       console.log(
-        `${String(i + 1).padStart(2, ' ')}. [${j.company}] ${j.title} — ${j.location} (Desc: ${(j.description || '').length} chars)\n    ${j.applyLink}`
+        `${String(i + 1).padStart(2, ' ')}. [${j.company}] ${j.title} — ${j.location} (Summary: ${summary.length} chars)\n    ${j.applyLink}`
       );
     }
     return;
@@ -389,17 +521,20 @@ const run = async () => {
 
     for (const j of fresh.slice(0, MAX_POSTS_PER_RUN)) {
       try {
+        // Fetch portal description in memory only to extract skills/mode/eligibility metadata
         if (!j.description || j.description.length < 80) {
           const fetchedDesc = await fetchJobDescription(j);
           if (fetchedDesc) j.description = fetchedDesc;
           await sleep(400);
         }
 
+        const summaryContent = buildContent(j);
+
         const doc = await Job.create({
           title: j.title.trim(),
           company: j.company.trim(),
-          location: (cleanLocation(j.location) || 'India / Remote').trim(),
-          content: buildContent(j),
+          location: (cleanLocation(j.location) || 'India').trim(),
+          content: summaryContent,
           applyLink: j.applyLink.trim(),
           logoUrl: '',
           companyImage: '',
@@ -425,7 +560,7 @@ const run = async () => {
 
         posted++;
         console.log(
-          `[Posted ${posted}] ${j.company} — ${j.title} (Desc: ${(j.description || '').length} chars)${numericMsgId ? ` (TG #${numericMsgId})` : ''}`
+          `[Posted ${posted}] ${j.company} — ${j.title} (Summary: ${summaryContent.length} chars)${numericMsgId ? ` (TG #${numericMsgId})` : ''}`
         );
         await sleep(1200);
       } catch (err) {
