@@ -1,7 +1,47 @@
-/* TechUpdates Admin — unified monochrome theme matching homepage */
+/* TechUpdates Admin — unified theme, crisp Roboto typography & smooth motion */
+
+@keyframes admFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes admFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes admPopIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.adm-lock-stage,
+.adm-shell,
+.tu-bot-backdrop,
+.adm-toast {
+  font-family: 'Roboto', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
 
 .adm-lock-stage {
-  min-height: calc(100vh - 72px);
+  min-height: calc(100vh - 68px);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -13,9 +53,10 @@
   max-width: 420px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: 20px;
   padding: 28px 24px 24px;
   box-shadow: var(--shadow-sm);
+  animation: admPopIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .adm-lock-head {
@@ -27,9 +68,9 @@
 }
 
 .adm-lock-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
+  width: 54px;
+  height: 54px;
+  border-radius: 15px;
   background: var(--bg);
   border: 1px solid var(--border);
   padding: 8px;
@@ -37,6 +78,7 @@
   align-items: center;
   justify-content: center;
   margin-bottom: 12px;
+  box-shadow: var(--shadow-sm);
 }
 
 .adm-lock-avatar img {
@@ -46,18 +88,19 @@
 }
 
 .adm-lock-head h1 {
-  font-size: 1.4rem;
-  font-weight: 800;
+  font-size: 1.35rem;
+  font-weight: 700;
   color: var(--dark);
-  margin: 0 0 5px;
-  letter-spacing: -0.02em;
+  margin: 0 0 6px;
+  letter-spacing: -0.015em;
 }
 
 .adm-lock-head p {
-  font-size: 0.86rem;
+  font-size: 0.87rem;
+  font-weight: 400;
   color: var(--muted);
   margin: 0;
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 .adm-field {
@@ -70,22 +113,23 @@
   justify-content: space-between;
   gap: 8px;
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--dark);
   margin-bottom: 6px;
 }
 
 .adm-hint {
-  font-size: 0.74rem;
+  font-size: 0.75rem;
   color: var(--muted);
   margin-top: 4px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
 .adm-char-count {
   font-size: 0.72rem;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .adm-input-wrap {
@@ -103,21 +147,23 @@
   background: var(--bg);
   color: var(--dark);
   font-family: inherit;
-  font-size: 0.9rem;
-  border-radius: 10px;
+  font-size: 0.89rem;
+  border-radius: 11px;
   outline: none;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  transition: border-color 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .adm-input,
 .adm-select {
   height: 42px;
-  padding: 0 12px;
+  padding: 0 13px;
 }
 
 .adm-textarea {
   min-height: 88px;
-  padding: 10px 12px;
+  padding: 10px 13px;
   resize: vertical;
   line-height: 1.5;
 }
@@ -127,13 +173,14 @@
 .adm-textarea:focus {
   border-color: var(--dark);
   background: var(--surface);
+  box-shadow: 0 0 0 3px var(--chip-bg);
 }
 
 .adm-input.adm-otp {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 1.2rem;
+  font-size: 1.15rem;
   font-weight: 700;
-  letter-spacing: 0.34em;
+  letter-spacing: 0.32em;
   text-align: center;
 }
 
@@ -143,10 +190,18 @@
   border: none;
   background: transparent;
   color: var(--muted);
+  font-family: inherit;
   font-size: 0.78rem;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
   padding: 6px 8px;
+  border-radius: 6px;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.adm-eye-btn:hover {
+  color: var(--dark);
+  background: var(--chip-bg);
 }
 
 .adm-btn-primary,
@@ -156,16 +211,20 @@
   align-items: center;
   justify-content: center;
   gap: 7px;
-  height: 40px;
+  height: 38px;
   padding: 0 16px;
   border-radius: 999px;
   font-family: inherit;
-  font-size: 0.86rem;
-  font-weight: 700;
+  font-size: 0.85rem;
+  font-weight: 500;
   cursor: pointer;
   text-decoration: none;
   white-space: nowrap;
-  transition: opacity 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.16s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .adm-btn-primary {
@@ -175,12 +234,20 @@
 }
 
 .adm-btn-primary:hover:not(:disabled) {
-  opacity: 0.88;
+  opacity: 0.9;
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.adm-btn-primary:active:not(:disabled),
+.adm-btn-ghost:active:not(:disabled),
+.tu-bot-btn:active {
+  transform: translateY(0);
 }
 
 .adm-btn-primary:disabled,
 .adm-btn-danger:disabled {
-  opacity: 0.55;
+  opacity: 0.52;
   cursor: not-allowed;
 }
 
@@ -191,8 +258,9 @@
 }
 
 .adm-btn-ghost:hover:not(:disabled) {
-  border-color: var(--dark);
+  border-color: var(--muted);
   background: var(--bg-soft);
+  transform: translateY(-1px);
 }
 
 .adm-btn-danger {
@@ -225,13 +293,15 @@
   color: var(--dark);
   font-family: inherit;
   font-size: 0.8rem;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
 }
 
 .adm-mini-btn:hover:not(:disabled) {
   border-color: var(--dark);
   background: var(--bg-soft);
+  transform: translateY(-1px);
 }
 
 .adm-mini-btn:disabled {
@@ -241,26 +311,27 @@
 
 .adm-err-box {
   margin-top: 12px;
-  padding: 9px 12px;
+  padding: 10px 12px;
   border-radius: 10px;
   border: 1px solid var(--dark);
   background: var(--bg-soft);
   color: var(--dark);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.83rem;
+  font-weight: 500;
   display: none;
 }
 
 .adm-status-box {
   margin-bottom: 14px;
-  padding: 10px 13px;
-  border-radius: 10px;
+  padding: 10px 14px;
+  border-radius: 11px;
   border: 1px solid var(--border);
   background: var(--bg-soft);
   color: var(--dark);
   font-size: 0.84rem;
-  font-weight: 600;
+  font-weight: 500;
   display: none;
+  animation: admFadeIn 0.18s ease both;
 }
 
 .adm-status-box.is-err {
@@ -274,12 +345,13 @@
   color: var(--muted);
 }
 
-/* ---- WORKSPACE SHELL ---- */
+/* ---- WORKSPACE SHELL (STICKY SIDEBAR) ---- */
 
 .adm-shell {
   display: none;
-  grid-template-columns: 248px 1fr;
-  min-height: calc(100vh - 64px);
+  grid-template-columns: 244px minmax(0, 1fr);
+  align-items: start;
+  min-height: calc(100vh - 68px);
 }
 
 .adm-shell.is-open {
@@ -287,27 +359,33 @@
 }
 
 .adm-sidebar {
+  position: sticky;
+  top: 68px;
+  height: calc(100vh - 68px);
+  overflow-y: auto;
+  box-sizing: border-box;
   border-right: 1px solid var(--border);
   background: var(--surface);
-  padding: 18px 12px;
+  padding: 20px 12px 24px;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 20px;
+  scrollbar-width: thin;
 }
 
 .adm-side-group {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .adm-side-label {
-  font-size: 0.7rem;
+  font-size: 0.69rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--muted);
-  padding: 0 10px 6px;
+  padding: 0 12px 7px;
 }
 
 .adm-side-link {
@@ -317,17 +395,21 @@
   gap: 8px;
   padding: 9px 12px;
   border-radius: 10px;
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-size: 0.87rem;
+  font-weight: 500;
   color: var(--text);
   text-decoration: none;
   border: 1px solid transparent;
-  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition: background-color 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.16s ease,
+    color 0.16s ease,
+    transform 0.16s ease;
 }
 
 .adm-side-link:hover {
   background: var(--bg-soft);
   color: var(--dark);
+  transform: translateX(2px);
 }
 
 .adm-side-link.active {
@@ -335,24 +417,27 @@
   border-color: var(--border);
   color: var(--dark);
   font-weight: 700;
+  box-shadow: var(--shadow-sm);
+  transform: none;
 }
 
 .adm-side-link.is-soon {
-  opacity: 0.62;
+  opacity: 0.58;
   cursor: default;
 }
 
 .adm-side-link.is-soon:hover {
   background: transparent;
   color: var(--text);
+  transform: none;
 }
 
 .adm-pill {
   display: inline-flex;
   align-items: center;
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 2px 7px;
+  font-size: 0.69rem;
+  font-weight: 500;
+  padding: 3px 8px;
   border-radius: 999px;
   background: var(--chip-bg);
   border: 1px solid var(--border);
@@ -361,16 +446,20 @@
 }
 
 .adm-pill.ok {
+  background: var(--surface);
   color: var(--dark);
-  border-color: var(--muted);
+  border-color: var(--border);
+  font-weight: 500;
+  box-shadow: var(--shadow-sm);
 }
 
 .adm-main {
-  padding: 24px 28px 48px;
+  padding: 26px 32px 52px;
   min-width: 0;
   max-width: 1120px;
   width: 100%;
   box-sizing: border-box;
+  animation: admFadeUp 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .adm-main.adm-main-wide {
@@ -389,17 +478,20 @@
 }
 
 .adm-topbar h1 {
-  font-size: 1.55rem;
-  font-weight: 900;
+  font-size: 1.5rem;
+  font-weight: 700;
   color: var(--dark);
   margin: 0 0 4px;
   letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
 .adm-topbar p {
-  font-size: 0.88rem;
+  font-size: 0.89rem;
+  font-weight: 400;
   color: var(--muted);
   margin: 0;
+  line-height: 1.5;
 }
 
 .adm-topbar-actions {
@@ -412,22 +504,27 @@
 .adm-mobile-menu-btn {
   display: none;
   height: 36px;
-  padding: 0 11px;
-  border-radius: 10px;
+  padding: 0 12px;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--dark);
   font-family: inherit;
   font-size: 0.82rem;
-  font-weight: 700;
+  font-weight: 500;
   cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.adm-mobile-menu-btn:hover {
+  background: var(--bg-soft);
 }
 
 /* ---- SPLIT MANAGER LAYOUT ---- */
 
 .adm-split {
   display: grid;
-  grid-template-columns: 330px 1fr;
+  grid-template-columns: 330px minmax(0, 1fr);
   gap: 18px;
   align-items: start;
 }
@@ -450,7 +547,7 @@
 
 .adm-section-head h3 {
   font-size: 0.92rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--dark);
   margin: 0;
 }
@@ -472,16 +569,22 @@
   border: 1px solid var(--border);
   background: var(--bg);
   cursor: pointer;
-  transition: border-color 0.14s ease, background-color 0.14s ease;
+  transition: border-color 0.16s ease,
+    background-color 0.16s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.16s ease;
 }
 
 .adm-cat-item:hover {
   border-color: var(--muted);
+  background: var(--surface);
+  transform: translateY(-1px);
 }
 
 .adm-cat-item.active {
   border-color: var(--dark);
   background: var(--surface);
+  box-shadow: var(--shadow-sm);
 }
 
 .adm-cat-info {
@@ -490,12 +593,16 @@
 }
 
 .adm-cat-name {
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: 0.89rem;
+  font-weight: 500;
   color: var(--dark);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.adm-cat-item.active .adm-cat-name {
+  font-weight: 700;
 }
 
 .adm-cat-meta {
@@ -569,17 +676,17 @@
 }
 
 .adm-serp-title {
-  font-size: 1.05rem;
-  font-weight: 700;
+  font-size: 1.02rem;
+  font-weight: 500;
   color: var(--dark);
   margin-bottom: 4px;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .adm-serp-desc {
   font-size: 0.84rem;
   color: var(--text);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 /* ---- DASHBOARD CARDS & LISTS ---- */
@@ -588,28 +695,40 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
-  margin-bottom: 24px;
+  margin-bottom: 20px;
 }
 
 .adm-stat-card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
-  padding: 15px 16px;
+  border-radius: 15px;
+  padding: 16px 18px;
+  box-shadow: var(--shadow-sm);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+  animation: admFadeUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.adm-stat-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--muted);
 }
 
 .adm-stat-label {
-  font-size: 0.76rem;
-  font-weight: 700;
+  font-size: 0.77rem;
+  font-weight: 500;
   color: var(--muted);
   margin-bottom: 6px;
 }
 
 .adm-stat-val {
-  font-size: 1.55rem;
-  font-weight: 900;
+  font-size: 1.48rem;
+  font-weight: 700;
   color: var(--dark);
-  line-height: 1.1;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 .adm-card {
@@ -618,6 +737,8 @@
   border-radius: 16px;
   padding: 18px 20px;
   margin-bottom: 18px;
+  box-shadow: var(--shadow-sm);
+  animation: admFadeUp 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .adm-card-head {
@@ -626,14 +747,15 @@
   justify-content: space-between;
   gap: 10px;
   flex-wrap: wrap;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .adm-card-head h2 {
   font-size: 1rem;
-  font-weight: 800;
+  font-weight: 700;
   color: var(--dark);
   margin: 0;
+  letter-spacing: -0.01em;
 }
 
 .adm-row-list {
@@ -646,26 +768,35 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 11px 0;
+  padding: 12px 10px;
+  margin: 0 -10px;
+  border-radius: 10px;
   border-top: 1px solid var(--border);
   flex-wrap: wrap;
+  transition: background-color 0.16s ease;
+}
+
+.adm-row-item:hover {
+  background: var(--bg-soft);
 }
 
 .adm-row-item:first-child {
   border-top: 0;
-  padding-top: 2px;
 }
 
 .adm-row-title {
   font-size: 0.9rem;
-  font-weight: 700;
+  font-weight: 500;
   color: var(--dark);
+  line-height: 1.4;
 }
 
 .adm-row-sub {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
+  font-weight: 400;
   color: var(--muted);
   margin-top: 2px;
+  line-height: 1.4;
 }
 
 /* ---- INLINE TU BOT BUTTON & POPUP ---- */
@@ -675,27 +806,31 @@
   align-items: center;
   gap: 6px;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 13px;
   border-radius: 999px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--dark);
   font-family: inherit;
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: 0.82rem;
+  font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
-  transition: border-color 0.15s ease, background-color 0.15s ease;
+  box-shadow: var(--shadow-sm);
+  transition: border-color 0.16s ease,
+    background-color 0.16s ease,
+    transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .tu-bot-btn:hover {
-  border-color: var(--dark);
+  border-color: var(--muted);
   background: var(--bg-soft);
+  transform: translateY(-1px);
 }
 
 .tu-bot-btn img {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   object-fit: contain;
 }
 
@@ -709,7 +844,7 @@
 .tu-bot-btn.is-compact {
   height: 30px;
   padding: 0 10px;
-  font-size: 0.74rem;
+  font-size: 0.75rem;
 }
 
 .tu-bot-btn.is-compact img {
@@ -721,7 +856,8 @@
   position: fixed;
   inset: 0;
   z-index: 1500;
-  background: rgba(15, 23, 42, 0.45);
+  background: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(3px);
   display: none;
   align-items: center;
   justify-content: center;
@@ -730,6 +866,7 @@
 
 .tu-bot-backdrop.open {
   display: flex;
+  animation: admFadeIn 0.16s ease both;
 }
 
 .tu-bot-modal {
@@ -742,6 +879,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
+  animation: admPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .tu-bot-modal-head {
@@ -772,7 +911,8 @@
 
 .tu-bot-modal-brand strong {
   display: block;
-  font-size: 0.94rem;
+  font-size: 0.93rem;
+  font-weight: 700;
   color: var(--dark);
 }
 
@@ -809,6 +949,7 @@
   background: #0f172a;
   color: #f1f5f9;
   border-color: #94a3b8;
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18);
 }
 
 .tu-bot-result {
@@ -824,6 +965,7 @@
 
 .tu-bot-result.has-content {
   display: block;
+  animation: admFadeUp 0.18s ease both;
 }
 
 .tu-bot-result p {
@@ -834,6 +976,7 @@
 .tu-bot-result h4 {
   margin: 14px 0 6px;
   font-size: 0.96rem;
+  font-weight: 700;
   color: var(--dark);
 }
 
@@ -871,7 +1014,7 @@
   background: #111827;
   border-bottom: 1px solid #1e293b;
   color: #cbd5e1;
-  font-size: 0.74rem;
+  font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -883,10 +1026,11 @@
   color: #f8fafc;
   font-family: inherit;
   font-size: 0.72rem;
-  font-weight: 700;
+  font-weight: 500;
   padding: 3px 10px;
   border-radius: 999px;
   cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 
 .tu-copy-btn:hover {
@@ -915,12 +1059,14 @@
   padding: 10px 16px;
   border-radius: 999px;
   font-size: 0.84rem;
-  font-weight: 700;
+  font-weight: 500;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.22);
   display: none;
 }
 
 .adm-toast.open {
   display: block;
+  animation: admPopIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .adm-side-backdrop {
@@ -928,7 +1074,28 @@
   position: fixed;
   inset: 0;
   z-index: 1090;
-  background: rgba(15, 23, 42, 0.38);
+  background: rgba(15, 23, 42, 0.36);
+  backdrop-filter: blur(2px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adm-lock-card,
+  .adm-main,
+  .adm-stat-card,
+  .adm-card,
+  .tu-bot-backdrop.open,
+  .tu-bot-modal,
+  .adm-toast.open {
+    animation: none !important;
+  }
+  .adm-side-link,
+  .adm-stat-card,
+  .adm-cat-item,
+  .adm-btn-primary,
+  .adm-btn-ghost,
+  .tu-bot-btn {
+    transition: none !important;
+  }
 }
 
 @media (max-width: 980px) {
@@ -951,15 +1118,19 @@
     left: 0;
     bottom: 0;
     width: 260px;
+    height: 100vh;
+    height: 100dvh;
     z-index: 1100;
     transform: translateX(-100%);
-    transition: transform 0.2s ease;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.14);
   }
   .adm-shell.side-open .adm-sidebar {
     transform: translateX(0);
   }
   .adm-shell.side-open .adm-side-backdrop {
     display: block;
+    animation: admFadeIn 0.18s ease both;
   }
   .adm-main {
     padding: 18px 14px 40px;
