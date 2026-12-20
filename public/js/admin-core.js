@@ -11,7 +11,7 @@
     {
       label: 'Manage Content',
       items: [
-        { key: 'categories', label: 'Categories & SEO', href: '/admin-categories.html', ready: false, badge: 'Step 2' },
+        { key: 'categories', label: 'Categories & SEO', href: '/admin-categories.html', ready: true },
         { key: 'prep', label: 'Prep Hub & DSA', href: '/admin-prep.html', ready: false, badge: 'Step 3' },
         { key: 'experiences', label: 'Experiences', href: '/admin-experiences.html', ready: false, badge: 'Step 4' },
         { key: 'oa', label: 'OA Questions', href: '/admin-oa.html', ready: false, badge: 'Step 5' },
@@ -36,6 +36,13 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+
+  const toSlug = (str) =>
+    String(str || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 90);
 
   const getSession = () => {
     try {
@@ -116,8 +123,8 @@
     });
   };
 
-  const botTriggerHtml = ({ label = '', title = 'Ask TU Bot', iconOnly = false, className = '' } = {}) =>
-    `<button type="button" class="tu-bot-btn ${iconOnly ? 'is-icon-only' : ''} ${esc(className)}" title="${esc(title)}" aria-label="${esc(title)}"><img src="/images/logo2.png" alt="TU Bot" />${iconOnly ? '' : `<span>${esc(label || 'TU Bot')}</span>`}</button>`;
+  const botTriggerHtml = ({ label = '', title = 'Ask TU Bot', iconOnly = false, compact = false, className = '' } = {}) =>
+    `<button type="button" class="tu-bot-btn ${iconOnly ? 'is-icon-only' : ''} ${compact ? 'is-compact' : ''} ${esc(className)}" title="${esc(title)}" aria-label="${esc(title)}"><img src="/images/logo2.png" alt="TU Bot" />${iconOnly ? '' : `<span>${esc(label || 'TU Bot')}</span>`}</button>`;
 
   let botModalState = {
     onApply: null,
@@ -275,9 +282,10 @@
 
     document.getElementById('tuBotApplyBtn').addEventListener('click', () => {
       if (typeof botModalState.onApply === 'function' && botModalState.lastResponse) {
-        botModalState.onApply(botModalState.lastResponse);
-        backdrop.classList.remove('open');
-        toast('Applied to form');
+        const ok = botModalState.onApply(botModalState.lastResponse);
+        if (ok !== false) {
+          backdrop.classList.remove('open');
+        }
       }
     });
 
@@ -459,6 +467,7 @@
 
   window.TUAdmin = {
     esc,
+    toSlug,
     getSession,
     setSession,
     clearSession,

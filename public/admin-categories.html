@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Categories &amp; SEO | TU Admin</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="/images/logo2.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/admin.css?v=2" />
+  <script src="/js/theme.js?v=2"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a href="/" class="brand"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <div class="nav-links">
+          <a href="/">Jobs</a>
+          <a href="/prep">Prep Hub</a>
+          <a href="/oa">OA Questions</a>
+          <a href="/experiences">Experiences</a>
+          <a href="/admin" class="active">Admin</a>
+        </div>
+      </div>
+      <div class="nav-right">
+        <button type="button" id="lockAdminBtn" class="adm-btn-ghost" style="display:none; height:34px; padding:0 13px; font-size:0.8rem;">Lock</button>
+        <div class="tu-menu-wrap">
+          <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="4" y1="7" x2="20" y2="7"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="17" x2="20" y2="17"/>
+            </svg>
+          </button>
+          <div id="tuMenuPopover" class="tu-menu-popover">
+            <a href="/admin">Overview</a>
+            <a href="/prep">Live Prep Hub</a>
+            <div class="tu-menu-divider"></div>
+            <button type="button" data-theme-toggle class="tu-menu-action">
+              <span data-theme-icon></span>
+              <span data-theme-label>Switch theme</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- SAME 2FA LOCK SCREEN IF OPENED DIRECTLY -->
+  <main id="admLockStage" class="adm-lock-stage">
+    <section class="adm-lock-card">
+      <div class="adm-lock-head">
+        <div class="adm-lock-avatar">
+          <img src="/images/logo2.png" alt="TechUpdates" />
+        </div>
+        <h1>TU Admin</h1>
+        <p>Verify your admin password and Google Authenticator code to manage Categories &amp; SEO.</p>
+      </div>
+
+      <form id="unlockForm" autocomplete="off">
+        <div class="adm-field">
+          <label class="adm-label" for="adminPassInput">Admin Password</label>
+          <div class="adm-input-wrap">
+            <input type="password" id="adminPassInput" class="adm-input" placeholder="Enter admin password" required />
+            <button type="button" id="togglePassBtn" class="adm-eye-btn">Show</button>
+          </div>
+        </div>
+
+        <div class="adm-field">
+          <label class="adm-label" for="totpInput">
+            <span>Google Authenticator Code</span>
+            <span id="totpHint" style="font-weight:500; color:var(--muted);">6-digit code</span>
+          </label>
+          <input
+            type="text"
+            id="totpInput"
+            class="adm-input adm-otp"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            placeholder="000000"
+            autocomplete="one-time-code"
+          />
+        </div>
+
+        <button type="submit" id="unlockSubmitBtn" class="adm-btn-primary adm-btn-full">Verify &amp; Unlock</button>
+      </form>
+
+      <div id="unlockErr" class="adm-err-box" role="alert"></div>
+      <p class="adm-lock-foot">Session clears automatically when you lock or close this tab.</p>
+    </section>
+  </main>
+
+  <div id="admShell" class="adm-shell">
+    <div id="admSideBackdrop" class="adm-side-backdrop"></div>
+    <aside id="admSidebar" class="adm-sidebar" aria-label="Admin sections"></aside>
+
+    <main class="adm-main adm-main-wide">
+      <div class="adm-topbar">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+            <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
+            <h1>Categories &amp; SEO</h1>
+          </div>
+          <p>Add, reorder, edit headings, slugs, SEO titles, OG tags, and Google preview for every Prep Hub category.</p>
+        </div>
+        <div class="adm-topbar-actions">
+          <button type="button" id="newCatBtn" class="adm-btn-primary">+ New Category</button>
+        </div>
+      </div>
+
+      <div class="adm-split">
+        <!-- LEFT: CATEGORY LIST -->
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <h2>All Categories</h2>
+            <span id="catCountPill" class="adm-pill">0</span>
+          </div>
+          <input
+            type="text"
+            id="catSearchInput"
+            class="adm-input"
+            placeholder="Search categories..."
+            autocomplete="off"
+          />
+          <div id="catList" class="adm-cat-list">
+            <p class="adm-hint">Loading categories...</p>
+          </div>
+        </section>
+
+        <!-- RIGHT: FULL EDITOR -->
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <div>
+              <h2 id="editorHeading">New Category</h2>
+              <div id="editorSub" class="adm-hint" style="margin-top:2px;">Create a new Prep Hub sidebar category with SEO tags.</div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <a id="catLiveLink" href="/prep" target="_blank" rel="noopener noreferrer" class="adm-btn-ghost" style="display:none; height:34px; padding:0 12px; font-size:0.8rem;">View Live</a>
+              <button type="button" id="botTopBtn" class="tu-bot-btn" title="Auto-fill heading &amp; SEO with TU Bot">
+                <img src="/images/logo2.png" alt="TU Bot" />
+                <span>Auto-Fill SEO</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="catMsgBox" class="adm-status-box" role="status"></div>
+
+          <form id="catForm" autocomplete="off">
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="catName">Category Name *</label>
+                <input type="text" id="catName" class="adm-input" placeholder="e.g. System Design" required />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="catGroup">Sidebar Group</label>
+                <select id="catGroup" class="adm-select">
+                  <option value="Sheets">Sheets</option>
+                  <option value="Core CS & AI">Core CS &amp; AI</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="catSlug">URL Slug *</label>
+              <input type="text" id="catSlug" class="adm-input" placeholder="e.g. system-design" required />
+              <div id="catSlugHint" class="adm-hint">Used in /prep?category=slug</div>
+            </div>
+
+            <div class="adm-section-head">
+              <h3>Page Heading &amp; Intro</h3>
+              <button type="button" id="botHeadingBtn" class="tu-bot-btn is-compact" title="Generate heading &amp; intro with TU Bot">
+                <img src="/images/logo2.png" alt="TU Bot" />
+                <span>TU Bot</span>
+              </button>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="catH1">H1 Heading</label>
+              <input type="text" id="catH1" class="adm-input" placeholder="e.g. System Design Interview Notes" />
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="catIntro">Intro Subtitle</label>
+              <textarea id="catIntro" class="adm-textarea" style="min-height:72px;" placeholder="Short intro shown below the H1 heading..."></textarea>
+            </div>
+
+            <div class="adm-section-head">
+              <h3>SEO &amp; Social Preview (OG Tags)</h3>
+              <button type="button" id="botSeoBtn" class="tu-bot-btn is-compact" title="Auto-fill all SEO fields with TU Bot">
+                <img src="/images/logo2.png" alt="TU Bot" />
+                <span>TU Bot</span>
+              </button>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="catKeyword">Target Keyword(s)</label>
+              <input type="text" id="catKeyword" class="adm-input" placeholder="e.g. company wise dsa questions, leetcode placement prep" />
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="catSeoTitle">
+                <span>SEO Title (Google Title)</span>
+                <span id="catSeoTitleCount" class="adm-char-count">0 / 60</span>
+              </label>
+              <input type="text" id="catSeoTitle" class="adm-input" placeholder="Leave blank to auto-use Category Name | TechUpdates" />
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="catSeoDesc">
+                <span>SEO Meta Description</span>
+                <span id="catSeoDescCount" class="adm-char-count">0 / 155</span>
+              </label>
+              <textarea id="catSeoDesc" class="adm-textarea" style="min-height:74px;" placeholder="Summary shown in Google search results..."></textarea>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="catCanonical">Canonical URL</label>
+              <input type="url" id="catCanonical" class="adm-input" placeholder="Auto: https://techupdates.me/prep?category=..." />
+            </div>
+
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="catOgTitle">OG Title (WhatsApp / LinkedIn)</label>
+                <input type="text" id="catOgTitle" class="adm-input" placeholder="Defaults to SEO Title" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="catOgImage">OG Image URL (link only)</label>
+                <input type="text" id="catOgImage" class="adm-input" placeholder="Defaults to /images/logo2.png" />
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="catOgDesc">OG Description</label>
+              <textarea id="catOgDesc" class="adm-textarea" style="min-height:66px;" placeholder="Defaults to SEO Meta Description"></textarea>
+            </div>
+
+            <div class="adm-serp-box" aria-label="Google Search Preview">
+              <div class="adm-serp-label">Google Search Preview</div>
+              <div class="adm-serp-site">
+                <img src="/images/logo2.png" alt="TechUpdates" />
+                <div class="adm-serp-url" id="serpUrl">https://techupdates.me/prep</div>
+              </div>
+              <div class="adm-serp-title" id="serpTitle">Category Name | TechUpdates</div>
+              <div class="adm-serp-desc" id="serpDesc">Meta description preview will appear here as you type or run TU Bot.</div>
+            </div>
+
+            <div class="adm-form-actions">
+              <button type="button" id="catDeleteBtn" class="adm-btn-danger" style="display:none;">Delete Category</button>
+              <div style="display:flex; gap:8px; margin-left:auto;">
+                <button type="button" id="catResetBtn" class="adm-btn-ghost">Reset</button>
+                <button type="submit" id="catSaveBtn" class="adm-btn-primary">Create Category</button>
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/admin-core.js?v=2"></script>
+  <script src="/js/footer.js?v=4"></script>
+  <script>
+    (() => {
+      const { esc, toSlug, apiFetch, toast, renderSidebar, bindLockForm, openBotPopup } = window.TUAdmin;
+
+      renderSidebar('categories');
+
+      const BASE_URL = 'https://techupdates.me';
+      let categories = [];
+      let selectedId = null;
+      let slugTouched = false;
+
+      const catSearchInput = document.getElementById('catSearchInput');
+      const catList = document.getElementById('catList');
+      const catCountPill = document.getElementById('catCountPill');
+      const editorHeading = document.getElementById('editorHeading');
+      const editorSub = document.getElementById('editorSub');
+      const catLiveLink = document.getElementById('catLiveLink');
+      const catMsgBox = document.getElementById('catMsgBox');
+      const catForm = document.getElementById('catForm');
+
+      const catName = document.getElementById('catName');
+      const catGroup = document.getElementById('catGroup');
+      const catSlug = document.getElementById('catSlug');
+      const catSlugHint = document.getElementById('catSlugHint');
+      const catH1 = document.getElementById('catH1');
+      const catIntro = document.getElementById('catIntro');
+      const catKeyword = document.getElementById('catKeyword');
+      const catSeoTitle = document.getElementById('catSeoTitle');
+      const catSeoTitleCount = document.getElementById('catSeoTitleCount');
+      const catSeoDesc = document.getElementById('catSeoDesc');
+      const catSeoDescCount = document.getElementById('catSeoDescCount');
+      const catCanonical = document.getElementById('catCanonical');
+      const catOgTitle = document.getElementById('catOgTitle');
+      const catOgDesc = document.getElementById('catOgDesc');
+      const catOgImage = document.getElementById('catOgImage');
+
+      const serpUrl = document.getElementById('serpUrl');
+      const serpTitle = document.getElementById('serpTitle');
+      const serpDesc = document.getElementById('serpDesc');
+
+      const catSaveBtn = document.getElementById('catSaveBtn');
+      const catDeleteBtn = document.getElementById('catDeleteBtn');
+      const catResetBtn = document.getElementById('catResetBtn');
+
+      const showMsg = (text, isErr = false) => {
+        if (!text) {
+          catMsgBox.style.display = 'none';
+          return;
+        }
+        catMsgBox.textContent = text;
+        catMsgBox.classList.toggle('is-err', Boolean(isErr));
+        catMsgBox.style.display = 'block';
+      };
+
+      const updatePreviews = () => {
+        const nameVal = catName.value.trim();
+        const slugVal = toSlug(catSlug.value || nameVal);
+        const defaultUrl =
+          slugVal === 'company-dsa'
+            ? `${BASE_URL}/prep`
+            : `${BASE_URL}/prep?category=${slugVal || 'category-slug'}`;
+
+        catCanonical.placeholder = `Auto: ${defaultUrl}`;
+
+        const titleLen = catSeoTitle.value.trim().length;
+        const descLen = catSeoDesc.value.trim().length;
+        catSeoTitleCount.textContent = `${titleLen} / 60`;
+        catSeoDescCount.textContent = `${descLen} / 155`;
+
+        serpUrl.textContent = catCanonical.value.trim() || defaultUrl;
+        serpTitle.textContent =
+          catSeoTitle.value.trim() ||
+          (catH1.value.trim() ? `${catH1.value.trim()} | TechUpdates` : '') ||
+          (nameVal ? `${nameVal} | TechUpdates` : 'Category Name | TechUpdates');
+        serpDesc.textContent =
+          catSeoDesc.value.trim() ||
+          catIntro.value.trim() ||
+          'Meta description preview will appear here as you type or run TU Bot.';
+
+        if (slugVal === 'company-dsa') {
+          catSlugHint.textContent = 'Default /prep URL slug. Rename carefully because it drives /prep.';
+        } else {
+          catSlugHint.textContent = `Live URL: ${defaultUrl} (renaming auto-syncs linked sheets).`;
+        }
+      };
+
+      const fillForm = (cat) => {
+        showMsg('');
+        if (!cat) {
+          selectedId = null;
+          slugTouched = false;
+          editorHeading.textContent = 'New Category';
+          editorSub.textContent = 'Create a new Prep Hub sidebar category with SEO tags.';
+          catName.value = '';
+          catGroup.value = 'Sheets';
+          catSlug.value = '';
+          catH1.value = '';
+          catIntro.value = '';
+          catKeyword.value = '';
+          catSeoTitle.value = '';
+          catSeoDesc.value = '';
+          catCanonical.value = '';
+          catOgTitle.value = '';
+          catOgDesc.value = '';
+          catOgImage.value = '';
+          catSaveBtn.textContent = 'Create Category';
+          catDeleteBtn.style.display = 'none';
+          catLiveLink.style.display = 'none';
+          updatePreviews();
+          renderList();
+          return;
+        }
+
+        selectedId = String(cat._id);
+        slugTouched = true;
+        editorHeading.textContent = `Edit: ${cat.name}`;
+        editorSub.textContent = `${cat.itemCount || 0} linked ${(cat.itemCount || 0) === 1 ? 'sheet/guide' : 'sheets/guides'}`;
+        catName.value = cat.name || '';
+        catGroup.value = cat.group || 'Sheets';
+        catSlug.value = cat.slug || '';
+        catH1.value = cat.h1 || '';
+        catIntro.value = cat.intro || '';
+        catKeyword.value = cat.targetKeyword || '';
+        catSeoTitle.value = cat.seoTitle || '';
+        catSeoDesc.value = cat.seoDescription || '';
+        catCanonical.value = cat.seoCanonical || '';
+        catOgTitle.value = cat.ogTitle || '';
+        catOgDesc.value = cat.ogDescription || '';
+        catOgImage.value = cat.ogImage || '';
+
+        catSaveBtn.textContent = 'Save Changes';
+        catDeleteBtn.style.display = 'inline-flex';
+        catLiveLink.href =
+          cat.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(cat.slug)}`;
+        catLiveLink.style.display = 'inline-flex';
+        updatePreviews();
+        renderList();
+      };
+
+      const renderList = () => {
+        const q = catSearchInput.value.trim().toLowerCase();
+        const filtered = categories.filter(
+          (c) =>
+            !q ||
+            (c.name || '').toLowerCase().includes(q) ||
+            (c.slug || '').toLowerCase().includes(q) ||
+            (c.group || '').toLowerCase().includes(q)
+        );
+
+        catCountPill.textContent = String(categories.length);
+
+        if (!filtered.length) {
+          catList.innerHTML = '<p class="adm-hint">No matching categories.</p>';
+          return;
+        }
+
+        const reorderDisabled = Boolean(q);
+        catList.innerHTML = filtered
+          .map((c, idx) => {
+            const isActive = String(c._id) === String(selectedId);
+            const countLabel = `${c.itemCount || 0} ${(c.itemCount || 0) === 1 ? 'item' : 'items'}`;
+            const upDis = reorderDisabled || idx === 0 ? 'disabled' : '';
+            const downDis = reorderDisabled || idx === filtered.length - 1 ? 'disabled' : '';
+            return `
+              <div class="adm-cat-item ${isActive ? 'active' : ''}" data-cat-id="${esc(c._id)}">
+                <div class="adm-cat-info">
+                  <div class="adm-cat-name">${esc(c.name)}</div>
+                  <div class="adm-cat-meta">
+                    <span class="adm-pill">${esc(c.group || 'Sheets')}</span>
+                    <span>${esc(countLabel)}</span>
+                    <span>/${esc(c.slug)}</span>
+                  </div>
+                </div>
+                <div class="adm-cat-order-btns">
+                  <button type="button" class="adm-mini-btn" data-move="-1" data-id="${esc(c._id)}" title="Move up" ${upDis}>&uarr;</button>
+                  <button type="button" class="adm-mini-btn" data-move="1" data-id="${esc(c._id)}" title="Move down" ${downDis}>&darr;</button>
+                </div>
+              </div>`;
+          })
+          .join('');
+      };
+
+      const loadCategories = async (keepSelectedId = null) => {
+        try {
+          const res = await apiFetch('/api/prep/categories');
+          if (!res.ok) throw new Error('Failed to load categories.');
+          categories = await res.json();
+          const targetId = keepSelectedId !== null ? keepSelectedId : selectedId;
+          const matched = categories.find((c) => String(c._id) === String(targetId));
+          if (matched) fillForm(matched);
+          else if (categories.length && !selectedId) fillForm(categories[0]);
+          else renderList();
+        } catch (err) {
+          if (err && err.authExpired) return;
+          catList.innerHTML = '<p class="adm-hint">Failed to load categories.</p>';
+        }
+      };
+
+      const moveCategory = async (id, dir) => {
+        const idx = categories.findIndex((c) => String(c._id) === String(id));
+        const nextIdx = idx + dir;
+        if (idx === -1 || nextIdx < 0 || nextIdx >= categories.length) return;
+
+        const copy = categories.slice();
+        const [moved] = copy.splice(idx, 1);
+        copy.splice(nextIdx, 0, moved);
+
+        try {
+          const res = await apiFetch('/api/prep/categories/reorder', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ orderedIds: copy.map((c) => c._id) })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showMsg(data.message || 'Reorder failed.', true);
+            return;
+          }
+          categories = Array.isArray(data) ? data : copy;
+          renderList();
+          toast('Category order updated');
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error while reordering.', true);
+        }
+      };
+
+      const triggerSeoBot = (focusLabel) => {
+        const ctx = [
+          `Category Name: ${catName.value.trim()}`,
+          `Slug: ${catSlug.value.trim() || toSlug(catName.value)}`,
+          `Group: ${catGroup.value}`,
+          `Current H1: ${catH1.value.trim()}`,
+          `Current Intro: ${catIntro.value.trim()}`,
+          `Current Keywords: ${catKeyword.value.trim()}`
+        ].join('\n');
+
+        if (!catName.value.trim() && !catSlug.value.trim()) {
+          showMsg('Enter a Category Name first so TU Bot knows what to generate.', true);
+          catName.focus();
+          return;
+        }
+
+        openBotPopup({
+          title: `TU Bot — ${focusLabel}`,
+          subtitle: 'Generates heading, intro, SEO title, description, OG tags & keywords',
+          mode: 'seo',
+          context: ctx,
+          defaultPrompt: `Generate clean, search-friendly ${focusLabel} for this TechUpdates Prep Hub category (no year numbers like 2026-27).`,
+          onApply: (resp) => {
+            const d = resp && resp.data;
+            if (!d || typeof d !== 'object') {
+              toast('Bot did not return JSON — copy from result box');
+              return false;
+            }
+            if (typeof d.h1 === 'string' && d.h1.trim()) catH1.value = d.h1.trim();
+            if (typeof d.intro === 'string' && d.intro.trim()) catIntro.value = d.intro.trim();
+            if (typeof d.seoTitle === 'string' && d.seoTitle.trim()) catSeoTitle.value = d.seoTitle.trim();
+            if (typeof d.seoDescription === 'string' && d.seoDescription.trim()) catSeoDesc.value = d.seoDescription.trim();
+            if (typeof d.ogTitle === 'string' && d.ogTitle.trim()) catOgTitle.value = d.ogTitle.trim();
+            if (typeof d.ogDescription === 'string' && d.ogDescription.trim()) catOgDesc.value = d.ogDescription.trim();
+            if (typeof d.keywords === 'string' && d.keywords.trim()) catKeyword.value = d.keywords.trim();
+            updatePreviews();
+            toast('SEO fields applied — click Save to publish');
+            return true;
+          }
+        });
+      };
+
+      document.getElementById('newCatBtn').addEventListener('click', () => {
+        fillForm(null);
+        catName.focus();
+      });
+      document.getElementById('botTopBtn').addEventListener('click', () => triggerSeoBot('SEO & Headings'));
+      document.getElementById('botHeadingBtn').addEventListener('click', () => triggerSeoBot('Heading & Intro'));
+      document.getElementById('botSeoBtn').addEventListener('click', () => triggerSeoBot('SEO & OG Tags'));
+
+      catResetBtn.addEventListener('click', () => {
+        if (selectedId) {
+          const current = categories.find((c) => String(c._id) === String(selectedId));
+          fillForm(current || null);
+        } else {
+          fillForm(null);
+        }
+      });
+
+      catList.addEventListener('click', (e) => {
+        const moveBtn = e.target.closest('[data-move]');
+        if (moveBtn) {
+          e.stopPropagation();
+          moveCategory(moveBtn.dataset.id, Number(moveBtn.dataset.move));
+          return;
+        }
+        const item = e.target.closest('[data-cat-id]');
+        if (!item) return;
+        const found = categories.find((c) => String(c._id) === String(item.dataset.catId));
+        if (found) fillForm(found);
+      });
+
+      catSearchInput.addEventListener('input', renderList);
+
+      catName.addEventListener('input', () => {
+        if (!selectedId && !slugTouched) {
+          catSlug.value = toSlug(catName.value);
+        }
+        updatePreviews();
+      });
+
+      catSlug.addEventListener('input', () => {
+        slugTouched = true;
+        updatePreviews();
+      });
+
+      [catH1, catIntro, catKeyword, catSeoTitle, catSeoDesc, catCanonical, catOgTitle, catOgDesc].forEach((el) => {
+        el.addEventListener('input', updatePreviews);
+      });
+
+      catForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showMsg('');
+
+        const payload = {
+          name: catName.value.trim(),
+          slug: toSlug(catSlug.value || catName.value),
+          group: catGroup.value,
+          h1: catH1.value.trim(),
+          intro: catIntro.value.trim(),
+          targetKeyword: catKeyword.value.trim(),
+          seoTitle: catSeoTitle.value.trim(),
+          seoDescription: catSeoDesc.value.trim(),
+          seoCanonical: catCanonical.value.trim(),
+          ogTitle: catOgTitle.value.trim(),
+          ogDescription: catOgDesc.value.trim(),
+          ogImage: catOgImage.value.trim()
+        };
+
+        if (!payload.name || !payload.slug) {
+          showMsg('Category Name and valid Slug are required.', true);
+          return;
+        }
+
+        const isEdit = Boolean(selectedId);
+        catSaveBtn.disabled = true;
+        catSaveBtn.textContent = isEdit ? 'Saving...' : 'Creating...';
+
+        try {
+          const res = await apiFetch(
+            isEdit ? `/api/prep/categories/${encodeURIComponent(selectedId)}` : '/api/prep/categories',
+            {
+              method: isEdit ? 'PUT' : 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            }
+          );
+          const data = await res.json();
+          if (!res.ok) {
+            showMsg(data.message || 'Save failed.', true);
+            return;
+          }
+
+          await loadCategories(data._id);
+          const syncNote =
+            data.syncedItems > 0 ? ` (${data.syncedItems} linked items synced to /${data.slug})` : '';
+          showMsg(`${isEdit ? 'Category saved' : 'Category created'}${syncNote}.`);
+          toast(isEdit ? 'Category saved' : 'Category created');
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error while saving.', true);
+        } finally {
+          catSaveBtn.disabled = false;
+          catSaveBtn.textContent = selectedId ? 'Save Changes' : 'Create Category';
+        }
+      });
+
+      catDeleteBtn.addEventListener('click', async () => {
+        if (!selectedId) return;
+        const current = categories.find((c) => String(c._id) === String(selectedId));
+        if (!current) return;
+
+        const warn =
+          (current.itemCount || 0) > 0
+            ? `Delete "${current.name}"? ${current.itemCount} linked sheet(s) will stay in MongoDB but won't appear under this category until reassigned.`
+            : `Delete category "${current.name}"?`;
+        if (!window.confirm(warn)) return;
+
+        catDeleteBtn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/prep/categories/${encodeURIComponent(selectedId)}`, {
+            method: 'DELETE'
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showMsg(data.message || 'Delete failed.', true);
+            return;
+          }
+          selectedId = null;
+          await loadCategories(null);
+          if (!categories.length) fillForm(null);
+          toast('Category deleted');
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error while deleting.', true);
+        } finally {
+          catDeleteBtn.disabled = false;
+        }
+      });
+
+      bindLockForm(() => loadCategories(null));
+    })();
+  </script>
+</body>
+</html>

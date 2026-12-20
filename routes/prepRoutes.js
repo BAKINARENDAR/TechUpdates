@@ -4,6 +4,7 @@ const PrepItem = require('../models/PrepItem');
 const PrepCategory = require('../models/PrepCategory');
 const Job = require('../models/Job');
 const { resolveCompanyFavicon, resolveLogoInput } = require('../utils/companyLogo');
+const { verifyAdminToken } = require('./adminAgentRoutes');
 
 const router = express.Router();
 
@@ -13,11 +14,15 @@ const DEFAULT_CATEGORIES = [
 ];
 
 const checkAdmin = (req, res, next) => {
-  const pw = req.headers['x-admin-password'];
-  if (!process.env.ADMIN_PASSWORD || pw !== process.env.ADMIN_PASSWORD) {
-    return res.status(401).json({ message: 'Invalid admin password.' });
+  const token = req.headers['x-admin-token'];
+  if (token && verifyAdminToken(token)) {
+    return next();
   }
-  next();
+  const pw = req.headers['x-admin-password'];
+  if (process.env.ADMIN_PASSWORD && pw === process.env.ADMIN_PASSWORD) {
+    return next();
+  }
+  return res.status(401).json({ message: 'Unauthorized. Please unlock admin again.' });
 };
 
 const toSlug = (str) =>
@@ -383,9 +388,19 @@ const resolveGithubUrl = async (rawInputUrl) => {
 router.get('/categories', async (req, res) => {
   try {
     await ensureDefaultCategories();
-    const categories = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
+    const [categories, counts] = await Promise.all([
+      PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean(),
+      PrepItem.aggregate([{ $group: { _id: '$category', count: { $sum: 1 } } }])
+    ]);
+
+    const countMap = new Map(counts.map((c) => [String(c._id || '').toLowerCase(), c.count]));
+    const formatted = categories.map((c) => ({
+      ...c,
+      itemCount: countMap.get(String(c.slug || '').toLowerCase()) || 0
+    }));
+
     res.set('Cache-Control', 'no-store');
-    res.json(categories);
+    res.json(formatted);
   } catch (err) {
     console.error('GET /api/prep/categories error:', err);
     res.status(500).json({ message: 'Failed to load categories' });
@@ -406,12 +421,12 @@ router.post('/categories', checkAdmin, async (req, res) => {
 
     const slug = toSlug(req.body.slug || name);
     if (!slug) {
-      return res.status(400).json({ message: 'Invalid category name.' });
+      return res.status(400).json({ message: 'Invalid category name or slug.' });
     }
 
     const existing = await PrepCategory.findOne({ slug }).lean();
     if (existing) {
-      return res.status(409).json({ message: `Category "${name}" already exists.` });
+      return res.status(409).json({ message: `Category slug "${slug}" already exists.` });
     }
 
     const count = await PrepCategory.countDocuments();
@@ -422,7 +437,8 @@ router.post('/categories', checkAdmin, async (req, res) => {
       order: count + 1,
       ...extractCategorySeoFields(req.body)
     });
-    res.status(201).json(created);
+
+    res.status(201).json({ ...created.toObject(), itemCount: 0 });
   } catch (err) {
     console.error('POST /api/prep/categories error:', err);
     res.status(500).json({ message: err.message || 'Failed to add category' });
@@ -449,13 +465,42 @@ router.put('/categories/:id', checkAdmin, async (req, res) => {
       return res.status(400).json({ message: 'Category name is required.' });
     }
 
+    const nextSlug =
+      req.body.slug !== undefined && String(req.body.slug).trim()
+        ? toSlug(req.body.slug)
+        : existing.slug;
+
+    if (!nextSlug) {
+      return res.status(400).json({ message: 'Invalid category slug.' });
+    }
+
+    if (nextSlug !== existing.slug) {
+      const dup = await PrepCategory.findOne({
+        slug: nextSlug,
+        _id: { $ne: req.params.id }
+      }).lean();
+      if (dup) {
+        return res.status(409).json({ message: `Slug "${nextSlug}" is already used by another category.` });
+      }
+    }
+
     const updated = await PrepCategory.findByIdAndUpdate(
       req.params.id,
-      { $set: { name, group, ...extractCategorySeoFields(req.body) } },
+      { $set: { name, slug: nextSlug, group, ...extractCategorySeoFields(req.body) } },
       { returnDocument: 'after' }
     ).lean();
 
-    res.json(updated);
+    let syncedItems = 0;
+    if (nextSlug !== existing.slug) {
+      const syncRes = await PrepItem.updateMany(
+        { category: existing.slug },
+        { $set: { category: nextSlug } }
+      );
+      syncedItems = syncRes.modifiedCount || 0;
+    }
+
+    const itemCount = await PrepItem.countDocuments({ category: nextSlug });
+    res.json({ ...updated, itemCount, syncedItems });
   } catch (err) {
     console.error('PUT /api/prep/categories/:id error:', err);
     res.status(500).json({ message: err.message || 'Failed to update category' });
@@ -476,8 +521,17 @@ router.post('/categories/reorder', checkAdmin, async (req, res) => {
       )
     );
 
-    const categories = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
-    res.json(categories);
+    const [categories, counts] = await Promise.all([
+      PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean(),
+      PrepItem.aggregate([{ $group: { _id: '$category', count: { $sum: 1 } } }])
+    ]);
+    const countMap = new Map(counts.map((c) => [String(c._id || '').toLowerCase(), c.count]));
+    res.json(
+      categories.map((c) => ({
+        ...c,
+        itemCount: countMap.get(String(c.slug || '').toLowerCase()) || 0
+      }))
+    );
   } catch (err) {
     console.error('POST /api/prep/categories/reorder error:', err);
     res.status(500).json({ message: 'Failed to reorder categories' });
