@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Contact Us | TechUpdates</title>
-  <meta name="description" content="Connect with TechUpdates across WhatsApp, Telegram, YouTube, LinkedIn, Topmate, and Email for job updates, corrections, privacy inquiries, and collaborations." />
+  <meta name="description" content="Reach TechUpdates directly by email for listing corrections, employer removal requests, free career-page submissions, privacy requests, or join our WhatsApp channel." />
   <link rel="canonical" href="https://techupdates.me/contact.html" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="TechUpdates" />
   <meta property="og:title" content="Contact Us | TechUpdates" />
-  <meta property="og:description" content="Reach out to TechUpdates for expired-link reports, prep corrections, account/privacy requests, or community updates." />
+  <meta property="og:description" content="Direct email contact and WhatsApp channel alerts for TechUpdates." />
   <meta property="og:url" content="https://techupdates.me/contact.html" />
   <link rel="icon" type="image/png" href="/images/logo2.png?v=3" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -19,39 +19,99 @@
   <script src="/js/theme.js?v=1"></script>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
   <style>
+    .contact-section h2 {
+      margin: 22px 0 8px;
+      font-size: 1.12rem;
+      color: var(--dark);
+    }
+    .contact-section p {
+      margin-bottom: 12px;
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .contact-section a {
+      color: var(--blue);
+      text-decoration: underline;
+    }
+    .inbox-card {
+      background: var(--chip-bg);
+      border: 1px solid rgba(128, 128, 128, 0.22);
+      border-left: 4px solid var(--blue);
+      padding: 16px 20px;
+      border-radius: 10px;
+      margin: 16px 0 22px;
+    }
+    .inbox-label {
+      margin: 0 0 4px;
+      font-size: 0.84rem;
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .inbox-card a {
+      color: var(--blue);
+      font-weight: 700;
+      font-size: 1.05rem;
+      text-decoration: none;
+    }
+    .inbox-card a:hover {
+      text-decoration: underline;
+    }
+    .inbox-note {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin: 6px 0 0;
+    }
     .contact-list {
-      margin: 12px 0 22px 20px;
+      margin: 8px 0 20px 20px;
       color: var(--text);
       line-height: 1.65;
     }
     .contact-list li {
-      margin-bottom: 6px;
+      margin-bottom: 8px;
     }
-    .contact-email-note {
-      margin-top: 14px;
-      font-size: 0.9rem;
+    .wa-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: var(--chip-bg);
+      border: 1px solid rgba(128, 128, 128, 0.22);
+      border-left: 4px solid #25d366;
+      padding: 14px 18px;
+      border-radius: 10px;
+      margin-top: 12px;
+      text-decoration: none !important;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .wa-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.08);
+    }
+    .wa-card img {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .wa-card-title {
+      font-weight: 700;
+      color: var(--dark);
+      font-size: 1rem;
+      margin: 0 0 2px;
+    }
+    .wa-card-sub {
+      font-size: 0.88rem;
       color: var(--muted);
-      line-height: 1.6;
+      margin: 0;
     }
-    .contact-email-note a {
-      color: var(--blue);
-      font-weight: 600;
-    }
-    .contact-email-note a:hover {
-      text-decoration: underline;
-    }
-    .goal-banner {
+    .scope-note {
       background: var(--chip-bg);
       border-left: 4px solid var(--orange);
-      padding: 16px 20px;
+      padding: 15px 18px;
       border-radius: 10px;
       margin-top: 22px;
     }
-    .goal-tagline {
-      margin-top: 18px;
-      font-weight: 700;
-      color: var(--blue);
-      font-size: 1.02rem;
+    .scope-note p:last-child {
+      margin-bottom: 0;
     }
   </style>
 </head>
@@ -89,66 +149,47 @@
   </nav>
 
   <main class="container">
-    <div class="detail-card">
-      <h1 style="margin-bottom: 12px; color: var(--dark);">Contact <span style="color: var(--orange);">TechUpdates</span></h1>
-      <p style="margin-bottom: 16px; color: var(--text); line-height: 1.65;">
-        Our mission is to build a helpful community for college students and early-career engineers across India by connecting them with official hiring opportunities and clear preparation resources.
+    <div class="detail-card contact-section">
+      <h1 style="margin-bottom: 10px; color: var(--dark);">Contact <span style="color: var(--orange);">TechUpdates</span></h1>
+      <p>
+        Messages go directly to our inbox—no complex forms or automated ticket queues. Include the exact page URL whenever writing about a specific job post or prep sheet so we can check it quickly.
       </p>
 
-      <h2 style="margin-top: 18px; font-size: 1.1rem; color: var(--dark);">What We Share Regularly</h2>
-      <ul class="contact-list">
-        <li>Internships and entry-level software engineering openings</li>
-        <li>Campus and off-campus placement updates</li>
-        <li>DSA sheets, OA patterns, and interview-prep guides</li>
-        <li>Hackathons, competitions, and student career updates</li>
-      </ul>
-
-      <h2 style="margin-top: 18px; font-size: 1.1rem; color: var(--dark);">When to Reach Out by Email</h2>
-      <ul class="contact-list">
-        <li>Reporting an expired job link, typo, or incorrect role/tag</li>
-        <li>Requesting correction or removal of a listing, logo, or third-party link (please include the page URL)</li>
-        <li>Account, data-deletion, or privacy inquiries</li>
-        <li>College collaborations, feedback, or suggestions for new prep guides</li>
-      </ul>
-
-      <div class="community-box">
-        <div class="community-header">
-          <h3>Join Our Community &amp; Connect</h3>
-          <p>Follow TechUpdates for daily hiring alerts or reach out directly via Topmate and Email.</p>
-        </div>
-        <div class="community-actions">
-          <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="WhatsApp Channel">
-            <img src="/images/whatsapp.png" alt="WhatsApp Channel" />
-          </a>
-          <a href="https://t.me/TechUpdates949" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="Telegram Channel">
-            <img src="/images/telegram.png" alt="Telegram Channel" />
-          </a>
-          <a href="https://www.youtube.com/@techupdates-x2t" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="YouTube Channel">
-            <img src="/images/youtube.png" alt="YouTube Channel" />
-          </a>
-          <a href="https://www.linkedin.com/in/bakinarendar/" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="LinkedIn">
-            <img src="/images/linkedin.png" alt="LinkedIn" />
-          </a>
-          <a href="https://topmate.io/bakinarendar" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="Topmate">
-            <img src="/images/topmate.png" alt="Topmate" />
-          </a>
-          <a href="mailto:bakinarendar@gmail.com" class="community-logo-link" title="Email Us">
-            <img src="/images/email.png" alt="Email Us" />
-          </a>
-        </div>
-        <p class="contact-email-note">
-          Direct Email: <a href="mailto:bakinarendar@gmail.com">bakinarendar@gmail.com</a><br />
-          Please allow a few days for a response by email.
-        </p>
+      <div class="inbox-card">
+        <p class="inbox-label">Email</p>
+        <a href="mailto:bakinarendar@gmail.com">bakinarendar@gmail.com</a>
+        <p class="inbox-note">Best for corrections, employer requests, privacy inquiries, and feedback. Replies typically take a few days.</p>
       </div>
 
-      <div class="goal-banner">
-        <p style="margin: 0; color: var(--text); line-height: 1.6;">
-          <strong>Our Goal:</strong> To bring students from across India together, make real opportunities easier to discover, and share practical guidance that moves candidates closer to their career goals.
+      <h2>Common Reasons to Reach Out</h2>
+      <ul class="contact-list">
+        <li><strong>Outdated, duplicate, or broken listings:</strong> Share the listing URL and briefly note what needs fixing—such as a closed link, typo, or wrong batch/role tag.</li>
+        <li><strong>Listing removal or tracker opt-out:</strong> Hiring teams and site owners can send the relevant URL to have a post taken down, updated, or excluded from future automated checks.</li>
+        <li><strong>Share an official careers page:</strong> Employers can send their public hiring page for free listing—TechUpdates does not charge listing or candidate fees.</li>
+        <li><strong>College placement cells:</strong> Feel free to circulate TechUpdates links directly to students (no login required) or suggest prep sheets relevant to your campus drives.</li>
+        <li><strong>Account &amp; privacy requests:</strong> Write from your registered email address to ask about account details, corrections, or deletion.</li>
+        <li><strong>Bug reports &amp; content suggestions:</strong> Let us know if a sheet link breaks or if a specific topic would help on the blog.</li>
+      </ul>
+
+      <h2>Daily Hiring Alerts</h2>
+      <p style="margin-bottom: 6px;">Follow our WhatsApp channel for quick job, internship, and preparation updates:</p>
+      <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="wa-card">
+        <img src="/images/whatsapp.png" alt="WhatsApp Channel" />
+        <div>
+          <p class="wa-card-title">TechUpdates WhatsApp Channel &rarr;</p>
+          <p class="wa-card-sub">Get new openings and placement updates directly on WhatsApp.</p>
+        </div>
+      </a>
+
+      <div class="scope-note">
+        <p style="font-weight: 700; color: var(--dark); margin-bottom: 6px;">Before You Write</p>
+        <p>
+          TechUpdates is an independent career updates site—not a recruiter, staffing agency, or employer portal. We do not accept job applications, forward resumes, or charge fees, and writing here does not contact any hiring company or provide application status updates.
+        </p>
+        <p>
+          For details on cookies, optional accounts, and site rules, see our <a href="/privacy.html">Privacy Policy</a> and <a href="/terms.html">Terms of Service</a>.
         </p>
       </div>
-
-      <p class="goal-tagline">TechUpdates &ndash; One Community. Opportunities Across India.</p>
     </div>
   </main>
 
