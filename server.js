@@ -47,21 +47,37 @@ app.use((req, res, next) => {
 
 app.use(express.urlencoded({ extended: true, limit: '512kb' }));
 
-// Automatically computes current academic/placement cycle (e.g., "2026-27" -> "2027-28")
-const getCurrentAcademicYear = () => {
-  const now = new Date();
-  const year = now.getFullYear();
-  const nextShort = String(year + 1).slice(-2);
-  return `${year}-${nextShort}`;
-};
+// Strip cycle years like "{{YEAR}}", "2026-27", "2026–2027" from headings/summaries while keeping ISO dates intact
+const CYCLE_YEAR_PATTERN =
+  '(?:\\{\\{YEAR\\}\\}|\\b20\\d{2}\\s*[–—\\-/]\\s*(?:20)?\\d{2}\\b(?![–—\\-/]\\d))';
 
-const applyDynamicYear = (text = '') => {
+const stripCycleYears = (text = '') => {
   const str = String(text || '');
   if (!str) return '';
-  const activeYear = getCurrentAcademicYear();
   return str
-    .replace(/\{\{YEAR\}\}/gi, activeYear)
-    .replace(/\b20\d{2}-\d{2}\b/g, activeYear);
+    .replace(
+      new RegExp(
+        `\\s*[\\(\\[]\\s*(?:for\\s+(?:the\\s+)?)?${CYCLE_YEAR_PATTERN}(?:\\s+(?:cycle|season|batch|drive|placements?))?\\s*[\\)\\]]`,
+        'gi'
+      ),
+      ''
+    )
+    .replace(
+      new RegExp(
+        `\\s*\\b(?:for|in|of)\\s+(?:the\\s+)?${CYCLE_YEAR_PATTERN}(?=\\s*(?:$|[|•–—\\-:,.;]))`,
+        'gi'
+      ),
+      ''
+    )
+    .replace(new RegExp(`\\s*${CYCLE_YEAR_PATTERN}`, 'gi'), '')
+    .replace(/\s+([|•–—\-])\s+\1+(?=\s|$)/g, ' $1')
+    .replace(/\s*\|\s*(?=\|)/g, '')
+    .replace(/\s*[–—\-:|•]\s*$/g, '')
+    .replace(/^\s*[–—\-:|•]\s*/g, '')
+    .replace(/\(\s*\)|\[\s*\]/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .trim();
 };
 
 const DEFAULT_PREP_CATEGORIES = [
@@ -78,12 +94,13 @@ const getPrepCategories = async () => {
   const source = categories.length ? categories : DEFAULT_PREP_CATEGORIES;
   return source.map((cat) => ({
     ...cat,
-    h1: applyDynamicYear(cat.h1),
-    intro: applyDynamicYear(cat.intro),
-    seoTitle: applyDynamicYear(cat.seoTitle),
-    seoDescription: applyDynamicYear(cat.seoDescription),
-    ogTitle: applyDynamicYear(cat.ogTitle),
-    ogDescription: applyDynamicYear(cat.ogDescription)
+    name: stripCycleYears(cat.name),
+    h1: stripCycleYears(cat.h1),
+    intro: stripCycleYears(cat.intro),
+    seoTitle: stripCycleYears(cat.seoTitle),
+    seoDescription: stripCycleYears(cat.seoDescription),
+    ogTitle: stripCycleYears(cat.ogTitle),
+    ogDescription: stripCycleYears(cat.ogDescription)
   }));
 };
 
@@ -620,19 +637,19 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
     return;
   }
 
-  const dynamicTitle = applyDynamicYear(item.title);
-  const dynamicSummary = applyDynamicYear(item.summary || '');
+  const cleanTitle = stripCycleYears(item.title);
+  const cleanSummary = stripCycleYears(item.summary || '');
   const canonicalUrl = `${BASE_URL}/prep/${item.slug}`;
-  const pageTitle = `${dynamicTitle} | TechUpdates Prep Hub`;
+  const pageTitle = `${cleanTitle} | TechUpdates Prep Hub`;
   const metaDesc = (
-    dynamicSummary ||
-    `Practice ${dynamicTitle} with curated interview questions, topic breakdown, and study notes on TechUpdates.`
+    cleanSummary ||
+    `Practice ${cleanTitle} with curated interview questions, topic breakdown, and study notes on TechUpdates.`
   ).slice(0, 158);
 
   const schemaObj = {
     '@context': 'https://schema.org',
     '@type': 'TechArticle',
-    headline: dynamicTitle,
+    headline: cleanTitle,
     description: metaDesc,
     url: canonicalUrl,
     datePublished: new Date(item.createdAt || Date.now()).toISOString(),
@@ -675,7 +692,7 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
         <ul>
           ${allPrepLinks
             .filter((p) => p.slug !== item.slug)
-            .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(applyDynamicYear(p.title))}</a></li>`)
+            .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(stripCycleYears(p.title))}</a></li>`)
             .join('')}
         </ul>
       </nav>`
@@ -683,8 +700,8 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
 
   const ssrBody = `
     <article class="prep-ssr-preview">
-      <h1>${escapeHtml(dynamicTitle)}</h1>
-      <p>${escapeHtml(dynamicSummary)}</p>
+      <h1>${escapeHtml(cleanTitle)}</h1>
+      <p>${escapeHtml(cleanSummary)}</p>
       ${ssrProblems}
       ${ssrGuide}
       ${relatedPrepNav}
@@ -692,8 +709,8 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
 
   const hydratedItem = {
     ...item,
-    title: dynamicTitle,
-    summary: dynamicSummary,
+    title: cleanTitle,
+    summary: cleanSummary,
     logoUrl: item.logoUrl || (item.companyName ? `/api/prep/${item._id}/logo` : ''),
     matchingJobs
   };
@@ -733,11 +750,11 @@ app.get('/llms.txt', async (req, res) => {
     const catLines = cats.map(
       (c) => `- [${c.name}](${BASE_URL}${c.slug === 'company-dsa' ? '/prep' : `/prep?category=${c.slug}`})`
     );
-    const itemLines = items.map((i) => `- [${applyDynamicYear(i.title)}](${BASE_URL}/prep/${i.slug})`);
-    const oaLines = oaItems.map((o) => `- [${applyDynamicYear(o.title)}](${BASE_URL}/oa/${o.slug})`);
+    const itemLines = items.map((i) => `- [${stripCycleYears(i.title)}](${BASE_URL}/prep/${i.slug})`);
+    const oaLines = oaItems.map((o) => `- [${stripCycleYears(o.title)}](${BASE_URL}/oa/${o.slug})`);
     const expLines = expItems
       .filter((e) => Array.isArray(e.links) && e.links.some((l) => l.status !== 'pending'))
-      .map((e) => `- [${applyDynamicYear(e.title)}](${BASE_URL}/experiences/${e.slug})`);
+      .map((e) => `- [${stripCycleYears(e.title)}](${BASE_URL}/experiences/${e.slug})`);
 
     const body = [
       '# TechUpdates',
@@ -933,13 +950,13 @@ app.get('/prep', async (req, res) => {
       const problemIds = problems.map((p) => p.pid);
       return {
         _id: item._id,
-        title: applyDynamicYear(item.title),
+        title: stripCycleYears(item.title),
         slug: item.slug,
         category: item.category,
         itemType: item.itemType,
         companyName: item.companyName,
         logoUrl: item.logoUrl || (item.companyName ? `/api/prep/${item._id}/logo` : ''),
-        summary: applyDynamicYear(item.summary),
+        summary: stripCycleYears(item.summary),
         order: item.order,
         views: item.views || 0,
         problemCount: problemIds.length,
@@ -961,8 +978,8 @@ app.get('/prep', async (req, res) => {
       if (foundSingle) {
         singleItem = {
           ...foundSingle,
-          title: applyDynamicYear(foundSingle.title),
-          summary: applyDynamicYear(foundSingle.summary)
+          title: stripCycleYears(foundSingle.title),
+          summary: stripCycleYears(foundSingle.summary)
         };
       }
     }
@@ -1100,8 +1117,8 @@ app.get('/oa', async (req, res) => {
 
     const formatted = items.map((o) => ({
       ...o,
-      title: applyDynamicYear(o.title),
-      summary: applyDynamicYear(o.summary),
+      title: stripCycleYears(o.title),
+      summary: stripCycleYears(o.summary),
       questionCount: Array.isArray(o.links) ? o.links.length : 0
     }));
 
@@ -1150,11 +1167,11 @@ app.get('/oa/:slug', async (req, res) => {
       return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(notFoundHtml);
     }
 
-    const dynamicTitle = applyDynamicYear(item.title);
-    const dynamicSummary = applyDynamicYear(item.summary || '');
-    const pageTitle = `${dynamicTitle} | TechUpdates`;
+    const cleanTitle = stripCycleYears(item.title);
+    const cleanSummary = stripCycleYears(item.summary || '');
+    const pageTitle = `${cleanTitle} | TechUpdates`;
     const metaDesc = (
-      dynamicSummary ||
+      cleanSummary ||
       `Curated ${item.company} Online Assessment (OA) coding questions gathered from LeetCode, GeeksforGeeks, and real placement drives.`
     ).slice(0, 158);
     const canonicalUrl = `${BASE_URL}/oa/${item.slug}`;
@@ -1172,8 +1189,8 @@ app.get('/oa/:slug', async (req, res) => {
           .map((l) => `<li><a href="${escapeHtml(l.url)}" rel="nofollow noopener noreferrer">${escapeHtml(l.title)}</a> (${escapeHtml(l.source || 'External')})</li>`)
           .join('')}</ul>`
       : '';
-    const ssrArticle = `<article><h1>${escapeHtml(dynamicTitle)}</h1><p>${escapeHtml(dynamicSummary)}</p>${ssrList}</article>`;
-    const hydrated = { ...item, title: dynamicTitle, summary: dynamicSummary };
+    const ssrArticle = `<article><h1>${escapeHtml(cleanTitle)}</h1><p>${escapeHtml(cleanSummary)}</p>${ssrList}</article>`;
+    const hydrated = { ...item, title: cleanTitle, summary: cleanSummary };
 
     let html = rawHtml
       .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)
@@ -1216,8 +1233,8 @@ app.get('/experiences', async (req, res) => {
           _id: e._id,
           company: e.company,
           slug: e.slug,
-          title: applyDynamicYear(e.title),
-          summary: applyDynamicYear(e.summary),
+          title: stripCycleYears(e.title),
+          summary: stripCycleYears(e.summary),
           logoUrl: e.logoUrl,
           views: e.views || 0,
           experienceCount: pubLinks.length,
@@ -1272,11 +1289,11 @@ app.get('/experiences/:slug', async (req, res) => {
     }
 
     const publishedLinks = (item.links || []).filter((l) => l.status !== 'pending');
-    const dynamicTitle = applyDynamicYear(item.title);
-    const dynamicSummary = applyDynamicYear(item.summary || '');
-    const pageTitle = `${dynamicTitle} | TechUpdates`;
+    const cleanTitle = stripCycleYears(item.title);
+    const cleanSummary = stripCycleYears(item.summary || '');
+    const pageTitle = `${cleanTitle} | TechUpdates`;
     const metaDesc = (
-      dynamicSummary ||
+      cleanSummary ||
       `Curated ${item.company} interview experiences gathered from GeeksforGeeks, LeetCode Discuss, Medium, and verified candidates.`
     ).slice(0, 158);
     const canonicalUrl = `${BASE_URL}/experiences/${item.slug}`;
@@ -1294,8 +1311,8 @@ app.get('/experiences/:slug', async (req, res) => {
           .map((l) => `<li><a href="${escapeHtml(l.url)}" rel="nofollow noopener noreferrer">${escapeHtml(l.title)}</a> (${escapeHtml(l.source || 'External')})</li>`)
           .join('')}</ul>`
       : '';
-    const ssrArticle = `<article><h1>${escapeHtml(dynamicTitle)}</h1><p>${escapeHtml(dynamicSummary)}</p>${ssrList}</article>`;
-    const hydrated = { ...item, title: dynamicTitle, summary: dynamicSummary, links: publishedLinks };
+    const ssrArticle = `<article><h1>${escapeHtml(cleanTitle)}</h1><p>${escapeHtml(cleanSummary)}</p>${ssrList}</article>`;
+    const hydrated = { ...item, title: cleanTitle, summary: cleanSummary, links: publishedLinks };
 
     let html = rawHtml
       .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)
