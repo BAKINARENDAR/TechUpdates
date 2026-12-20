@@ -204,20 +204,26 @@ router.get('/stats', checkAdmin, async (req, res) => {
   }
 });
 
-// GET all jobs with lightweight extracted card metadata
+// GET all active jobs with lightweight extracted card metadata
 router.get('/', async (req, res) => {
   try {
     const search = (req.query.search || '').trim();
+    const activeFilter = { isActive: { $ne: false } };
     const filter = search
       ? {
-          $or: [
-            { title: { $regex: search, $options: 'i' } },
-            { company: { $regex: search, $options: 'i' } },
-            { location: { $regex: search, $options: 'i' } },
-            { content: { $regex: search, $options: 'i' } }
+          $and: [
+            activeFilter,
+            {
+              $or: [
+                { title: { $regex: search, $options: 'i' } },
+                { company: { $regex: search, $options: 'i' } },
+                { location: { $regex: search, $options: 'i' } },
+                { content: { $regex: search, $options: 'i' } }
+              ]
+            }
           ]
         }
-      : {};
+      : activeFilter;
 
     const jobs = await Job.find(filter)
       .select('title company location content applyLink logoUrl views applyClicks dailyViews createdAt')
@@ -397,7 +403,11 @@ router.post('/', checkAdmin, handleImageUpload, async (req, res) => {
       applyLink: req.body.applyLink,
       logoUrl,
       companyImage,
-      source: 'manual'
+      source: 'manual',
+      isActive: true,
+      expiredAt: null,
+      lastSeenAt: new Date(),
+      missedScans: 0
     });
 
     const saved = await newJob.save();

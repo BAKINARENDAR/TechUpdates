@@ -11,7 +11,7 @@ const {
   sleep
 } = require('./atsAdapters');
 const { matchesJobFilter } = require('./filters');
-const { publishJobToTelegram } = require('./telegramHelper');
+const { publishJobToTelegram, deleteTelegramMessage } = require('./telegramHelper');
 
 const PORTALS_FILE = path.join(__dirname, '..', 'data', 'final_portals.json');
 
@@ -27,6 +27,8 @@ const parsePositiveInt = (val, fallback) => {
 const MAX_POSTS_PER_RUN = parsePositiveInt(process.env.MAX_POSTS_PER_RUN, 10);
 const WORKDAY_BATCH = parsePositiveInt(process.env.WORKDAY_BATCH_SIZE, 18);
 const EIGHTFOLD_BATCH = parsePositiveInt(process.env.EIGHTFOLD_BATCH_SIZE, 2);
+const EXPIRE_AFTER_DAYS = parsePositiveInt(process.env.JOB_EXPIRE_DAYS, 45);
+const MISSED_SCANS_TO_DELETE = parsePositiveInt(process.env.MISSED_SCANS_TO_DELETE, 2);
 
 const FAST_ATS = new Set([
   'greenhouse',
@@ -55,8 +57,23 @@ const normalizeUrl = (raw) => {
   }
 };
 
+const normalizeCompany = (name) =>
+  String(name || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+
 const dedupeKey = (company, title) =>
-  `${String(company || '').toLowerCase().replace(/[^a-z0-9]/g, '')}::${String(title || '').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+  `${normalizeCompany(company)}::${String(title || '').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+
+const isPortalTruncated = (portal, rawCount) => {
+  const ats = String(portal.ats || '').toLowerCase();
+  if (ats === 'workday' && rawCount >= 20) return true;
+  if (ats === 'eightfold' && rawCount >= 20) return true;
+  if (ats === 'custom' && String(portal.slug || '').toLowerCase() === 'amazon' && rawCount >= 50) return true;
+  if (ats === 'oracle' && rawCount >= 95) return true;
+  if (ats === 'smartrecruiters' && rawCount >= 190) return true;
+  return false;
+};
 
 const parsePostedTime = (raw) => {
   if (!raw) return 0;
@@ -126,23 +143,27 @@ const run = async () => {
     );
   });
 
-  const workdayPortals = pickBatch(
-    verified.filter(
-      (p) =>
-        String(p.ats || '').toLowerCase() === 'workday' &&
-        p.tenant &&
-        p.wd &&
-        p.site
-    ),
-    WORKDAY_BATCH
+  const allWorkday = verified.filter(
+    (p) =>
+      String(p.ats || '').toLowerCase() === 'workday' &&
+      p.tenant &&
+      p.wd &&
+      p.site
   );
 
-  const eightfoldPortals = pickBatch(
-    verified.filter(
-      (p) => String(p.ats || '').toLowerCase() === 'eightfold' && p.api_url
-    ),
-    EIGHTFOLD_BATCH
+  const allEightfold = verified.filter(
+    (p) => String(p.ats || '').toLowerCase() === 'eightfold' && p.api_url
   );
+
+  const workdayPortals = pickBatch(allWorkday, WORKDAY_BATCH);
+  const eightfoldPortals = pickBatch(allEightfold, EIGHTFOLD_BATCH);
+
+  const portalCountsByCompany = new Map();
+  for (const p of [...fastPortals, ...allWorkday, ...allEightfold]) {
+    const k = normalizeCompany(p.name);
+    if (!k) continue;
+    portalCountsByCompany.set(k, (portalCountsByCompany.get(k) || 0) + 1);
+  }
 
   console.log(
     `[Tracker] ${DRY_RUN ? 'DRY RUN | ' : ''}Fast: ${fastPortals.length} | Workday batch: ${workdayPortals.length} | Eightfold batch: ${eightfoldPortals.length}`
@@ -150,16 +171,28 @@ const run = async () => {
 
   const matched = [];
   const seenInRun = new Set();
+  const seenUrlsGlobal = new Set();
+  const seenKeysGlobal = new Set();
+  const companyScanSuccess = new Map();
   const stats = { fetchedPortals: 0, failedPortals: 0, rawJobs: 0, rateLimited: 0 };
 
-  const collect = (jobs) => {
+  const collect = (portal, jobs) => {
     const safeJobs = Array.isArray(jobs) ? jobs : [];
     stats.fetchedPortals++;
     stats.rawJobs += safeJobs.length;
+
+    const compKey = normalizeCompany(portal.name);
+    const truncated = isPortalTruncated(portal, safeJobs.length);
+
     for (const j of safeJobs) {
-      if (!j || !j.applyLink || !matchesJobFilter(j)) continue;
+      if (!j || !j.applyLink) continue;
+
       const urlKey = normalizeUrl(j.applyLink);
-      const key = dedupeKey(j.company, j.title);
+      const key = dedupeKey(j.company || portal.name, j.title);
+      seenUrlsGlobal.add(urlKey);
+      seenKeysGlobal.add(key);
+
+      if (!matchesJobFilter(j)) continue;
       if (seenInRun.has(urlKey) || seenInRun.has(key)) continue;
       seenInRun.add(urlKey);
       seenInRun.add(key);
@@ -170,6 +203,10 @@ const run = async () => {
         key
       });
     }
+
+    if (compKey && safeJobs.length > 0 && !truncated) {
+      companyScanSuccess.set(compKey, (companyScanSuccess.get(compKey) || 0) + 1);
+    }
   };
 
   // 1. Fast APIs (concurrency = 6)
@@ -178,7 +215,7 @@ const run = async () => {
     while (idx < fastPortals.length) {
       const p = fastPortals[idx++];
       try {
-        collect(await fetchPortalJobs(p));
+        collect(p, await fetchPortalJobs(p));
       } catch (err) {
         stats.failedPortals++;
         console.warn(`[Fast Fail] ${p.name} (${p.ats}): ${err.message}`);
@@ -192,7 +229,7 @@ const run = async () => {
   for (const p of workdayPortals) {
     await sleep(4500);
     try {
-      collect(await fetchPortalJobs(p));
+      collect(p, await fetchPortalJobs(p));
       wd429 = 0;
     } catch (err) {
       if (err.status === 429) {
@@ -215,7 +252,7 @@ const run = async () => {
   for (const p of eightfoldPortals) {
     await sleep(5500);
     try {
-      collect(await fetchPortalJobs(p));
+      collect(p, await fetchPortalJobs(p));
     } catch (err) {
       if (err.status === 429) stats.rateLimited++;
       else stats.failedPortals++;
@@ -223,10 +260,17 @@ const run = async () => {
     }
   }
 
+  const completeCompanies = new Set();
+  for (const [k, expected] of portalCountsByCompany.entries()) {
+    if (expected > 0 && (companyScanSuccess.get(k) || 0) >= expected) {
+      completeCompanies.add(k);
+    }
+  }
+
   matched.sort((a, b) => parsePostedTime(b.postedAt) - parsePostedTime(a.postedAt));
 
   console.log(
-    `[Tracker] Scanned ${stats.fetchedPortals} OK (${stats.failedPortals} failed, ${stats.rateLimited} rate-limited) | Raw: ${stats.rawJobs} | Matched India Tech Interns: ${matched.length}`
+    `[Tracker] Scanned ${stats.fetchedPortals} OK (${stats.failedPortals} failed, ${stats.rateLimited} rate-limited) | Complete companies: ${completeCompanies.size} | Raw: ${stats.rawJobs} | Matched India Tech Interns: ${matched.length}`
   );
 
   if (DRY_RUN) {
@@ -251,7 +295,88 @@ const run = async () => {
   let posted = 0;
 
   try {
-    const existing = await Job.find({}, { applyLink: 1, company: 1, title: 1 }).lean();
+    const existing = await Job.find(
+      {},
+      {
+        applyLink: 1,
+        company: 1,
+        title: 1,
+        source: 1,
+        isActive: 1,
+        missedScans: 1,
+        lastSeenAt: 1,
+        createdAt: 1,
+        telegramMessageId: 1
+      }
+    ).lean();
+
+    const now = new Date();
+    const expireCutoffMs = EXPIRE_AFTER_DAYS * 86400000;
+    const seenIds = [];
+    const expireIds = [];
+    let missedPending = 0;
+    let deletedCount = 0;
+
+    for (const doc of existing) {
+      const urlKey = normalizeUrl(doc.applyLink);
+      const jobKey = dedupeKey(doc.company, doc.title);
+      const compKey = normalizeCompany(doc.company);
+      const isSeen = seenUrlsGlobal.has(urlKey) || seenKeysGlobal.has(jobKey);
+
+      if (isSeen) {
+        seenIds.push(doc._id);
+        continue;
+      }
+
+      if (doc.source === 'tracker' && completeCompanies.has(compKey)) {
+        const nextMissed = (Number(doc.missedScans) || 0) + 1;
+        if (nextMissed >= MISSED_SCANS_TO_DELETE) {
+          await Job.deleteOne({ _id: doc._id });
+          if (doc.telegramMessageId && process.env.TELEGRAM_CHANNEL_ID) {
+            try {
+              await deleteTelegramMessage(
+                process.env.TELEGRAM_CHANNEL_ID,
+                doc.telegramMessageId
+              );
+              await sleep(300);
+            } catch (err) {
+              console.warn(`[TG Delete Skip] ${doc.company} — ${doc.title}: ${err.message}`);
+            }
+          }
+          deletedCount++;
+          console.log(`[Deleted Closed] ${doc.company} — ${doc.title}`);
+          continue;
+        }
+        await Job.updateOne({ _id: doc._id }, { $set: { missedScans: nextMissed } });
+        missedPending++;
+      }
+
+      if (doc.isActive !== false) {
+        const lastRef = new Date(doc.lastSeenAt || doc.createdAt || 0).getTime();
+        if (lastRef > 0 && now.getTime() - lastRef >= expireCutoffMs) {
+          expireIds.push(doc._id);
+        }
+      }
+    }
+
+    if (seenIds.length) {
+      await Job.updateMany(
+        { _id: { $in: seenIds } },
+        { $set: { lastSeenAt: now, missedScans: 0 } }
+      );
+    }
+
+    if (expireIds.length) {
+      await Job.updateMany(
+        { _id: { $in: expireIds } },
+        { $set: { isActive: false, expiredAt: now } }
+      );
+    }
+
+    console.log(
+      `[Cleanup] Seen: ${seenIds.length} | Missed (pending): ${missedPending} | Deleted (closed): ${deletedCount} | Expired (>${EXPIRE_AFTER_DAYS}d unseen): ${expireIds.length}`
+    );
+
     const existingUrls = new Set(existing.map((x) => normalizeUrl(x.applyLink)));
     const existingKeys = new Set(existing.map((x) => dedupeKey(x.company, x.title)));
 
@@ -279,7 +404,11 @@ const run = async () => {
           logoUrl: '',
           companyImage: '',
           source: 'tracker',
-          telegramMessageId: null
+          telegramMessageId: null,
+          isActive: true,
+          expiredAt: null,
+          lastSeenAt: now,
+          missedScans: 0
         });
 
         const msgId = await publishJobToTelegram(

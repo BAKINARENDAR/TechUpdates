@@ -56,11 +56,28 @@ const jobSchema = new mongoose.Schema(
     telegramMessageId: {
       type: Number,
       default: null
+    },
+    isActive: {
+      type: Boolean,
+      default: true
+    },
+    expiredAt: {
+      type: Date,
+      default: null
+    },
+    lastSeenAt: {
+      type: Date,
+      default: Date.now
+    },
+    missedScans: {
+      type: Number,
+      default: 0
     }
   },
   { timestamps: true }
 );
 
 jobSchema.index({ createdAt: -1 });
+jobSchema.index({ isActive: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Job', jobSchema);
