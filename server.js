@@ -18,6 +18,7 @@ const adminAgentRoutes = require('./routes/adminAgentRoutes');
 const OAQuestion = require('./models/OAQuestion');
 const InterviewExperience = require('./models/InterviewExperience');
 const { resolveCompanyFavicon } = require('./utils/companyLogo');
+const BLOG_POSTS = require('./data/blogPosts');
 
 const app = express();
 const BASE_URL = 'https://techupdates.me';
@@ -130,6 +131,25 @@ const setRobotsMeta = (html, content) => {
   return cleaned.replace('</head>', () => `  <meta name="robots" content="${escapeHtml(content)}" />\n</head>`);
 };
 
+const BLOG_ARROW_RIGHT =
+  '<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+
+const renderBlogCardsHtml = (posts) =>
+  posts
+    .map(
+      (post) => `
+      <a href="/blog/${escapeHtml(post.slug)}" class="tu-action-row">
+        <div class="tu-action-row-left">
+          <div>
+            <div class="tu-action-title">${escapeHtml(post.title)}</div>
+            <div class="tu-action-sub">${escapeHtml(post.category)} &middot; ${escapeHtml(post.readTime)} &middot; ${escapeHtml(post.displayDate)} &mdash; ${escapeHtml(post.summary)}</div>
+          </div>
+        </div>
+        <span class="tu-action-arrow" aria-hidden="true">${BLOG_ARROW_RIGHT}</span>
+      </a>`
+    )
+    .join('');
+
 // Direct Job-Feed Home Page
 app.get(['/', '/index.html'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
@@ -141,10 +161,126 @@ app.get(['/jobs', '/jobs.html'], (req, res) => {
   res.redirect(301, '/');
 });
 
-// Previous Landing Page moved to /blog
-app.get(['/blog', '/blog.html'], (req, res) => {
-  res.set('Cache-Control', 'no-cache');
-  res.sendFile(path.join(__dirname, 'public', 'blog.html'));
+// Blog Index Page (SSR article list)
+app.get(['/blog', '/blog.html'], async (req, res) => {
+  try {
+    const templatePath = path.join(__dirname, 'public', 'blog.html');
+    const rawHtml = await fs.promises.readFile(templatePath, 'utf8');
+    const html = rawHtml.replace(
+      /<!-- SSR_BLOG_LIST_START -->[\s\S]*?<!-- SSR_BLOG_LIST_END -->/,
+      () => `<!-- SSR_BLOG_LIST_START -->${renderBlogCardsHtml(BLOG_POSTS)}<!-- SSR_BLOG_LIST_END -->`
+    );
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
+  } catch (err) {
+    console.error('GET /blog error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'blog.html'));
+  }
+});
+
+// Blog Article Detail Page (SSR)
+app.get('/blog/:slug', async (req, res) => {
+  try {
+    const slug = String(req.params.slug || '').trim().toLowerCase();
+    const post = BLOG_POSTS.find((p) => p.slug === slug);
+    const templatePath = path.join(__dirname, 'public', 'blog-post.html');
+    let html = await fs.promises.readFile(templatePath, 'utf8');
+
+    if (!post) {
+      html = setRobotsMeta(html, 'noindex');
+      return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(html);
+    }
+
+    const canonicalUrl = `${BASE_URL}/blog/${post.slug}`;
+    const pageTitle = `${post.title} | TechUpdates Blog`;
+    const schemaObj = {
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: post.title,
+      description: post.description,
+      datePublished: post.publishedAt,
+      dateModified: post.updatedAt || post.publishedAt,
+      mainEntityOfPage: canonicalUrl,
+      author: { '@type': 'Organization', name: 'TechUpdates', url: BASE_URL },
+      publisher: {
+        '@type': 'Organization',
+        name: 'TechUpdates',
+        logo: { '@type': 'ImageObject', url: `${BASE_URL}/images/logo2.png` }
+      }
+    };
+
+    const seoTags = `
+  <meta name="description" content="${escapeHtml(post.description)}" />
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="TechUpdates" />
+  <meta property="og:title" content="${escapeHtml(pageTitle)}" />
+  <meta property="og:description" content="${escapeHtml(post.description)}" />
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:image" content="${BASE_URL}/images/logo2.png" />
+  <script type="application/ld+json">${JSON.stringify(schemaObj).replace(/</g, '\\u003c')}</script>
+</head>`;
+
+    const sectionsHtml = post.sections
+      .map((sec) => {
+        const paras = (sec.paragraphs || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('');
+        const list =
+          Array.isArray(sec.bullets) && sec.bullets.length
+            ? `<ul>${sec.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>`
+            : '';
+        const cta = sec.cta
+          ? `<p style="margin-top:12px;"><a href="${escapeHtml(sec.cta.href)}" class="inline-arrow-link"><span>${escapeHtml(sec.cta.label)}</span>${BLOG_ARROW_RIGHT}</a></p>`
+          : '';
+        return `<section class="tu-doc-section" id="${escapeHtml(sec.id)}"><h2>${escapeHtml(sec.heading)}</h2>${paras}${list}${cta}</section>`;
+      })
+      .join('');
+
+    const tocHtml = post.sections
+      .map((sec) => `<a href="#${escapeHtml(sec.id)}">${escapeHtml(sec.heading)}</a>`)
+      .join('');
+
+    const morePosts = BLOG_POSTS.filter((p) => p.slug !== post.slug);
+    const moreHtml = morePosts.length
+      ? `<div style="margin-top:34px;padding-top:24px;border-top:1px solid var(--border);">
+          <div class="tu-section-label">More articles</div>
+          <div class="tu-row-stack" style="margin-bottom:0;">${renderBlogCardsHtml(morePosts)}</div>
+        </div>`
+      : '';
+
+    const articleMarkup = `
+      <nav class="tu-breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a><span>/</span><a href="/blog">Blog</a><span>/</span><span>${escapeHtml(post.category)}</span>
+      </nav>
+      <header class="tu-page-header">
+        <h1>${escapeHtml(post.title)}</h1>
+        <p class="tu-page-sub">${escapeHtml(post.summary)}</p>
+        <p class="tu-page-meta">${escapeHtml(post.category)} &middot; ${escapeHtml(post.readTime)} &middot; Updated ${escapeHtml(post.displayDate)}</p>
+      </header>
+      <div class="tu-doc-grid">
+        <article class="tu-doc-body">${sectionsHtml}</article>
+        <aside class="tu-doc-toc" aria-label="On this page">
+          <div class="tu-section-label">On this page</div>
+          ${tocHtml}
+        </aside>
+      </div>
+      ${moreHtml}`;
+
+    html = html
+      .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)
+      .replace('</head>', () => seoTags)
+      .replace(
+        /<!-- SSR_BLOG_POST_START -->[\s\S]*?<!-- SSR_BLOG_POST_END -->/,
+        () => `<!-- SSR_BLOG_POST_START -->${articleMarkup}<!-- SSR_BLOG_POST_END -->`
+      );
+
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
+  } catch (err) {
+    console.error('GET /blog/:slug error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'blog-post.html'));
+  }
 });
 
 // Terms of Service Page
@@ -168,7 +304,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
       res.setHeader('Cache-Control', 'no-cache');
     }
     const baseName = path.basename(filePath).toLowerCase();
-    if (['admin.html', 'signin.html'].includes(baseName)) {
+    if (['admin.html', 'signin.html', 'blog-post.html'].includes(baseName)) {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     } else if (
       !INDEX_AGGREGATOR_HUBS &&
@@ -681,6 +817,10 @@ app.get('/sitemap.xml', async (req, res) => {
 
     const staticUrls = staticPages.map((page) => formatUrlEntry(`${BASE_URL}${page}`, null));
 
+    const blogUrls = BLOG_POSTS.map((post) =>
+      formatUrlEntry(`${BASE_URL}/blog/${post.slug}`, post.updatedAt || post.publishedAt)
+    );
+
     const categoryUrls = prepCategories
       .filter((cat) => cat.slug && cat.slug !== 'company-dsa')
       .map((cat) =>
@@ -709,6 +849,7 @@ app.get('/sitemap.xml', async (req, res) => {
 
     const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
       ...staticUrls,
+      ...blogUrls,
       ...categoryUrls,
       ...prepUrls,
       ...oaUrls,
