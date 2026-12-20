@@ -1,16 +1,22 @@
 const express = require('express');
+const mongoose = require('mongoose');
 const router = express.Router();
 const InterviewExperience = require('../models/InterviewExperience');
+const { verifyAdminToken } = require('./adminAgentRoutes');
 
 const verifyAdmin = (req, res, next) => {
+  const token = req.headers['x-admin-token'];
+  if (token && verifyAdminToken(token)) {
+    return next();
+  }
   const pass =
     req.headers['x-admin-password'] ||
     (req.body && req.body.adminPassword) ||
     req.query.adminPassword;
-  if (!process.env.ADMIN_PASSWORD || pass !== process.env.ADMIN_PASSWORD) {
-    return res.status(401).json({ message: 'Unauthorized: Invalid admin password' });
+  if (process.env.ADMIN_PASSWORD && pass === process.env.ADMIN_PASSWORD) {
+    return next();
   }
-  next();
+  return res.status(401).json({ message: 'Unauthorized. Please unlock admin again.' });
 };
 
 const ALIAS_MAP = {
@@ -37,6 +43,13 @@ const ALIAS_MAP = {
   virtu: 'Virtu Financial'
 };
 
+const toSlug = (str) =>
+  String(str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 100);
+
 const normalizeCompanyKey = (company) =>
   String(company || '').toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -50,7 +63,7 @@ const normalizeUrl = (url) =>
   String(url || '').trim().toLowerCase().replace(/\/+$/, '');
 
 const makeCompanySlug = (company) =>
-  `${String(company || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')}-interview-experiences`;
+  `${toSlug(company)}-interview-experiences`;
 
 const resolveFavicon = (company, providedUrl) => {
   const cleanUrl = String(providedUrl || '').trim();
@@ -65,6 +78,7 @@ const resolveFavicon = (company, providedUrl) => {
 
 const detectSource = (url) => {
   const u = String(url || '').toLowerCase();
+  if (!u) return 'TechUpdates';
   if (u.includes('geeksforgeeks.org')) return 'GeeksforGeeks';
   if (u.includes('leetcode.com')) return 'LeetCode Discuss';
   if (u.includes('medium.com')) return 'Medium';
@@ -75,14 +89,52 @@ const detectSource = (url) => {
   if (u.includes('naukri.com') || u.includes('codingninjas.com')) return 'Code360';
   if (u.includes('glassdoor.')) return 'Glassdoor';
   if (u.includes('ambitionbox.com')) return 'AmbitionBox';
-  return 'External Blog';
+  return 'External Source';
 };
 
-// Helper: Find existing company hub by slug OR normalized company name
+const extractHubSeoFields = (body = {}) => ({
+  seoTitle: String(body.seoTitle || '').trim().slice(0, 180),
+  seoDescription: String(body.seoDescription || '').trim().slice(0, 300),
+  seoCanonical: String(body.seoCanonical || '').trim().slice(0, 300),
+  ogTitle: String(body.ogTitle || '').trim().slice(0, 180),
+  ogDescription: String(body.ogDescription || '').trim().slice(0, 300),
+  ogImage: String(body.ogImage || '').trim().slice(0, 400),
+  targetKeyword: String(body.targetKeyword || '').trim().slice(0, 220)
+});
+
+const sanitizeLinkForPublic = (l) => {
+  const content = String(l.content || '').trim();
+  const hasArticle = Boolean(content);
+  return {
+    _id: l._id,
+    title: l.title,
+    articleSlug: l.articleSlug || toSlug(l.title),
+    content,
+    hasArticle,
+    role: l.role || 'SDE / Intern',
+    verdict: l.verdict || 'Selected',
+    offerType: l.offerType || 'Off-Campus',
+    batch: l.batch || '2026',
+    source: hasArticle ? 'TechUpdates' : 'TechUpdates',
+    seoTitle: l.seoTitle || '',
+    seoDescription: l.seoDescription || '',
+    targetKeyword: l.targetKeyword || '',
+    status: l.status || 'published'
+  };
+};
+
+const linkDedupeKey = (l) => {
+  const normU = normalizeUrl(l.url);
+  if (normU) return `u:${normU}`;
+  const slug = String(l.articleSlug || '').trim().toLowerCase();
+  if (slug) return `s:${slug}`;
+  return `t:${String(l.title || '').trim().toLowerCase()}`;
+};
+
 async function findExistingHub(companyName) {
   const canonical = canonicalCompanyName(companyName);
   const slug = makeCompanySlug(canonical);
-  let existing = await InterviewExperience.findOne({ slug });
+  const existing = await InterviewExperience.findOne({ slug });
   if (existing) return existing;
 
   const targetKey = normalizeCompanyKey(canonical);
@@ -90,10 +142,13 @@ async function findExistingHub(companyName) {
   return candidates.find((doc) => normalizeCompanyKey(doc.company) === targetKey) || null;
 }
 
-// Public: List all Company Experience Hubs (deduplicated & only published links counted/shown)
+// Public: List all Company Experience Hubs (no outbound source URLs exposed)
 router.get('/', async (req, res) => {
   try {
-    const items = await InterviewExperience.find({}, 'company slug title summary logoUrl links views updatedAt')
+    const items = await InterviewExperience.find(
+      {},
+      'company slug title summary logoUrl seoTitle seoDescription targetKeyword links views updatedAt'
+    )
       .sort({ company: 1 })
       .limit(500)
       .lean();
@@ -106,13 +161,14 @@ router.get('/', async (req, res) => {
 
       const key = normalizeCompanyKey(item.company);
       if (!dedupedMap.has(key)) {
-        const seenUrls = new Set();
-        const uniqueLinks = pubLinks.filter((l) => {
-          const u = normalizeUrl(l.url);
-          if (seenUrls.has(u)) return false;
-          seenUrls.add(u);
-          return true;
-        });
+        const seenKeys = new Set();
+        const uniqueLinks = [];
+        for (const l of pubLinks) {
+          const dk = linkDedupeKey(l);
+          if (seenKeys.has(dk)) continue;
+          seenKeys.add(dk);
+          uniqueLinks.push(sanitizeLinkForPublic(l));
+        }
 
         dedupedMap.set(key, {
           _id: item._id,
@@ -121,26 +177,31 @@ router.get('/', async (req, res) => {
           title: item.title,
           summary: item.summary,
           logoUrl: item.logoUrl,
+          seoTitle: item.seoTitle || '',
+          seoDescription: item.seoDescription || '',
           views: item.views || 0,
           experienceCount: uniqueLinks.length,
+          articleCount: uniqueLinks.filter((x) => x.hasArticle).length,
           links: uniqueLinks,
-          _seenUrls: seenUrls
+          _seenKeys: seenKeys
         });
       } else {
         const existing = dedupedMap.get(key);
         for (const l of pubLinks) {
-          const u = normalizeUrl(l.url);
-          if (!existing._seenUrls.has(u)) {
-            existing._seenUrls.add(u);
-            existing.links.push(l);
+          const dk = linkDedupeKey(l);
+          if (!existing._seenKeys.has(dk)) {
+            existing._seenKeys.add(dk);
+            existing.links.push(sanitizeLinkForPublic(l));
           }
         }
         existing.experienceCount = existing.links.length;
+        existing.articleCount = existing.links.filter((x) => x.hasArticle).length;
         existing.views += item.views || 0;
       }
     }
 
-    const formatted = Array.from(dedupedMap.values()).map(({ _seenUrls, ...rest }) => rest);
+    const formatted = Array.from(dedupedMap.values()).map(({ _seenKeys, ...rest }) => rest);
+    res.set('Cache-Control', 'no-store');
     res.json(formatted);
   } catch (err) {
     console.error('GET /api/experiences error:', err);
@@ -148,23 +209,73 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Admin: All Company Hubs (including pending community link submissions)
+// Admin: Summary list of all hubs (includes pending & empty hubs, excludes heavy article text)
 router.get('/admin/all', verifyAdmin, async (req, res) => {
   try {
-    const items = await InterviewExperience.find({}).sort({ updatedAt: -1 }).limit(500).lean();
-    res.json(items);
+    const items = await InterviewExperience.find(
+      {},
+      'company slug title summary logoUrl views updatedAt links._id links.status links.content'
+    )
+      .sort({ company: 1 })
+      .limit(500)
+      .lean();
+
+    const formatted = items.map((doc) => {
+      const list = Array.isArray(doc.links) ? doc.links : [];
+      return {
+        _id: doc._id,
+        company: doc.company,
+        slug: doc.slug,
+        title: doc.title,
+        summary: doc.summary,
+        logoUrl: doc.logoUrl,
+        views: doc.views || 0,
+        updatedAt: doc.updatedAt,
+        totalCount: list.length,
+        pendingCount: list.filter((l) => l.status === 'pending').length,
+        articleCount: list.filter((l) => Boolean(String(l.content || '').trim())).length
+      };
+    });
+
+    res.set('Cache-Control', 'no-store');
+    res.json(formatted);
   } catch (err) {
+    console.error('GET /api/experiences/admin/all error:', err);
     res.status(500).json({ message: 'Failed to load admin experiences' });
   }
 });
 
-// Public: Single Company Experience Hub
+// Admin: Fetch single full hub by ID (includes pending & admin-only reference URLs)
+router.get('/admin/:id', verifyAdmin, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid experience hub ID.' });
+    }
+    const doc = await InterviewExperience.findById(req.params.id).lean();
+    if (!doc) return res.status(404).json({ message: 'Experience hub not found.' });
+    res.set('Cache-Control', 'no-store');
+    res.json(doc);
+  } catch (err) {
+    console.error('GET /api/experiences/admin/:id error:', err);
+    res.status(500).json({ message: 'Failed to load experience hub.' });
+  }
+});
+
+// Public: Single Company Experience Hub (no outbound source URLs exposed)
 router.get('/:slug', async (req, res) => {
   try {
     const item = await InterviewExperience.findOne({ slug: req.params.slug.toLowerCase() }).lean();
     if (!item) return res.status(404).json({ message: 'Company interview experiences not found' });
-    item.links = (item.links || []).filter((l) => l.status !== 'pending');
-    res.json(item);
+    const pubLinks = (item.links || [])
+      .filter((l) => l.status !== 'pending')
+      .map(sanitizeLinkForPublic);
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      ...item,
+      links: pubLinks,
+      experienceCount: pubLinks.length,
+      articleCount: pubLinks.filter((x) => x.hasArticle).length
+    });
   } catch (err) {
     res.status(500).json({ message: 'Error loading company experiences' });
   }
@@ -180,9 +291,12 @@ router.post('/submit', async (req, res) => {
 
     const cleanCompany = canonicalCompanyName(company);
     const slug = makeCompanySlug(cleanCompany);
+    const cleanTitle = String(title || `${cleanCompany} ${role || 'SDE'} Interview Experience`).trim().slice(0, 220);
     const newEntry = {
-      title: String(title || `${cleanCompany} ${role || 'SDE'} Interview Experience`).trim().slice(0, 220),
+      title: cleanTitle,
       url: String(url).trim().slice(0, 500),
+      articleSlug: toSlug(cleanTitle),
+      content: '',
       role: String(role || 'SDE / Intern').trim().slice(0, 100),
       verdict: ['Selected', 'Rejected', 'Pending'].includes(verdict) ? verdict : 'Selected',
       offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(offerType) ? offerType : 'Off-Campus',
@@ -193,7 +307,7 @@ router.post('/submit', async (req, res) => {
 
     const existing = await findExistingHub(cleanCompany);
     if (existing) {
-      const seenUrls = new Set(existing.links.map((x) => normalizeUrl(x.url)));
+      const seenUrls = new Set(existing.links.map((x) => normalizeUrl(x.url)).filter(Boolean));
       if (!seenUrls.has(normalizeUrl(newEntry.url))) {
         existing.links.push(newEntry);
         await existing.save();
@@ -202,8 +316,8 @@ router.post('/submit', async (req, res) => {
       await InterviewExperience.create({
         company: cleanCompany,
         slug,
-        title: `${cleanCompany} Interview Experiences (2026-27)`,
-        summary: `Curated ${cleanCompany} interview experiences gathered from verified candidate write-ups.`,
+        title: `${cleanCompany} Interview Experiences`,
+        summary: `Candidate interview experiences and structured round-by-round notes for ${cleanCompany}.`,
         logoUrl: resolveFavicon(cleanCompany, ''),
         links: [newEntry]
       });
@@ -211,7 +325,7 @@ router.post('/submit', async (req, res) => {
 
     res.status(201).json({
       success: true,
-      message: 'Submitted! Your link will appear on the company page after quick admin verification.'
+      message: 'Submitted! It will appear on the company page after quick admin verification.'
     });
   } catch (err) {
     console.error('POST /api/experiences/submit error:', err);
@@ -219,53 +333,73 @@ router.post('/submit', async (req, res) => {
   }
 });
 
-// Admin: Create or Append Experience Links to a Company Hub
-router.post('/', verifyAdmin, async (req, res) => {
-  try {
-    const { company, title, summary, logoUrl, links, replaceAll } = req.body;
-    if (!company || !Array.isArray(links) || !links.length) {
-      return res.status(400).json({ message: 'Company name and at least one experience link are required.' });
-    }
-
-    const cleanCompany = canonicalCompanyName(company);
-
-    const cleanLinks = links
-      .filter((l) => l && l.url && /^https?:\/\//i.test(l.url.trim()))
-      .map((l) => ({
-        title: String(l.title || `${cleanCompany} Interview Experience`).trim().slice(0, 220),
-        url: String(l.url).trim().slice(0, 500),
+// Helper: Normalize an incoming link/article array for POST/PUT
+const normalizeLinks = (links, cleanCompany) => {
+  if (!Array.isArray(links)) return [];
+  return links
+    .filter((l) => l && (String(l.title || '').trim() || String(l.url || '').trim() || String(l.content || '').trim()))
+    .map((l) => {
+      const rawUrl = String(l.url || '').trim().slice(0, 500);
+      const cleanTitle = String(l.title || `${cleanCompany} Interview Experience`).trim().slice(0, 220);
+      const content = String(l.content || '');
+      const hasContent = Boolean(content.trim());
+      const out = {
+        title: cleanTitle,
+        url: rawUrl,
+        articleSlug: toSlug(l.articleSlug || cleanTitle),
+        content,
         role: String(l.role || 'SDE / Intern').trim().slice(0, 100),
         verdict: ['Selected', 'Rejected', 'Pending'].includes(l.verdict) ? l.verdict : 'Selected',
         offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(l.offerType) ? l.offerType : 'Off-Campus',
         batch: String(l.batch || '2026').trim().slice(0, 40),
-        source: String(l.source || detectSource(l.url)).trim(),
-        status: 'published'
-      }));
+        source: String(l.source || (hasContent ? 'TechUpdates' : detectSource(rawUrl))).trim().slice(0, 60),
+        seoTitle: String(l.seoTitle || '').trim().slice(0, 180),
+        seoDescription: String(l.seoDescription || '').trim().slice(0, 300),
+        targetKeyword: String(l.targetKeyword || '').trim().slice(0, 200),
+        status: l.status === 'pending' ? 'pending' : 'published'
+      };
+      if (l._id && mongoose.Types.ObjectId.isValid(l._id)) {
+        out._id = l._id;
+      }
+      return out;
+    });
+};
 
-    if (!cleanLinks.length) {
-      return res.status(400).json({ message: 'Please provide valid http/https links.' });
+// Admin: Create or Append Experience Hubs / Articles
+router.post('/', verifyAdmin, async (req, res) => {
+  try {
+    const { company, slug: reqSlug, title, summary, logoUrl, links, replaceAll } = req.body;
+    if (!company || !String(company).trim()) {
+      return res.status(400).json({ message: 'Company name is required.' });
     }
 
-    const slug = makeCompanySlug(cleanCompany);
-    const existing = await findExistingHub(cleanCompany);
+    const cleanCompany = canonicalCompanyName(company);
+    const cleanLinks = normalizeLinks(links, cleanCompany);
+    const seoFields = extractHubSeoFields(req.body);
+    const slug = toSlug(reqSlug || makeCompanySlug(cleanCompany));
 
+    const existing = await findExistingHub(cleanCompany);
     if (existing) {
-      if (title) existing.title = title.trim();
-      if (summary !== undefined) existing.summary = summary.trim();
-      if (logoUrl) existing.logoUrl = resolveFavicon(cleanCompany, logoUrl);
+      if (title) existing.title = String(title).trim().slice(0, 180);
+      if (summary !== undefined) existing.summary = String(summary).trim().slice(0, 400);
+      if (logoUrl !== undefined && String(logoUrl).trim()) {
+        existing.logoUrl = resolveFavicon(cleanCompany, logoUrl);
+      }
+      Object.assign(existing, seoFields);
 
       if (replaceAll) {
         existing.links = cleanLinks;
       } else {
-        const seenUrls = new Set(existing.links.map((x) => normalizeUrl(x.url)));
+        const seen = new Set(existing.links.map(linkDedupeKey));
         cleanLinks.forEach((nl) => {
-          const normU = normalizeUrl(nl.url);
-          if (!seenUrls.has(normU)) {
+          const dk = linkDedupeKey(nl);
+          if (!seen.has(dk)) {
             existing.links.push(nl);
-            seenUrls.add(normU);
+            seen.add(dk);
           }
         });
       }
+      existing.markModified('links');
       await existing.save();
       return res.json(existing);
     }
@@ -273,24 +407,85 @@ router.post('/', verifyAdmin, async (req, res) => {
     const created = await InterviewExperience.create({
       company: cleanCompany,
       slug,
-      title: String(title || `${cleanCompany} Interview Experiences (2026-27)`).trim(),
+      title: String(title || `${cleanCompany} Interview Experiences`).trim().slice(0, 180),
       summary:
-        String(summary || '').trim() ||
-        `Curated ${cleanCompany} interview experiences gathered across GeeksforGeeks, LeetCode Discuss, Medium, and verified candidates.`,
+        String(summary || '').trim().slice(0, 400) ||
+        `Structured ${cleanCompany} interview experiences and round-by-round notes on TechUpdates.`,
       logoUrl: resolveFavicon(cleanCompany, logoUrl),
+      ...seoFields,
       links: cleanLinks
     });
 
     res.status(201).json(created);
   } catch (err) {
     console.error('POST /api/experiences error:', err);
-    res.status(500).json({ message: err.message || 'Failed to save experience links' });
+    res.status(500).json({ message: err.message || 'Failed to save experience hub' });
   }
 });
 
-// Admin: Approve a single pending link inside a company hub
+// Admin: Full Update of an Experience Hub (metadata, SEO, all entries & articles)
+router.put('/:id', verifyAdmin, async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid experience hub ID.' });
+    }
+
+    const existing = await InterviewExperience.findById(req.params.id);
+    if (!existing) {
+      return res.status(404).json({ message: 'Experience hub not found.' });
+    }
+
+    const cleanCompany = String(req.body.company || existing.company).trim();
+    const nextSlug = toSlug(req.body.slug || existing.slug || makeCompanySlug(cleanCompany));
+    const nextTitle = String(req.body.title || `${cleanCompany} Interview Experiences`).trim().slice(0, 180);
+
+    if (!cleanCompany || !nextSlug || !nextTitle) {
+      return res.status(400).json({ message: 'Company, Slug, and Title are required.' });
+    }
+
+    if (nextSlug !== existing.slug) {
+      const dupSlug = await InterviewExperience.findOne({ slug: nextSlug, _id: { $ne: existing._id } }).lean();
+      if (dupSlug) {
+        return res.status(409).json({ message: `Slug "${nextSlug}" is already used by another company.` });
+      }
+    }
+
+    if (cleanCompany.toLowerCase() !== existing.company.toLowerCase()) {
+      const dupComp = await InterviewExperience.findOne({ company: cleanCompany, _id: { $ne: existing._id } }).lean();
+      if (dupComp) {
+        return res.status(409).json({ message: `Company "${cleanCompany}" already exists.` });
+      }
+    }
+
+    existing.company = cleanCompany;
+    existing.slug = nextSlug;
+    existing.title = nextTitle;
+    existing.summary = String(req.body.summary ?? existing.summary ?? '').trim().slice(0, 400);
+
+    const rawLogo = req.body.logoUrl !== undefined ? String(req.body.logoUrl).trim() : existing.logoUrl;
+    existing.logoUrl = rawLogo.startsWith('data:') ? '' : rawLogo;
+
+    Object.assign(existing, extractHubSeoFields(req.body));
+
+    if (Array.isArray(req.body.links)) {
+      existing.links = normalizeLinks(req.body.links, cleanCompany);
+      existing.markModified('links');
+    }
+
+    await existing.save();
+    res.json(existing);
+  } catch (err) {
+    console.error('PUT /api/experiences/:id error:', err);
+    res.status(500).json({ message: err.message || 'Failed to update experience hub' });
+  }
+});
+
+// Admin: Approve a single pending entry inside a company hub
 router.patch('/:id/approve/:linkId', verifyAdmin, async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid experience hub ID.' });
+    }
     const doc = await InterviewExperience.findById(req.params.id);
     if (!doc) return res.status(404).json({ message: 'Company hub not found' });
     const sub = doc.links.id(req.params.linkId);
@@ -300,14 +495,18 @@ router.patch('/:id/approve/:linkId', verifyAdmin, async (req, res) => {
     }
     res.json(doc);
   } catch (err) {
-    res.status(500).json({ message: 'Failed to approve link' });
+    res.status(500).json({ message: 'Failed to approve entry' });
   }
 });
 
 // Admin: Delete entire Company Experience Hub
 router.delete('/:id', verifyAdmin, async (req, res) => {
   try {
-    await InterviewExperience.findByIdAndDelete(req.params.id);
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ message: 'Invalid experience hub ID.' });
+    }
+    const deleted = await InterviewExperience.findByIdAndDelete(req.params.id).lean();
+    if (!deleted) return res.status(404).json({ message: 'Experience hub not found' });
     res.json({ success: true });
   } catch (err) {
     res.status(500).json({ message: 'Failed to delete experience hub' });

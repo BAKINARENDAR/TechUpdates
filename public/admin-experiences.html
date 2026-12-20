@@ -1,0 +1,1368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interview Experiences | TU Admin</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="/images/logo2.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/admin.css?v=6" />
+  <script src="/js/theme.js?v=2"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a href="/" class="brand"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <div class="nav-links">
+          <a href="/">Jobs</a>
+          <a href="/prep">Prep Hub</a>
+          <a href="/oa">OA Questions</a>
+          <a href="/experiences">Experiences</a>
+          <a href="/admin" class="active">Admin</a>
+        </div>
+      </div>
+      <div class="nav-right">
+        <button type="button" id="lockAdminBtn" class="adm-btn-ghost" style="display:none; height:34px; padding:0 13px; font-size:0.8rem;">Lock</button>
+        <div class="tu-menu-wrap">
+          <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="4" y1="7" x2="20" y2="7"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="17" x2="20" y2="17"/>
+            </svg>
+          </button>
+          <div id="tuMenuPopover" class="tu-menu-popover">
+            <a href="/admin">Overview</a>
+            <a href="/admin-categories.html">Categories &amp; SEO</a>
+            <a href="/admin-prep.html">Prep Hub &amp; DSA</a>
+            <a href="/experiences">Live Experiences</a>
+            <div class="tu-menu-divider"></div>
+            <button type="button" data-theme-toggle class="tu-menu-action">
+              <span data-theme-icon></span>
+              <span data-theme-label>Switch theme</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 2FA LOCK SCREEN -->
+  <main id="admLockStage" class="adm-lock-stage">
+    <section class="adm-lock-card">
+      <div class="adm-lock-head">
+        <div class="adm-lock-avatar">
+          <img src="/images/logo2.png" alt="TechUpdates" />
+        </div>
+        <h1>TU Admin</h1>
+        <p>Verify your admin password and Google Authenticator code to manage Interview Experiences.</p>
+      </div>
+
+      <form id="unlockForm" autocomplete="off">
+        <div class="adm-field">
+          <label class="adm-label" for="adminPassInput">Admin Password</label>
+          <div class="adm-input-wrap">
+            <input type="password" id="adminPassInput" class="adm-input" placeholder="Enter admin password" required />
+            <button type="button" id="togglePassBtn" class="adm-eye-btn">Show</button>
+          </div>
+        </div>
+
+        <div class="adm-field">
+          <label class="adm-label" for="totpInput">
+            <span>Google Authenticator Code</span>
+            <span id="totpHint" style="font-weight:500; color:var(--muted);">6-digit code</span>
+          </label>
+          <input
+            type="text"
+            id="totpInput"
+            class="adm-input adm-otp"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            placeholder="000000"
+            autocomplete="one-time-code"
+          />
+        </div>
+
+        <button type="submit" id="unlockSubmitBtn" class="adm-btn-primary adm-btn-full">Verify &amp; Unlock</button>
+      </form>
+
+      <div id="unlockErr" class="adm-err-box" role="alert"></div>
+      <p class="adm-lock-foot">Session clears automatically whenever you refresh, lock, or close this tab.</p>
+    </section>
+  </main>
+
+  <div id="admShell" class="adm-shell">
+    <div id="admSideBackdrop" class="adm-side-backdrop"></div>
+    <aside id="admSidebar" class="adm-sidebar" aria-label="Admin sections"></aside>
+
+    <main class="adm-main adm-main-wide">
+      <div class="adm-topbar">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+            <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
+            <h1>Interview <span>Experiences</span></h1>
+          </div>
+          <p>Write original on-platform articles, auto-analyze tags with TU Bot, and manage SEO — zero outbound source links shown to readers.</p>
+        </div>
+        <div class="adm-topbar-actions">
+          <button type="button" id="newHubBtn" class="adm-btn-primary">+ New Company</button>
+        </div>
+      </div>
+
+      <div class="adm-split">
+        <!-- LEFT: COMPANY HUBS LIST -->
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <h2>Companies</h2>
+            <span id="hubListCount" class="adm-pill">0</span>
+          </div>
+
+          <div class="adm-field" style="margin-bottom:8px;">
+            <select id="hubFilterSelect" class="adm-select adm-select-sm">
+              <option value="all">All Companies</option>
+              <option value="articles">With Written Articles</option>
+              <option value="pending">Has Pending Review</option>
+              <option value="legacy">Needs Article Rewrite</option>
+            </select>
+          </div>
+
+          <div class="adm-search-pill" style="height:36px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="hubListSearch" placeholder="Search company..." autocomplete="off" />
+          </div>
+
+          <div id="hubItemList" class="adm-cat-list adm-list-scroll">
+            <p class="adm-hint">Loading companies...</p>
+          </div>
+        </section>
+
+        <!-- RIGHT: FULL HUB + ARTICLES EDITOR -->
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <div style="min-width:0;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h2 id="editorHeading">New Company Hub</h2>
+                <span id="dirtyPill" class="adm-pill warn" style="display:none;">Unsaved</span>
+                <span id="viewsPill" class="adm-pill" style="display:none;">0 views</span>
+              </div>
+              <div id="editorSub" class="adm-hint" style="margin-top:2px;">Create a company page with original round-by-round experience articles.</div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <a id="hubLiveLink" href="/experiences" target="_blank" rel="noopener noreferrer" class="adm-btn-ghost adm-btn-sm" style="display:none;">View Live</a>
+            </div>
+          </div>
+
+          <div id="expMsgBox" class="adm-status-box" role="status"></div>
+
+          <form id="expForm" autocomplete="off">
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="hubCompany">Company Name *</label>
+                <div class="adm-inline-row">
+                  <input type="text" id="hubCompany" class="adm-input" placeholder="e.g. Amazon" required />
+                  <button type="button" id="detectLogoBtn" class="adm-btn-ghost adm-btn-sm" style="height:42px;">Detect Logo</button>
+                </div>
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="hubSlug">URL Slug *</label>
+                <input type="text" id="hubSlug" class="adm-input" placeholder="e.g. amazon-interview-experiences" required />
+                <div id="hubSlugPreview" class="adm-hint">Live URL: /experiences/slug</div>
+              </div>
+            </div>
+
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="hubTitle">Hub Page Title (H1) *</label>
+                <input type="text" id="hubTitle" class="adm-input" placeholder="e.g. Amazon Interview Experiences" required />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="hubLogoUrl">Logo URL (external text link only)</label>
+                <div class="adm-inline-row">
+                  <img id="hubLogoPreview" class="adm-logo-thumb" alt="Logo preview" style="display:none;" />
+                  <input type="text" id="hubLogoUrl" class="adm-input" placeholder="Auto-resolved or paste https://..." />
+                </div>
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="hubSummary">
+                <span>Hub Summary</span>
+                <button type="button" id="botSummaryBtn" class="tu-bot-btn is-compact">
+                  <img src="/images/logo2.png" alt="TU Bot" />
+                  <span>TU Bot</span>
+                </button>
+              </label>
+              <textarea id="hubSummary" class="adm-textarea" style="min-height:66px;" placeholder="Short overview shown below the company title..."></textarea>
+            </div>
+
+            <!-- HUB SEO & GOOGLE PREVIEW -->
+            <div class="adm-section-head">
+              <h3>Hub SEO &amp; Google Preview</h3>
+              <button type="button" id="botHubSeoBtn" class="tu-bot-btn is-compact">
+                <img src="/images/logo2.png" alt="TU Bot" />
+                <span>Auto-Fill SEO</span>
+              </button>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="hubKeyword">Target Keyword(s)</label>
+              <input type="text" id="hubKeyword" class="adm-input" placeholder="e.g. amazon sde intern interview experience" />
+            </div>
+
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="hubSeoTitle">
+                  <span>SEO Title</span>
+                  <span id="hubSeoTitleCount" class="adm-char-count">0 / 60</span>
+                </label>
+                <input type="text" id="hubSeoTitle" class="adm-input" placeholder="Defaults to Hub Title | TechUpdates" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="hubCanonical">Canonical URL</label>
+                <input type="url" id="hubCanonical" class="adm-input" placeholder="Auto: https://techupdates.me/experiences/slug" />
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="hubSeoDesc">
+                <span>SEO Meta Description</span>
+                <span id="hubSeoDescCount" class="adm-char-count">0 / 155</span>
+              </label>
+              <textarea id="hubSeoDesc" class="adm-textarea" style="min-height:64px;" placeholder="Summary shown in Google search results..."></textarea>
+            </div>
+
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="hubOgTitle">OG Title</label>
+                <input type="text" id="hubOgTitle" class="adm-input" placeholder="Defaults to SEO Title" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="hubOgImage">OG Image URL (link only)</label>
+                <input type="text" id="hubOgImage" class="adm-input" placeholder="Defaults to /images/logo2.png" />
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="hubOgDesc">OG Description</label>
+              <textarea id="hubOgDesc" class="adm-textarea" style="min-height:60px;" placeholder="Defaults to SEO Meta Description"></textarea>
+            </div>
+
+            <div class="adm-serp-box">
+              <div class="adm-serp-label">Google Search Preview</div>
+              <div class="adm-serp-site">
+                <img src="/images/logo2.png" alt="TechUpdates" />
+                <div class="adm-serp-url" id="hubSerpUrl">https://techupdates.me/experiences/slug</div>
+              </div>
+              <div class="adm-serp-title" id="hubSerpTitle">Company Interview Experiences | TechUpdates</div>
+              <div class="adm-serp-desc" id="hubSerpDesc">Meta description preview updates live as you edit or run TU Bot.</div>
+            </div>
+
+            <!-- EXPERIENCES & ORIGINAL ARTICLES MANAGER -->
+            <div class="adm-section-head">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <h3>Experiences &amp; Articles</h3>
+                <span id="expTotalBadge" class="adm-pill">0</span>
+                <span id="expArticleBadge" class="adm-pill ok">0 Written</span>
+                <span id="expPendingBadge" class="adm-pill warn">0 Pending</span>
+              </div>
+              <button type="button" id="addBlankEntryBtn" class="adm-btn-ghost adm-btn-sm">+ Add Article</button>
+            </div>
+
+            <div class="adm-toolbox">
+              <input type="url" id="quickExpUrl" class="adm-input adm-input-sm" placeholder="Paste an interview link (admin reference only) to analyze tags or rewrite into an original article..." autocomplete="off" />
+              <div class="adm-toolbox-actions">
+                <span class="adm-hint" style="margin:0;">Users read strictly on TechUpdates — source links are never shown publicly.</span>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" id="botQuickAnalyzeBtn" class="tu-bot-btn is-compact">
+                    <img src="/images/logo2.png" alt="TU Bot" />
+                    <span>Analyze Tags</span>
+                  </button>
+                  <button type="button" id="botQuickRewriteBtn" class="adm-btn-primary adm-btn-sm" style="height:32px;">Rewrite &amp; Add</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="adm-prob-toolbar">
+              <div class="adm-search-pill">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input type="text" id="entrySearchInput" placeholder="Filter by title, role, batch, or verdict..." autocomplete="off" />
+              </div>
+              <select id="entryFilterSelect" class="adm-select adm-select-pill">
+                <option value="all">All Entries</option>
+                <option value="written">Written Articles</option>
+                <option value="legacy">Needs Rewrite</option>
+                <option value="published">Published</option>
+                <option value="pending">Pending Review</option>
+              </select>
+            </div>
+
+            <div id="entriesList" class="adm-prob-list">
+              <p class="adm-hint">No entries yet. Paste a link above or click + Add Article.</p>
+            </div>
+
+            <div id="entryPagination" class="adm-pager" style="display:none;"></div>
+
+            <div class="adm-form-actions">
+              <button type="button" id="hubDeleteBtn" class="adm-btn-danger" style="display:none;">Delete Company</button>
+              <div style="display:flex; gap:8px; margin-left:auto;">
+                <button type="button" id="hubResetBtn" class="adm-btn-ghost">Reset</button>
+                <button type="submit" id="hubSaveBtn" class="adm-btn-primary">Create Company</button>
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/admin-core.js?v=5"></script>
+  <script src="/js/footer.js?v=4"></script>
+  <script>
+    (() => {
+      const {
+        esc,
+        safeHref,
+        toSlug,
+        apiFetch,
+        toast,
+        formatRichText,
+        bindCopyButtons,
+        botTriggerHtml,
+        openBotPopup,
+        renderSidebar,
+        bindLockForm
+      } = window.TUAdmin;
+
+      renderSidebar('experiences');
+
+      const BASE_URL = 'https://techupdates.me';
+      const PAGE_SIZE = 15;
+
+      const SVG_NOTE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+      const SVG_CHECK = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>';
+      const SVG_UP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>';
+      const SVG_DOWN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="6 13 12 19 18 13"/></svg>';
+      const SVG_DEL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+      let allHubs = [];
+      let selectedId = null;
+      let currentDoc = null;
+      let entries = [];
+      let entryPage = 1;
+      let slugTouched = false;
+      let isDirty = false;
+      const openArticles = new Set();
+
+      const hubFilterSelect = document.getElementById('hubFilterSelect');
+      const hubListSearch = document.getElementById('hubListSearch');
+      const hubListCount = document.getElementById('hubListCount');
+      const hubItemList = document.getElementById('hubItemList');
+
+      const editorHeading = document.getElementById('editorHeading');
+      const editorSub = document.getElementById('editorSub');
+      const dirtyPill = document.getElementById('dirtyPill');
+      const viewsPill = document.getElementById('viewsPill');
+      const hubLiveLink = document.getElementById('hubLiveLink');
+      const expMsgBox = document.getElementById('expMsgBox');
+      const expForm = document.getElementById('expForm');
+
+      const hubCompany = document.getElementById('hubCompany');
+      const detectLogoBtn = document.getElementById('detectLogoBtn');
+      const hubSlug = document.getElementById('hubSlug');
+      const hubSlugPreview = document.getElementById('hubSlugPreview');
+      const hubTitle = document.getElementById('hubTitle');
+      const hubLogoUrl = document.getElementById('hubLogoUrl');
+      const hubLogoPreview = document.getElementById('hubLogoPreview');
+      const hubSummary = document.getElementById('hubSummary');
+
+      const hubKeyword = document.getElementById('hubKeyword');
+      const hubSeoTitle = document.getElementById('hubSeoTitle');
+      const hubSeoTitleCount = document.getElementById('hubSeoTitleCount');
+      const hubCanonical = document.getElementById('hubCanonical');
+      const hubSeoDesc = document.getElementById('hubSeoDesc');
+      const hubSeoDescCount = document.getElementById('hubSeoDescCount');
+      const hubOgTitle = document.getElementById('hubOgTitle');
+      const hubOgImage = document.getElementById('hubOgImage');
+      const hubOgDesc = document.getElementById('hubOgDesc');
+      const hubSerpUrl = document.getElementById('hubSerpUrl');
+      const hubSerpTitle = document.getElementById('hubSerpTitle');
+      const hubSerpDesc = document.getElementById('hubSerpDesc');
+
+      const expTotalBadge = document.getElementById('expTotalBadge');
+      const expArticleBadge = document.getElementById('expArticleBadge');
+      const expPendingBadge = document.getElementById('expPendingBadge');
+      const quickExpUrl = document.getElementById('quickExpUrl');
+      const entrySearchInput = document.getElementById('entrySearchInput');
+      const entryFilterSelect = document.getElementById('entryFilterSelect');
+      const entriesList = document.getElementById('entriesList');
+      const entryPagination = document.getElementById('entryPagination');
+
+      const hubSaveBtn = document.getElementById('hubSaveBtn');
+      const hubDeleteBtn = document.getElementById('hubDeleteBtn');
+      const hubResetBtn = document.getElementById('hubResetBtn');
+
+      bindCopyButtons(entriesList);
+
+      const setDirty = (val) => {
+        isDirty = Boolean(val);
+        dirtyPill.style.display = isDirty ? 'inline-flex' : 'none';
+      };
+
+      const showMsg = (text, isErr = false) => {
+        if (!text) {
+          expMsgBox.style.display = 'none';
+          return;
+        }
+        expMsgBox.textContent = text;
+        expMsgBox.classList.toggle('is-err', Boolean(isErr));
+        expMsgBox.style.display = 'block';
+      };
+
+      const syncLogoPreview = () => {
+        const u = safeHref(hubLogoUrl.value.trim());
+        if (u) {
+          hubLogoPreview.src = u;
+          hubLogoPreview.style.display = 'block';
+        } else {
+          hubLogoPreview.style.display = 'none';
+        }
+      };
+
+      hubLogoPreview.addEventListener('error', () => {
+        hubLogoPreview.style.display = 'none';
+      });
+
+      const syncSeoPreviews = () => {
+        const slugVal = toSlug(hubSlug.value || (hubCompany.value ? hubCompany.value + '-interview-experiences' : ''));
+        const defaultUrl = `${BASE_URL}/experiences/${slugVal || 'slug'}`;
+        hubSlugPreview.textContent = `Live URL: ${defaultUrl}`;
+        hubCanonical.placeholder = `Auto: ${defaultUrl}`;
+
+        hubSeoTitleCount.textContent = `${hubSeoTitle.value.trim().length} / 60`;
+        hubSeoDescCount.textContent = `${hubSeoDesc.value.trim().length} / 155`;
+
+        hubSerpUrl.textContent = hubCanonical.value.trim() || defaultUrl;
+        hubSerpTitle.textContent =
+          hubSeoTitle.value.trim() ||
+          (hubTitle.value.trim() ? `${hubTitle.value.trim()} | TechUpdates` : 'Company Interview Experiences | TechUpdates');
+        hubSerpDesc.textContent =
+          hubSeoDesc.value.trim() ||
+          hubSummary.value.trim() ||
+          'Meta description preview updates live as you edit or run TU Bot.';
+      };
+
+      const updateBadges = () => {
+        const written = entries.filter((x) => Boolean(String(x.content || '').trim())).length;
+        const pending = entries.filter((x) => x.status === 'pending').length;
+        expTotalBadge.textContent = String(entries.length);
+        expArticleBadge.textContent = `${written} Written`;
+        expPendingBadge.textContent = `${pending} Pending`;
+        expPendingBadge.style.display = pending > 0 ? 'inline-flex' : 'none';
+      };
+
+      const getFilteredEntries = () => {
+        const q = entrySearchInput.value.trim().toLowerCase();
+        const flt = entryFilterSelect.value;
+        const out = [];
+        for (let i = 0; i < entries.length; i++) {
+          const item = entries[i];
+          const hasArt = Boolean(String(item.content || '').trim());
+          if (flt === 'written' && !hasArt) continue;
+          if (flt === 'legacy' && hasArt) continue;
+          if (flt === 'published' && item.status === 'pending') continue;
+          if (flt === 'pending' && item.status !== 'pending') continue;
+          if (q) {
+            const hay = `${item.title || ''} ${item.role || ''} ${item.verdict || ''} ${item.offerType || ''} ${item.batch || ''} ${item.source || ''}`.toLowerCase();
+            if (!hay.includes(q)) continue;
+          }
+          out.push({ item, idx: i });
+        }
+        return out;
+      };
+
+      const renderEntries = () => {
+        updateBadges();
+        const filtered = getFilteredEntries();
+        const reorderDisabled = Boolean(entrySearchInput.value.trim()) || entryFilterSelect.value !== 'all';
+
+        if (!entries.length) {
+          entriesList.innerHTML = '<p class="adm-hint">No entries yet. Paste a link above or click + Add Article.</p>';
+          entryPagination.style.display = 'none';
+          return;
+        }
+
+        if (!filtered.length) {
+          entriesList.innerHTML = '<p class="adm-hint">No entries match your filter.</p>';
+          entryPagination.style.display = 'none';
+          return;
+        }
+
+        const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+        if (entryPage > totalPages) entryPage = totalPages;
+        const start = (entryPage - 1) * PAGE_SIZE;
+        const pageSlice = filtered.slice(start, start + PAGE_SIZE);
+
+        entriesList.innerHTML = pageSlice
+          .map(({ item, idx }, rowPos) => {
+            const isOpen = openArticles.has(idx);
+            const hasArticle = Boolean(String(item.content || '').trim());
+            const verdictVal = ['Selected', 'Rejected', 'Pending'].includes(item.verdict) ? item.verdict : 'Selected';
+            const offerVal = ['Off-Campus', 'On-Campus', 'Referral'].includes(item.offerType) ? item.offerType : 'Off-Campus';
+            const statusVal = item.status === 'pending' ? 'pending' : 'published';
+            const upDis = reorderDisabled || idx === 0 ? 'disabled' : '';
+            const downDis = reorderDisabled || idx === entries.length - 1 ? 'disabled' : '';
+            const delayMs = Math.min(rowPos * 16, 160);
+            const articlePreview = hasArticle
+              ? formatRichText(item.content)
+              : '<p class="adm-hint" style="margin:0;">No article text yet — click TU Bot Rewrite or type structured Markdown.</p>';
+
+            return `
+              <div class="adm-prob-row" data-entry-idx="${idx}" style="animation-delay:${delayMs}ms;">
+                <div class="adm-prob-head">
+                  <span class="adm-prob-index">#${idx + 1}</span>
+                  <input type="text" class="adm-input adm-input-sm adm-prob-title-input" data-field="title" value="${esc(item.title)}" placeholder="Article title (e.g. Amazon SDE Intern On-Campus Experience)" />
+                  <div class="adm-prob-actions">
+                    ${botTriggerHtml({ iconOnly: true, title: 'TU Bot: Analyze tags or rewrite link into original article', className: 'js-entry-bot' })}
+                    <button type="button" class="adm-mini-btn ${isOpen || hasArticle ? 'is-active' : ''}" data-act="toggle" title="Edit Article, Code &amp; SEO">${SVG_NOTE}</button>
+                    ${statusVal === 'pending' ? `<button type="button" class="adm-mini-btn is-active" data-act="approve" title="Approve to Published">${SVG_CHECK}</button>` : ''}
+                    <button type="button" class="adm-mini-btn" data-act="up" title="Move up" ${upDis}>${SVG_UP}</button>
+                    <button type="button" class="adm-mini-btn" data-act="down" title="Move down" ${downDis}>${SVG_DOWN}</button>
+                    <button type="button" class="adm-mini-btn is-danger" data-act="del" title="Remove entry">${SVG_DEL}</button>
+                  </div>
+                </div>
+
+                <div class="adm-exp-meta-grid">
+                  <input type="text" class="adm-input adm-input-sm" data-field="role" value="${esc(item.role)}" placeholder="Role (e.g. SDE Intern)" />
+                  <select class="adm-select adm-select-sm adm-verdict-select" data-field="verdict" data-verdict="${verdictVal}">
+                    <option value="Selected" ${verdictVal === 'Selected' ? 'selected' : ''}>Selected</option>
+                    <option value="Rejected" ${verdictVal === 'Rejected' ? 'selected' : ''}>Rejected</option>
+                    <option value="Pending" ${verdictVal === 'Pending' ? 'selected' : ''}>Pending</option>
+                  </select>
+                  <select class="adm-select adm-select-sm" data-field="offerType">
+                    <option value="Off-Campus" ${offerVal === 'Off-Campus' ? 'selected' : ''}>Off-Campus</option>
+                    <option value="On-Campus" ${offerVal === 'On-Campus' ? 'selected' : ''}>On-Campus</option>
+                    <option value="Referral" ${offerVal === 'Referral' ? 'selected' : ''}>Referral</option>
+                  </select>
+                  <input type="text" class="adm-input adm-input-sm" data-field="batch" value="${esc(item.batch)}" placeholder="Batch" />
+                  <select class="adm-select adm-select-sm" data-field="status">
+                    <option value="published" ${statusVal === 'published' ? 'selected' : ''}>Published</option>
+                    <option value="pending" ${statusVal === 'pending' ? 'selected' : ''}>Pending</option>
+                  </select>
+                </div>
+
+                <div class="adm-exp-src-row">
+                  <input type="text" class="adm-input adm-input-sm" data-field="source" value="${esc(item.source)}" placeholder="Origin (admin)" title="Admin-only origin label" />
+                  <input type="url" class="adm-input adm-input-sm" data-field="url" value="${esc(item.url)}" placeholder="Admin reference URL (never shown to users)" title="Admin-only link for TU Bot rewriting" />
+                </div>
+
+                ${
+                  isOpen
+                    ? `<div class="adm-exp-article-box">
+                        <div class="adm-label" style="margin-bottom:8px; flex-wrap:wrap;">
+                          <span>Full On-Platform Article (Markdown + Dark Code Blocks)</span>
+                          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button type="button" class="adm-btn-ghost adm-btn-sm js-insert-code">+ Code Block</button>
+                            <button type="button" class="tu-bot-btn is-compact js-explain-code">
+                              <img src="/images/logo2.png" alt="TU Bot" />
+                              <span>Explain Code</span>
+                            </button>
+                            <button type="button" class="tu-bot-btn is-compact js-rewrite-art">
+                              <img src="/images/logo2.png" alt="TU Bot" />
+                              <span>Rewrite Link</span>
+                            </button>
+                          </div>
+                        </div>
+
+                        <textarea class="adm-textarea adm-textarea-mono" data-field="content" style="min-height:190px;" placeholder="Write structured rounds (## Overview, ## Hiring Rounds, ## Topics Asked, ## Tips) or paste &#96;&#96;&#96;cpp code blocks...">${esc(item.content)}</textarea>
+
+                        <div class="adm-hint" style="margin:8px 0 6px;">Live Article Preview (dark code blocks include top-right Copy button):</div>
+                        <div class="adm-md-preview" style="max-height:320px;" data-art-preview="${idx}">${articlePreview}</div>
+
+                        <div class="adm-exp-seo-panel">
+                          <div class="adm-label" style="margin-bottom:8px;">
+                            <span>Article SEO Tags</span>
+                            <button type="button" class="tu-bot-btn is-compact js-entry-seo">
+                              <img src="/images/logo2.png" alt="TU Bot" />
+                              <span>TU Bot SEO</span>
+                            </button>
+                          </div>
+                          <div class="adm-grid-2">
+                            <div class="adm-field" style="margin-bottom:8px;">
+                              <input type="text" class="adm-input adm-input-sm" data-field="articleSlug" value="${esc(item.articleSlug)}" placeholder="Article slug (auto)" />
+                            </div>
+                            <div class="adm-field" style="margin-bottom:8px;">
+                              <input type="text" class="adm-input adm-input-sm" data-field="targetKeyword" value="${esc(item.targetKeyword)}" placeholder="Target keyword" />
+                            </div>
+                          </div>
+                          <div class="adm-field" style="margin-bottom:8px;">
+                            <input type="text" class="adm-input adm-input-sm" data-field="seoTitle" value="${esc(item.seoTitle)}" placeholder="SEO title for this experience" />
+                          </div>
+                          <div class="adm-field" style="margin-bottom:0;">
+                            <input type="text" class="adm-input adm-input-sm" data-field="seoDescription" value="${esc(item.seoDescription)}" placeholder="SEO description for this experience" />
+                          </div>
+                        </div>
+                      </div>`
+                    : ''
+                }
+              </div>`;
+          })
+          .join('');
+
+        if (totalPages > 1) {
+          entryPagination.style.display = 'flex';
+          entryPagination.innerHTML = `
+            <span>Showing ${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} of ${filtered.length}</span>
+            <div class="adm-pager-btns">
+              <button type="button" class="adm-btn-ghost adm-btn-sm" data-entry-page="${entryPage - 1}" ${entryPage <= 1 ? 'disabled' : ''}>Prev</button>
+              <span class="adm-pill">${entryPage} / ${totalPages}</span>
+              <button type="button" class="adm-btn-ghost adm-btn-sm" data-entry-page="${entryPage + 1}" ${entryPage >= totalPages ? 'disabled' : ''}>Next</button>
+            </div>
+          `;
+        } else {
+          entryPagination.style.display = 'none';
+        }
+      };
+
+      const renderHubList = () => {
+        const flt = hubFilterSelect.value;
+        const q = hubListSearch.value.trim().toLowerCase();
+        const filtered = allHubs.filter((h) => {
+          if (flt === 'articles' && !(h.articleCount > 0)) return false;
+          if (flt === 'pending' && !(h.pendingCount > 0)) return false;
+          if (flt === 'legacy' && (h.totalCount === 0 || h.articleCount >= h.totalCount)) return false;
+          if (!q) return true;
+          return `${h.company || ''} ${h.slug || ''} ${h.title || ''}`.toLowerCase().includes(q);
+        });
+
+        hubListCount.textContent = `${filtered.length} / ${allHubs.length}`;
+
+        if (!filtered.length) {
+          hubItemList.innerHTML = '<p class="adm-hint">No matching companies.</p>';
+          return;
+        }
+
+        hubItemList.innerHTML = filtered
+          .map((h) => {
+            const active = String(h._id) === String(selectedId);
+            const artPill = h.articleCount > 0
+              ? `<span class="adm-pill ok">${h.articleCount} Art</span>`
+              : '';
+            const pendPill = h.pendingCount > 0
+              ? `<span class="adm-pill warn">${h.pendingCount} Pend</span>`
+              : '';
+            return `
+              <div class="adm-cat-item ${active ? 'active' : ''}" data-hub-id="${esc(h._id)}">
+                <div class="adm-cat-info">
+                  <div class="adm-cat-name">${esc(h.company)}</div>
+                  <div class="adm-cat-meta">
+                    <span class="adm-pill">${h.totalCount || 0}</span>
+                    ${artPill}
+                    ${pendPill}
+                  </div>
+                </div>
+              </div>`;
+          })
+          .join('');
+      };
+
+      const fillForm = (doc) => {
+        showMsg('');
+        openArticles.clear();
+        entryPage = 1;
+        entrySearchInput.value = '';
+        entryFilterSelect.value = 'all';
+
+        if (!doc) {
+          selectedId = null;
+          currentDoc = null;
+          slugTouched = false;
+          editorHeading.textContent = 'New Company Hub';
+          editorSub.textContent = 'Create a company page with original round-by-round experience articles.';
+          viewsPill.style.display = 'none';
+          hubLiveLink.style.display = 'none';
+          hubDeleteBtn.style.display = 'none';
+          hubSaveBtn.textContent = 'Create Company';
+
+          hubCompany.value = '';
+          hubSlug.value = '';
+          hubTitle.value = '';
+          hubLogoUrl.value = '';
+          hubSummary.value = '';
+          hubKeyword.value = '';
+          hubSeoTitle.value = '';
+          hubCanonical.value = '';
+          hubSeoDesc.value = '';
+          hubOgTitle.value = '';
+          hubOgImage.value = '';
+          hubOgDesc.value = '';
+          entries = [];
+
+          syncLogoPreview();
+          syncSeoPreviews();
+          renderEntries();
+          setDirty(false);
+          renderHubList();
+          return;
+        }
+
+        selectedId = String(doc._id);
+        currentDoc = doc;
+        slugTouched = true;
+        editorHeading.textContent = `Edit: ${doc.company}`;
+        editorSub.textContent = `${Array.isArray(doc.links) ? doc.links.length : 0} entries in this hub`;
+        viewsPill.textContent = `${doc.views || 0} views`;
+        viewsPill.style.display = 'inline-flex';
+        hubLiveLink.href = `/experiences/${encodeURIComponent(doc.slug)}`;
+        hubLiveLink.style.display = 'inline-flex';
+        hubDeleteBtn.style.display = 'inline-flex';
+        hubSaveBtn.textContent = 'Save Changes';
+
+        hubCompany.value = doc.company || '';
+        hubSlug.value = doc.slug || '';
+        hubTitle.value = doc.title || '';
+        hubLogoUrl.value = doc.logoUrl || '';
+        hubSummary.value = doc.summary || '';
+        hubKeyword.value = doc.targetKeyword || '';
+        hubSeoTitle.value = doc.seoTitle || '';
+        hubCanonical.value = doc.seoCanonical || '';
+        hubSeoDesc.value = doc.seoDescription || '';
+        hubOgTitle.value = doc.ogTitle || '';
+        hubOgImage.value = doc.ogImage || '';
+        hubOgDesc.value = doc.ogDescription || '';
+
+        entries = Array.isArray(doc.links)
+          ? doc.links.map((l) => ({
+              _id: l._id || '',
+              title: l.title || '',
+              url: l.url || '',
+              articleSlug: l.articleSlug || '',
+              content: l.content || '',
+              role: l.role || 'SDE / Intern',
+              verdict: ['Selected', 'Rejected', 'Pending'].includes(l.verdict) ? l.verdict : 'Selected',
+              offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(l.offerType) ? l.offerType : 'Off-Campus',
+              batch: l.batch || '2026',
+              source: l.source || 'TechUpdates',
+              seoTitle: l.seoTitle || '',
+              seoDescription: l.seoDescription || '',
+              targetKeyword: l.targetKeyword || '',
+              status: l.status === 'pending' ? 'pending' : 'published'
+            }))
+          : [];
+
+        syncLogoPreview();
+        syncSeoPreviews();
+        renderEntries();
+        setDirty(false);
+        renderHubList();
+      };
+
+      const loadSingleHub = async (id) => {
+        try {
+          editorSub.textContent = 'Loading company hub...';
+          const res = await apiFetch(`/api/experiences/admin/${encodeURIComponent(id)}`);
+          const data = await res.json();
+          if (!res.ok) {
+            showMsg(data.message || 'Failed to load company hub.', true);
+            return;
+          }
+          fillForm(data);
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error loading company.', true);
+        }
+      };
+
+      const loadAll = async (selectIdAfter = null) => {
+        try {
+          const res = await apiFetch('/api/experiences/admin/all');
+          if (!res.ok) throw new Error('Failed to load hubs');
+          allHubs = await res.json();
+          renderHubList();
+
+          if (selectIdAfter) {
+            await loadSingleHub(selectIdAfter);
+          } else if (!selectedId && allHubs.length) {
+            await loadSingleHub(allHubs[0]._id);
+          } else if (!allHubs.length) {
+            fillForm(null);
+          }
+        } catch (err) {
+          if (!err?.authExpired) {
+            hubItemList.innerHTML = '<p class="adm-hint">Failed to load companies.</p>';
+          }
+        }
+      };
+
+      // ---- EVENT BINDINGS ----
+
+      document.getElementById('newHubBtn').addEventListener('click', () => {
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        fillForm(null);
+        hubCompany.focus();
+      });
+
+      hubFilterSelect.addEventListener('change', renderHubList);
+      hubListSearch.addEventListener('input', renderHubList);
+
+      hubItemList.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-hub-id]');
+        if (!card) return;
+        const id = card.dataset.hubId;
+        if (String(id) === String(selectedId)) return;
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        loadSingleHub(id);
+      });
+
+      hubCompany.addEventListener('input', () => {
+        const val = hubCompany.value.trim();
+        if (!selectedId && !slugTouched) {
+          hubSlug.value = val ? `${toSlug(val)}-interview-experiences` : '';
+          hubTitle.value = val ? `${val} Interview Experiences` : '';
+        }
+        syncSeoPreviews();
+        setDirty(true);
+      });
+
+      hubSlug.addEventListener('input', () => {
+        slugTouched = true;
+        syncSeoPreviews();
+        setDirty(true);
+      });
+
+      [hubTitle, hubSummary, hubKeyword, hubSeoTitle, hubCanonical, hubSeoDesc, hubOgTitle, hubOgDesc, hubOgImage].forEach((el) => {
+        el.addEventListener('input', () => {
+          syncSeoPreviews();
+          setDirty(true);
+        });
+      });
+
+      hubLogoUrl.addEventListener('input', () => {
+        syncLogoPreview();
+        setDirty(true);
+      });
+
+      detectLogoBtn.addEventListener('click', async () => {
+        const comp = hubCompany.value.trim();
+        if (!comp) {
+          showMsg('Enter a Company Name first.', true);
+          return;
+        }
+        detectLogoBtn.disabled = true;
+        try {
+          const res = await fetch(`/api/logo/resolve?company=${encodeURIComponent(comp)}`);
+          const data = await res.json();
+          if (data.logoUrl) {
+            hubLogoUrl.value = data.logoUrl;
+            syncLogoPreview();
+            setDirty(true);
+            toast('Logo URL detected');
+          } else {
+            toast('No logo found — paste URL manually');
+          }
+        } catch {
+          toast('Logo lookup failed');
+        } finally {
+          detectLogoBtn.disabled = false;
+        }
+      });
+
+      // TU Bot: Hub Summary
+      document.getElementById('botSummaryBtn').addEventListener('click', () => {
+        openBotPopup({
+          title: 'TU Bot — Hub Summary',
+          subtitle: 'Writes a concise summary for this company experience hub',
+          mode: 'general',
+          context: `Company: ${hubCompany.value}\nEntries: ${entries.length}`,
+          defaultPrompt: 'Write one clean 1–2 sentence overview for this company interview experiences page on TechUpdates (plain text, no year numbers, no quotes).',
+          onApply: (resp) => {
+            if (!resp?.text) return false;
+            hubSummary.value = resp.text.replace(/^["']|["']$/g, '').trim();
+            syncSeoPreviews();
+            setDirty(true);
+            toast('Summary applied');
+            return true;
+          }
+        });
+      });
+
+      // TU Bot: Hub SEO
+      document.getElementById('botHubSeoBtn').addEventListener('click', () => {
+        if (!hubCompany.value.trim()) {
+          showMsg('Enter a Company Name first.', true);
+          hubCompany.focus();
+          return;
+        }
+        openBotPopup({
+          title: 'TU Bot — Hub SEO & OG Tags',
+          subtitle: 'Auto-fills title, meta description, keywords & social preview',
+          mode: 'seo',
+          context: `Company: ${hubCompany.value}\nSlug: ${hubSlug.value}\nCurrent Title: ${hubTitle.value}\nCurrent Summary: ${hubSummary.value}`,
+          defaultPrompt: 'Generate clean, search-friendly SEO and OG tags for this TechUpdates company interview experiences hub (no year numbers).',
+          onApply: (resp) => {
+            const d = resp?.data;
+            if (!d || typeof d !== 'object') {
+              toast('Bot did not return JSON — copy from result box');
+              return false;
+            }
+            if (d.h1) hubTitle.value = String(d.h1).trim();
+            if (d.intro) hubSummary.value = String(d.intro).trim();
+            if (d.seoTitle) hubSeoTitle.value = String(d.seoTitle).trim();
+            if (d.seoDescription) hubSeoDesc.value = String(d.seoDescription).trim();
+            if (d.ogTitle) hubOgTitle.value = String(d.ogTitle).trim();
+            if (d.ogDescription) hubOgDesc.value = String(d.ogDescription).trim();
+            if (d.keywords) hubKeyword.value = String(d.keywords).trim();
+            syncSeoPreviews();
+            setDirty(true);
+            toast('SEO fields applied — click Save Changes');
+            return true;
+          }
+        });
+      });
+
+      // Quick Toolbox: Analyze tags & add
+      document.getElementById('botQuickAnalyzeBtn').addEventListener('click', () => {
+        const refUrl = quickExpUrl.value.trim();
+        openBotPopup({
+          title: 'TU Bot — Analyze Interview Link',
+          subtitle: 'Detects company, role, On-Campus/Off-Campus/Referral, verdict & batch',
+          mode: 'analyze_experience',
+          defaultUrl: refUrl,
+          context: `Current Company: ${hubCompany.value}`,
+          defaultPrompt: 'Analyze this interview experience and return JSON with company, title, role, offerType, verdict, batch, and evidence.',
+          onApply: (resp) => {
+            const d = resp?.data;
+            if (!d || typeof d !== 'object') {
+              toast('Bot did not return JSON — copy manually');
+              return false;
+            }
+            const usedUrl = document.getElementById('tuBotUrl').value.trim() || refUrl;
+            const entryTitle = String(d.title || `${hubCompany.value || d.company || 'Company'} ${d.role || 'SDE'} Interview Experience`).trim();
+            entries.unshift({
+              _id: '',
+              title: entryTitle,
+              url: usedUrl,
+              articleSlug: toSlug(entryTitle),
+              content: '',
+              role: String(d.role || 'SDE / Intern').trim(),
+              verdict: ['Selected', 'Rejected', 'Pending'].includes(d.verdict) ? d.verdict : 'Selected',
+              offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(d.offerType) ? d.offerType : 'Off-Campus',
+              batch: String(d.batch || '2026').trim(),
+              source: 'TechUpdates',
+              seoTitle: '',
+              seoDescription: '',
+              targetKeyword: '',
+              status: 'published'
+            });
+            if (!hubCompany.value.trim() && d.company) {
+              hubCompany.value = String(d.company).trim();
+              if (!slugTouched) {
+                hubSlug.value = `${toSlug(hubCompany.value)}-interview-experiences`;
+                hubTitle.value = `${hubCompany.value} Interview Experiences`;
+              }
+              syncSeoPreviews();
+            }
+            quickExpUrl.value = '';
+            entryPage = 1;
+            openArticles.clear();
+            openArticles.add(0);
+            setDirty(true);
+            renderEntries();
+            toast('Entry added — write or rewrite article before saving');
+            return true;
+          }
+        });
+      });
+
+      // Quick Toolbox: Rewrite link into original article & add
+      document.getElementById('botQuickRewriteBtn').addEventListener('click', () => {
+        const refUrl = quickExpUrl.value.trim();
+        openBotPopup({
+          title: 'TU Bot — Rewrite into Original Article',
+          subtitle: 'Produces clean round-by-round Markdown with zero outbound source links',
+          mode: 'rewrite_experience',
+          defaultUrl: refUrl,
+          context: `Company: ${hubCompany.value || 'Company'}`,
+          defaultPrompt: 'Rewrite this interview experience in original, structured English for TechUpdates (Overview, Hiring Rounds, Topics & Questions Asked, Key Takeaways). Do not include any link back to the original website.',
+          onApply: (resp) => {
+            if (!resp?.text) return false;
+            const usedUrl = document.getElementById('tuBotUrl').value.trim() || refUrl;
+            const fetchedTitle = resp.fetchedMeta?.h1 || resp.fetchedMeta?.pageTitle || '';
+            const cleanTitle = fetchedTitle
+              ? fetchedTitle.replace(/\s*[|\-–]\s*(geeksforgeeks|medium|leetcode|linkedin).*$/i, '').trim()
+              : `${hubCompany.value || 'Company'} Interview Experience`;
+            entries.unshift({
+              _id: '',
+              title: cleanTitle,
+              url: usedUrl,
+              articleSlug: toSlug(cleanTitle),
+              content: resp.text.trim(),
+              role: 'SDE / Intern',
+              verdict: 'Selected',
+              offerType: 'Off-Campus',
+              batch: '2026',
+              source: 'TechUpdates',
+              seoTitle: '',
+              seoDescription: '',
+              targetKeyword: '',
+              status: 'published'
+            });
+            quickExpUrl.value = '';
+            entryPage = 1;
+            openArticles.clear();
+            openArticles.add(0);
+            setDirty(true);
+            renderEntries();
+            toast('Original article added — review & Save Changes');
+            return true;
+          }
+        });
+      });
+
+      document.getElementById('addBlankEntryBtn').addEventListener('click', () => {
+        entrySearchInput.value = '';
+        entryFilterSelect.value = 'all';
+        entries.unshift({
+          _id: '',
+          title: '',
+          url: '',
+          articleSlug: '',
+          content: '',
+          role: 'SDE Intern',
+          verdict: 'Selected',
+          offerType: 'Off-Campus',
+          batch: '2026',
+          source: 'TechUpdates',
+          seoTitle: '',
+          seoDescription: '',
+          targetKeyword: '',
+          status: 'published'
+        });
+        entryPage = 1;
+        openArticles.clear();
+        openArticles.add(0);
+        setDirty(true);
+        renderEntries();
+        entriesList.querySelector('[data-field="title"]')?.focus();
+      });
+
+      entrySearchInput.addEventListener('input', () => {
+        entryPage = 1;
+        renderEntries();
+      });
+
+      entryFilterSelect.addEventListener('change', () => {
+        entryPage = 1;
+        renderEntries();
+      });
+
+      entryPagination.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-entry-page]');
+        if (!btn || btn.disabled) return;
+        entryPage = Number(btn.dataset.entryPage) || 1;
+        renderEntries();
+      });
+
+      // Inline field updates
+      entriesList.addEventListener('input', (e) => {
+        const row = e.target.closest('[data-entry-idx]');
+        if (!row) return;
+        const idx = Number(row.dataset.entryIdx);
+        const item = entries[idx];
+        const field = e.target.dataset.field;
+        if (!item || !field) return;
+
+        item[field] = e.target.value;
+        if (field === 'content') {
+          const prevBox = row.querySelector(`[data-art-preview="${idx}"]`);
+          if (prevBox) {
+            prevBox.innerHTML = item.content.trim()
+              ? formatRichText(item.content)
+              : '<p class="adm-hint" style="margin:0;">No article text yet — click TU Bot Rewrite or type structured Markdown.</p>';
+          }
+          updateBadges();
+        }
+        setDirty(true);
+      });
+
+      entriesList.addEventListener('change', (e) => {
+        const row = e.target.closest('[data-entry-idx]');
+        if (!row) return;
+        const idx = Number(row.dataset.entryIdx);
+        const item = entries[idx];
+        const field = e.target.dataset.field;
+        if (!item || !field) return;
+
+        item[field] = e.target.value;
+        if (field === 'verdict') e.target.setAttribute('data-verdict', item.verdict);
+        if (field === 'status') {
+          updateBadges();
+          renderEntries();
+        }
+        setDirty(true);
+      });
+
+      entriesList.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-entry-idx]');
+        if (!row) return;
+        const idx = Number(row.dataset.entryIdx);
+        const item = entries[idx];
+        if (!item) return;
+
+        if (e.target.closest('.js-entry-bot')) {
+          openBotPopup({
+            title: `TU Bot — Entry #${idx + 1}`,
+            subtitle: 'Analyze tags (role/campus/verdict/batch) OR switch to Rewrite Experience Article',
+            mode: 'analyze_experience',
+            defaultUrl: item.url || '',
+            context: `Company: ${hubCompany.value}\nCurrent Title: ${item.title}\nCurrent Role: ${item.role}\nCurrent Offer: ${item.offerType}\nCurrent Verdict: ${item.verdict}`,
+            defaultPrompt: 'Analyze this interview experience and return JSON with company, title, role, offerType, verdict, batch, and evidence.',
+            onApply: (resp) => {
+              if (resp?.data && typeof resp.data === 'object') {
+                const d = resp.data;
+                if (d.title) item.title = String(d.title).trim();
+                if (d.role) item.role = String(d.role).trim();
+                if (['Selected', 'Rejected', 'Pending'].includes(d.verdict)) item.verdict = d.verdict;
+                if (['Off-Campus', 'On-Campus', 'Referral'].includes(d.offerType)) item.offerType = d.offerType;
+                if (d.batch) item.batch = String(d.batch).trim();
+                const usedUrl = document.getElementById('tuBotUrl').value.trim();
+                if (usedUrl) item.url = usedUrl;
+                setDirty(true);
+                renderEntries();
+                toast('Entry tags updated');
+                return true;
+              }
+              if (resp?.text) {
+                item.content = resp.text.trim();
+                item.source = 'TechUpdates';
+                openArticles.add(idx);
+                setDirty(true);
+                renderEntries();
+                toast('Article saved to entry');
+                return true;
+              }
+              return false;
+            }
+          });
+          return;
+        }
+
+        if (e.target.closest('.js-insert-code')) {
+          const ta = row.querySelector('[data-field="content"]');
+          if (!ta) return;
+          const fence = '```';
+          const snippet = '\n' + fence + 'cpp\n// Paste your code here\n' + fence + '\n';
+          const pos = ta.selectionStart ?? ta.value.length;
+          ta.value = ta.value.slice(0, pos) + snippet + ta.value.slice(pos);
+          item.content = ta.value;
+          const prevBox = row.querySelector(`[data-art-preview="${idx}"]`);
+          if (prevBox) prevBox.innerHTML = formatRichText(item.content);
+          updateBadges();
+          setDirty(true);
+          ta.focus();
+          return;
+        }
+
+        if (e.target.closest('.js-explain-code')) {
+          openBotPopup({
+            title: `TU Bot — Explain Code (#${idx + 1})`,
+            subtitle: 'Paste your solution code — outputs easy explanation + dark code block',
+            mode: 'explain_code',
+            defaultPrompt: 'Analyse this code and write the explanation in easy way with edge cases and time/space complexity.',
+            onApply: (resp) => {
+              if (!resp?.text) return false;
+              item.content = item.content.trim()
+                ? `${item.content.trim()}\n\n${resp.text.trim()}`
+                : resp.text.trim();
+              openArticles.add(idx);
+              setDirty(true);
+              renderEntries();
+              toast('Code explanation added');
+              return true;
+            }
+          });
+          return;
+        }
+
+        if (e.target.closest('.js-rewrite-art')) {
+          openBotPopup({
+            title: `TU Bot — Rewrite Entry #${idx + 1}`,
+            subtitle: 'Converts the reference link or pasted write-up into an original on-platform article',
+            mode: 'rewrite_experience',
+            defaultUrl: item.url || '',
+            context: `Company: ${hubCompany.value}\nRole: ${item.role}\nTitle: ${item.title}`,
+            defaultPrompt: 'Rewrite this interview experience in original, structured Markdown for TechUpdates (Overview, Hiring Rounds, Topics & Questions Asked, Key Takeaways). Do not include any link back to the original site.',
+            onApply: (resp) => {
+              if (!resp?.text) return false;
+              const usedUrl = document.getElementById('tuBotUrl').value.trim();
+              if (usedUrl) item.url = usedUrl;
+              item.content = resp.text.trim();
+              item.source = 'TechUpdates';
+              openArticles.add(idx);
+              setDirty(true);
+              renderEntries();
+              toast('Original article applied — review & save');
+              return true;
+            }
+          });
+          return;
+        }
+
+        if (e.target.closest('.js-entry-seo')) {
+          openBotPopup({
+            title: `TU Bot — Article SEO (#${idx + 1})`,
+            subtitle: 'Auto-fills SEO title, description & keyword for this experience',
+            mode: 'seo',
+            context: `Company: ${hubCompany.value}\nTitle: ${item.title}\nRole: ${item.role}\nOffer: ${item.offerType}\nVerdict: ${item.verdict}`,
+            defaultPrompt: 'Generate clean SEO title, meta description, and keywords for this interview experience article (no year numbers).',
+            onApply: (resp) => {
+              const d = resp?.data;
+              if (!d || typeof d !== 'object') {
+                toast('Bot did not return JSON');
+                return false;
+              }
+              if (d.seoTitle) item.seoTitle = String(d.seoTitle).trim();
+              if (d.seoDescription) item.seoDescription = String(d.seoDescription).trim();
+              if (d.keywords) item.targetKeyword = String(d.keywords).trim();
+              if (!item.articleSlug && item.title) item.articleSlug = toSlug(item.title);
+              setDirty(true);
+              renderEntries();
+              toast('Article SEO applied');
+              return true;
+            }
+          });
+          return;
+        }
+
+        const actBtn = e.target.closest('[data-act]');
+        if (!actBtn) return;
+        const act = actBtn.dataset.act;
+
+        if (act === 'toggle') {
+          if (openArticles.has(idx)) openArticles.delete(idx);
+          else openArticles.add(idx);
+          renderEntries();
+        } else if (act === 'approve') {
+          item.status = 'published';
+          setDirty(true);
+          renderEntries();
+          toast('Marked Published — click Save Changes');
+        } else if (act === 'up' && idx > 0) {
+          const [moved] = entries.splice(idx, 1);
+          entries.splice(idx - 1, 0, moved);
+          openArticles.clear();
+          setDirty(true);
+          renderEntries();
+        } else if (act === 'down' && idx < entries.length - 1) {
+          const [moved] = entries.splice(idx, 1);
+          entries.splice(idx + 1, 0, moved);
+          openArticles.clear();
+          setDirty(true);
+          renderEntries();
+        } else if (act === 'del') {
+          entries.splice(idx, 1);
+          openArticles.clear();
+          setDirty(true);
+          renderEntries();
+        }
+      });
+
+      hubResetBtn.addEventListener('click', () => {
+        if (currentDoc) fillForm(currentDoc);
+        else fillForm(null);
+      });
+
+      expForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showMsg('');
+
+        const payload = {
+          company: hubCompany.value.trim(),
+          slug: toSlug(hubSlug.value || `${hubCompany.value}-interview-experiences`),
+          title: hubTitle.value.trim(),
+          logoUrl: hubLogoUrl.value.trim(),
+          summary: hubSummary.value.trim(),
+          targetKeyword: hubKeyword.value.trim(),
+          seoTitle: hubSeoTitle.value.trim(),
+          seoCanonical: hubCanonical.value.trim(),
+          seoDescription: hubSeoDesc.value.trim(),
+          ogTitle: hubOgTitle.value.trim(),
+          ogImage: hubOgImage.value.trim(),
+          ogDescription: hubOgDesc.value.trim(),
+          links: entries.filter((x) => String(x.title || '').trim() || String(x.content || '').trim())
+        };
+
+        if (!payload.company || !payload.slug || !payload.title) {
+          showMsg('Company Name, Slug, and Hub Title are required.', true);
+          return;
+        }
+
+        const isEdit = Boolean(selectedId);
+        hubSaveBtn.disabled = true;
+        hubSaveBtn.textContent = isEdit ? 'Saving...' : 'Creating...';
+
+        try {
+          const res = await apiFetch(
+            isEdit ? `/api/experiences/${encodeURIComponent(selectedId)}` : '/api/experiences',
+            {
+              method: isEdit ? 'PUT' : 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            }
+          );
+          const data = await res.json();
+          if (!res.ok) {
+            showMsg(data.message || 'Save failed.', true);
+            return;
+          }
+
+          await loadAll(data._id);
+          showMsg(`${isEdit ? 'Company hub saved' : 'Company hub created'} (${payload.links.length} entries).`);
+          toast(isEdit ? 'Saved' : 'Created');
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error while saving.', true);
+        } finally {
+          hubSaveBtn.disabled = false;
+          hubSaveBtn.textContent = selectedId ? 'Save Changes' : 'Create Company';
+        }
+      });
+
+      hubDeleteBtn.addEventListener('click', async () => {
+        if (!selectedId || !currentDoc) return;
+        if (!window.confirm(`Delete "${currentDoc.company}" and all its interview experiences permanently?`)) return;
+
+        hubDeleteBtn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/experiences/${encodeURIComponent(selectedId)}`, { method: 'DELETE' });
+          const data = await res.json();
+          if (!res.ok) {
+            showMsg(data.message || 'Delete failed.', true);
+            return;
+          }
+          selectedId = null;
+          currentDoc = null;
+          setDirty(false);
+          await loadAll(null);
+          toast('Company hub deleted');
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error while deleting.', true);
+        } finally {
+          hubDeleteBtn.disabled = false;
+        }
+      });
+
+      bindLockForm(() => loadAll(null));
+    })();
+  </script>
+</body>
+</html>

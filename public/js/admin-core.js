@@ -14,7 +14,7 @@
       items: [
         { key: 'categories', label: 'Categories & SEO', href: '/admin-categories.html', ready: true },
         { key: 'prep', label: 'Prep Hub & DSA', href: '/admin-prep.html', ready: true },
-        { key: 'experiences', label: 'Experiences', href: '/admin-experiences.html', ready: false, badge: 'Soon' },
+        { key: 'experiences', label: 'Experiences', href: '/admin-experiences.html', ready: true },
         { key: 'oa', label: 'OA Questions', href: '/admin-oa.html', ready: false, badge: 'Soon' },
         { key: 'jobs', label: 'Jobs', href: '/admin-jobs.html', ready: false, badge: 'Soon' },
         { key: 'blog', label: 'Blog', href: '/admin-blog.html', ready: false, badge: 'Soon' }
@@ -157,26 +157,33 @@
     const lines = safe.split(/\r?\n/);
     const out = [];
     let inUl = false;
-    const closeUl = () => {
+    let inOl = false;
+    const closeLists = () => {
       if (inUl) { out.push('</ul>'); inUl = false; }
+      if (inOl) { out.push('</ol>'); inOl = false; }
     };
 
     for (const raw of lines) {
       const line = raw.trim();
-      if (!line) { closeUl(); continue; }
-      if (/^__(?:TUCODE|TUIMG)_\d+__$/.test(line)) { closeUl(); out.push(line); }
-      else if (/^#{1,2}\s+/.test(line)) { closeUl(); out.push(`<h2>${inline(line.replace(/^#{1,2}\s+/, ''))}</h2>`); }
-      else if (/^###\s+/.test(line)) { closeUl(); out.push(`<h3>${inline(line.slice(4))}</h3>`); }
-      else if (/^####\s+/.test(line)) { closeUl(); out.push(`<h4>${inline(line.slice(5))}</h4>`); }
+      if (!line) { closeLists(); continue; }
+      if (/^__(?:TUCODE|TUIMG)_\d+__$/.test(line)) { closeLists(); out.push(line); }
+      else if (/^#{1,2}\s+/.test(line)) { closeLists(); out.push(`<h2>${inline(line.replace(/^#{1,2}\s+/, ''))}</h2>`); }
+      else if (/^###\s+/.test(line)) { closeLists(); out.push(`<h3>${inline(line.slice(4))}</h3>`); }
+      else if (/^####\s+/.test(line)) { closeLists(); out.push(`<h4>${inline(line.slice(5))}</h4>`); }
       else if (/^[-*•]\s+/.test(line)) {
+        if (inOl) { out.push('</ol>'); inOl = false; }
         if (!inUl) { out.push('<ul>'); inUl = true; }
         out.push(`<li>${inline(line.replace(/^[-*•]\s+/, ''))}</li>`);
+      } else if (/^\d+\.\s+/.test(line)) {
+        if (inUl) { out.push('</ul>'); inUl = false; }
+        if (!inOl) { out.push('<ol>'); inOl = true; }
+        out.push(`<li>${inline(line.replace(/^\d+\.\s+/, ''))}</li>`);
       } else {
-        closeUl();
+        closeLists();
         out.push(`<p>${inline(line)}</p>`);
       }
     }
-    closeUl();
+    closeLists();
 
     return out
       .join('\n')

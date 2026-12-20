@@ -1291,3 +1291,71 @@
   .adm-prob-meta-row { grid-template-columns: 1fr; }
   .adm-prob-toolbar .adm-select-pill { width: 100%; }
 }
+/* ---- STEP 4: INTERVIEW EXPERIENCES EDITOR ---- */
+
+.adm-exp-meta-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) 116px 124px 86px 116px;
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.adm-exp-src-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+  min-width: 0;
+}
+
+.adm-verdict-select {
+  font-weight: 700;
+  border-radius: 9px;
+}
+
+.adm-verdict-select[data-verdict="Selected"] {
+  background-color: var(--adm-green-bg);
+  border-color: var(--adm-green-border);
+  color: var(--adm-green-text);
+}
+
+.adm-verdict-select[data-verdict="Rejected"] {
+  background-color: var(--adm-red-bg);
+  border-color: var(--adm-red-border);
+  color: var(--adm-red-text);
+}
+
+.adm-verdict-select[data-verdict="Pending"] {
+  background-color: var(--adm-amber-bg);
+  border-color: var(--adm-amber-border);
+  color: var(--adm-amber-text);
+}
+
+.adm-exp-article-box {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+  animation: admFadeIn 0.18s ease both;
+}
+
+.adm-exp-seo-panel {
+  margin-top: 12px;
+  padding: 13px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-soft);
+}
+
+@media (max-width: 1180px) {
+  .adm-exp-meta-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 680px) {
+  .adm-exp-meta-grid,
+  .adm-exp-src-row {
+    grid-template-columns: 1fr;
+  }
+}
