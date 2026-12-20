@@ -7,6 +7,11 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
+  const safeInitial = (name) => {
+    const ch = String(name || 'E').trim().charAt(0).toUpperCase();
+    return /^[A-Z0-9]$/.test(ch) ? ch : 'E';
+  };
+
   const ARROW_RIGHT_SVG = `<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
   const ARROW_UP_RIGHT_SVG = `<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>`;
 
@@ -21,16 +26,23 @@
     let companies = (window.__EXP_INITIAL_DATA__ && window.__EXP_INITIAL_DATA__.items) || [];
     let selectedSlug = null;
     let mobileSheetOpen = false;
+    let pushedSheetHistory = false;
 
     const setMobileSheetState = (open) => {
       mobileSheetOpen = Boolean(open && isMobileView());
       detailPane.classList.toggle('mobile-sheet-open', mobileSheetOpen);
       document.body.classList.toggle('job-sheet-open', mobileSheetOpen);
+      if (!mobileSheetOpen) {
+        pushedSheetHistory = false;
+      }
     };
 
     const closeMobileSheet = (updateUrl = true) => {
+      const shouldPop = updateUrl && pushedSheetHistory && window.location.hash.startsWith('#exp-');
       setMobileSheetState(false);
-      if (updateUrl && window.location.hash.startsWith('#exp-')) {
+      if (shouldPop) {
+        history.back();
+      } else if (updateUrl && window.location.hash.startsWith('#exp-')) {
         history.replaceState(null, '', window.location.pathname + window.location.search);
       }
     };
@@ -47,15 +59,23 @@
       const fullShareUrl = `${window.location.origin}${pageUrl}`;
       const encodedCompany = encodeURIComponent(doc.company || '');
 
+      const counts = {
+        all: links.length,
+        Selected: links.filter((l) => l.verdict === 'Selected').length,
+        Rejected: links.filter((l) => l.verdict === 'Rejected').length,
+        Pending: links.filter((l) => l.verdict === 'Pending').length
+      };
+
       const gfgHubUrl = `https://www.geeksforgeeks.org/interview-experiences/?search=${encodedCompany}`;
       const lcSearchUrl = `https://leetcode.com/discuss/interview-experience?currentPage=1&orderBy=hot&query=${encodedCompany}`;
       const googleSiteUrl = `https://www.google.com/search?q=${encodeURIComponent(
         `"${doc.company}" interview experience site:geeksforgeeks.org OR site:leetcode.com/discuss`
       )}`;
 
+      const initial = safeInitial(doc.company);
       const logoHtml = doc.logoUrl
-        ? `<img src="${esc(doc.logoUrl)}" alt="${esc(doc.company)}" onerror="this.parentElement.innerHTML='<span class=\\'jcard-logo-fallback\\'>${esc((doc.company || 'E').charAt(0).toUpperCase())}</span>'" />`
-        : `<span class="jcard-logo-fallback">${esc((doc.company || 'E').charAt(0).toUpperCase())}</span>`;
+        ? `<img src="${esc(doc.logoUrl)}" alt="${esc(doc.company)}" onerror="this.parentElement.innerHTML='<span class=\\'jcard-logo-fallback\\'>${initial}</span>'" />`
+        : `<span class="jcard-logo-fallback">${initial}</span>`;
 
       let activeVerdict = 'all';
 
@@ -102,24 +122,33 @@
 
           <div class="exp-archive-strip">
             <span class="exp-archive-label">Live Archives:</span>
-            <a href="${gfgHubUrl}" target="_blank" rel="noopener noreferrer" class="exp-archive-pill"><span>GeeksforGeeks</span>${ARROW_UP_RIGHT_SVG}</a>
-            <a href="${lcSearchUrl}" target="_blank" rel="noopener noreferrer" class="exp-archive-pill"><span>LeetCode Discuss</span>${ARROW_UP_RIGHT_SVG}</a>
-            <a href="${googleSiteUrl}" target="_blank" rel="noopener noreferrer" class="exp-archive-pill"><span>All Write-ups</span>${ARROW_UP_RIGHT_SVG}</a>
+            <a href="${gfgHubUrl}" target="_blank" rel="nofollow noopener noreferrer" class="exp-archive-pill"><span>GeeksforGeeks</span>${ARROW_UP_RIGHT_SVG}</a>
+            <a href="${lcSearchUrl}" target="_blank" rel="nofollow noopener noreferrer" class="exp-archive-pill"><span>LeetCode Discuss</span>${ARROW_UP_RIGHT_SVG}</a>
+            <a href="${googleSiteUrl}" target="_blank" rel="nofollow noopener noreferrer" class="exp-archive-pill"><span>All Write-ups</span>${ARROW_UP_RIGHT_SVG}</a>
           </div>
 
           <div class="hub-q-toolbar">
             <input type="text" id="expPaneSearch" class="hub-q-search" placeholder="Search role (SDE Intern, SDE-1), source (GFG, Medium), or title..." autocomplete="off" />
             <div class="hub-pill-row" id="expPaneVerdictPills">
-              <button type="button" class="hub-filter-pill active" data-verdict="all">All (${links.length})</button>
-              <button type="button" class="hub-filter-pill" data-verdict="Selected">Selected</button>
-              <button type="button" class="hub-filter-pill" data-verdict="Rejected">Rejected</button>
-              <button type="button" class="hub-filter-pill" data-verdict="Pending">Pending</button>
+              <button type="button" class="hub-filter-pill active" data-verdict="all">All (${counts.all})</button>
+              <button type="button" class="hub-filter-pill" data-verdict="Selected">Selected (${counts.Selected})</button>
+              <button type="button" class="hub-filter-pill" data-verdict="Rejected">Rejected (${counts.Rejected})</button>
+              <button type="button" class="hub-filter-pill" data-verdict="Pending">Pending (${counts.Pending})</button>
             </div>
           </div>
 
           <div id="expPaneList" class="hub-q-list"></div>
         </div>
+
+        <div class="pane-footer">
+          <a href="/prep?category=company-dsa" class="btn-card-ghost pane-footer-secondary">Practice DSA</a>
+          <a href="${pageUrl}" class="btn-card-apply pane-footer-apply"><span>Full Page</span>${ARROW_RIGHT_SVG}</a>
+        </div>
       `;
+
+      detailPane.scrollTop = 0;
+      const scrollBody = detailPane.querySelector('.pane-scroll-body');
+      if (scrollBody) scrollBody.scrollTop = 0;
 
       const listEl = document.getElementById('expPaneList');
       const searchEl = document.getElementById('expPaneSearch');
@@ -147,20 +176,21 @@
             const fallbackSearch = `https://www.google.com/search?q=${encodeURIComponent(
               `${l.title} ${l.source || ''}`
             )}`;
+            const verdictClass = esc((l.verdict || 'selected').toLowerCase());
             return `
               <div class="hub-q-row">
                 <div style="flex:1; min-width:190px;">
-                  <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" class="hub-q-title">${esc(l.title)}</a>
+                  <a href="${esc(l.url)}" target="_blank" rel="nofollow noopener noreferrer" class="hub-q-title">${esc(l.title)}</a>
                   <div class="hub-q-badges">
                     <span class="hub-q-tag src">${esc(l.source || 'External')}</span>
-                    <span class="hub-q-tag ${(l.verdict || 'selected').toLowerCase()}">${esc(l.verdict || 'Selected')}</span>
+                    <span class="hub-q-tag ${verdictClass}">${esc(l.verdict || 'Selected')}</span>
                     <span class="hub-q-tag">${esc(l.role || 'SDE')}</span>
                     <span class="hub-q-tag">${esc(l.offerType || 'Off-Campus')}</span>
                   </div>
                 </div>
                 <div class="exp-row-actions">
-                  <a href="${esc(fallbackSearch)}" target="_blank" rel="noopener noreferrer" class="btn-card-ghost" style="padding:6px 12px; font-size:0.78rem;"><span>Search</span>${ARROW_UP_RIGHT_SVG}</a>
-                  <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" class="btn-read-blue"><span>Read</span>${ARROW_UP_RIGHT_SVG}</a>
+                  <a href="${esc(fallbackSearch)}" target="_blank" rel="nofollow noopener noreferrer" class="btn-card-ghost"><span>Search</span>${ARROW_UP_RIGHT_SVG}</a>
+                  <a href="${esc(l.url)}" target="_blank" rel="nofollow noopener noreferrer" class="btn-card-apply"><span>Read</span>${ARROW_UP_RIGHT_SVG}</a>
                 </div>
               </div>`;
           })
@@ -170,7 +200,9 @@
       document.getElementById('expCloseSheetBtn')?.addEventListener('click', () => closeMobileSheet(true));
       detailPane.querySelectorAll('[data-copy-share="1"]').forEach((btn) => {
         btn.addEventListener('click', () => {
-          navigator.clipboard.writeText(fullShareUrl).catch(() => {});
+          if (navigator.clipboard?.writeText) {
+            navigator.clipboard.writeText(fullShareUrl).catch(() => {});
+          }
           btn.classList.add('copied');
           setTimeout(() => btn.classList.remove('copied'), 1200);
         });
@@ -202,6 +234,7 @@
         const nextHash = `#exp-${selectedSlug}`;
         if (window.location.hash !== nextHash) {
           history.pushState({ expSlug: selectedSlug }, '', nextHash);
+          pushedSheetHistory = isMobileView() && openSheetOnMobile;
         }
       }
 
@@ -241,9 +274,10 @@
           const count = c.experienceCount ?? (Array.isArray(c.links) ? c.links.length : 0);
           const isSelected = c.slug === selectedSlug;
           const delayMs = Math.min(idx * 18, 180);
+          const initial = safeInitial(c.company);
           const logoHtml = c.logoUrl
-            ? `<img src="${esc(c.logoUrl)}" alt="${esc(c.company)}" loading="lazy" onerror="this.parentElement.innerHTML='<span class=\\'jcard-logo-fallback\\'>${esc((c.company || 'E').charAt(0).toUpperCase())}</span>'" />`
-            : `<span class="jcard-logo-fallback">${esc((c.company || 'E').charAt(0).toUpperCase())}</span>`;
+            ? `<img src="${esc(c.logoUrl)}" alt="${esc(c.company)}" loading="lazy" onerror="this.parentElement.innerHTML='<span class=\\'jcard-logo-fallback\\'>${initial}</span>'" />`
+            : `<span class="jcard-logo-fallback">${initial}</span>`;
 
           return `
             <article class="job-card-compact ${isSelected ? 'is-selected' : ''}" data-exp-slug="${esc(c.slug)}" style="animation-delay:${delayMs}ms;">
@@ -283,6 +317,12 @@
         selectCompany(decodeURIComponent(match[1]), { openSheetOnMobile: true, pushHash: false });
       } else if (mobileSheetOpen) {
         setMobileSheetState(false);
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mobileSheetOpen) {
+        closeMobileSheet(true);
       }
     });
 
@@ -329,6 +369,8 @@
     const doc = window.__EXP_DETAIL__;
     const links = Array.isArray(doc.links) ? doc.links : [];
     const encodedCompany = encodeURIComponent(doc.company || '');
+    const breadcrumbEl = document.getElementById('expBreadcrumbCurrent');
+    if (breadcrumbEl) breadcrumbEl.textContent = doc.company || 'Company';
 
     const gfgHubUrl = `https://www.geeksforgeeks.org/interview-experiences/?search=${encodedCompany}`;
     const lcSearchUrl = `https://leetcode.com/discuss/interview-experience?currentPage=1&orderBy=hot&query=${encodedCompany}`;
@@ -336,33 +378,41 @@
       `"${doc.company}" interview experience site:geeksforgeeks.org OR site:leetcode.com/discuss`
     )}`;
 
+    const initial = safeInitial(doc.company);
+    const logoMarkup = doc.logoUrl
+      ? `<img src="${esc(doc.logoUrl)}" alt="${esc(doc.company)}" class="exp-sheet-logo" onerror="this.outerHTML='<span class=\\'exp-sheet-logo-fallback\\'>${initial}</span>'" />`
+      : `<span class="exp-sheet-logo-fallback">${initial}</span>`;
+
     detailBox.innerHTML = `
-      <div class="sheet-header">
-        ${doc.logoUrl ? `<img src="${esc(doc.logoUrl)}" alt="${esc(doc.company)}" class="sheet-logo" />` : ''}
-        <div>
-          <h1 style="font-size:1.55rem; margin:0 0 4px; color:var(--dark);">${esc(doc.title)}</h1>
-          <p style="margin:0; color:var(--muted); font-size:0.92rem;">${esc(doc.summary || '')} &bull; <strong>${links.length} Curated Topics</strong></p>
+      <div class="exp-sheet-header">
+        <div class="exp-sheet-identity">
+          ${logoMarkup}
+          <div>
+            <h1 style="font-size:1.5rem; margin:0 0 4px; color:var(--dark);">${esc(doc.title || `${doc.company} Interview Experiences`)}</h1>
+            <p style="margin:0; color:var(--muted); font-size:0.9rem;">${esc(doc.summary || '')} &bull; <strong>${links.length} Curated Topics</strong></p>
+          </div>
         </div>
+        <a href="/experiences" class="btn-card-ghost" style="text-decoration:none;">&larr; All Companies</a>
       </div>
 
-      <div class="archive-bar">
-        <span style="font-size:0.85rem; font-weight:700; color:var(--dark);">Verified Live Archives:</span>
-        <a href="${gfgHubUrl}" target="_blank" rel="noopener noreferrer" class="btn-read inline-arrow-link" style="font-size:0.82rem; padding:6px 12px; color:#ffffff;"><span>GeeksforGeeks (${esc(doc.company)})</span>${ARROW_UP_RIGHT_SVG}</a>
-        <a href="${lcSearchUrl}" target="_blank" rel="noopener noreferrer" class="btn-read inline-arrow-link" style="font-size:0.82rem; padding:6px 12px; color:#ffffff;"><span>LeetCode Discuss (${esc(doc.company)})</span>${ARROW_UP_RIGHT_SVG}</a>
-        <a href="${googleSiteUrl}" target="_blank" rel="noopener noreferrer" class="btn-read inline-arrow-link" style="font-size:0.82rem; padding:6px 12px; color:#ffffff;"><span>All Verified Write-ups</span>${ARROW_UP_RIGHT_SVG}</a>
+      <div class="exp-archive-bar">
+        <span class="exp-archive-label">Live Archives:</span>
+        <a href="${gfgHubUrl}" target="_blank" rel="nofollow noopener noreferrer" class="exp-archive-pill"><span>GeeksforGeeks (${esc(doc.company)})</span>${ARROW_UP_RIGHT_SVG}</a>
+        <a href="${lcSearchUrl}" target="_blank" rel="nofollow noopener noreferrer" class="exp-archive-pill"><span>LeetCode Discuss (${esc(doc.company)})</span>${ARROW_UP_RIGHT_SVG}</a>
+        <a href="${googleSiteUrl}" target="_blank" rel="nofollow noopener noreferrer" class="exp-archive-pill"><span>All Write-ups</span>${ARROW_UP_RIGHT_SVG}</a>
       </div>
 
-      <div class="filter-row">
+      <div class="exp-filter-row">
         <input type="text" id="expInnerSearch" placeholder="Search role (e.g., SDE Intern, SDE-1), source (GFG, Medium), or title..." />
         <select id="expInnerVerdict">
-          <option value="all">All Verdicts</option>
+          <option value="all">All Verdicts (${links.length})</option>
           <option value="Selected">Selected</option>
           <option value="Rejected">Rejected</option>
           <option value="Pending">Pending</option>
         </select>
       </div>
 
-      <div id="expLinksList"></div>
+      <div id="expLinksList" class="exp-detail-list"></div>
     `;
 
     const renderLinks = () => {
@@ -374,7 +424,8 @@
           !q ||
           (l.title || '').toLowerCase().includes(q) ||
           (l.role || '').toLowerCase().includes(q) ||
-          (l.source || '').toLowerCase().includes(q);
+          (l.source || '').toLowerCase().includes(q) ||
+          (l.offerType || '').toLowerCase().includes(q);
         return matchV && matchQ;
       });
 
@@ -389,22 +440,23 @@
           const fallbackSearch = `https://www.google.com/search?q=${encodeURIComponent(
             `${l.title} ${l.source || ''}`
           )}`;
+          const verdictClass = esc((l.verdict || 'selected').toLowerCase());
           return `
             <div class="q-row">
-              <div>
-                <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" style="font-size:1.02rem; font-weight:700; color:var(--dark); text-decoration:none;">
+              <div style="flex:1; min-width:200px;">
+                <a href="${esc(l.url)}" target="_blank" rel="nofollow noopener noreferrer" class="q-row-title">
                   ${esc(l.title)}
                 </a>
                 <div class="q-badges">
                   <span class="q-tag src">${esc(l.source || 'External')}</span>
-                  <span class="q-tag ${(l.verdict || 'selected').toLowerCase()}">${esc(l.verdict || 'Selected')}</span>
+                  <span class="q-tag ${verdictClass}">${esc(l.verdict || 'Selected')}</span>
                   <span class="q-tag">${esc(l.role || 'SDE')}</span>
                   <span class="q-tag">${esc(l.offerType || 'Off-Campus')}</span>
                 </div>
               </div>
-              <div style="display:flex; gap:8px; flex-wrap:wrap;">
-                <a href="${esc(fallbackSearch)}" target="_blank" rel="noopener noreferrer" class="btn-card-ghost"><span>Find Exact Post</span>${ARROW_UP_RIGHT_SVG}</a>
-                <a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer" class="btn-read inline-arrow-link" style="color:#ffffff;"><span>Direct Link</span>${ARROW_UP_RIGHT_SVG}</a>
+              <div class="exp-row-actions">
+                <a href="${esc(fallbackSearch)}" target="_blank" rel="nofollow noopener noreferrer" class="btn-card-ghost"><span>Search</span>${ARROW_UP_RIGHT_SVG}</a>
+                <a href="${esc(l.url)}" target="_blank" rel="nofollow noopener noreferrer" class="btn-card-apply"><span>Direct Link</span>${ARROW_UP_RIGHT_SVG}</a>
               </div>
             </div>`;
         })
