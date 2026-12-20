@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prep Hub &amp; DSA | TU Admin</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="/images/logo2.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/admin.css?v=4" />
+  <script src="/js/theme.js?v=2"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a href="/" class="brand"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <div class="nav-links">
+          <a href="/">Jobs</a>
+          <a href="/prep">Prep Hub</a>
+          <a href="/oa">OA Questions</a>
+          <a href="/experiences">Experiences</a>
+          <a href="/admin" class="active">Admin</a>
+        </div>
+      </div>
+      <div class="nav-right">
+        <button type="button" id="lockAdminBtn" class="adm-btn-ghost" style="display:none; height:34px; padding:0 13px; font-size:0.8rem;">Lock</button>
+        <div class="tu-menu-wrap">
+          <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="4" y1="7" x2="20" y2="7"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="17" x2="20" y2="17"/>
+            </svg>
+          </button>
+          <div id="tuMenuPopover" class="tu-menu-popover">
+            <a href="/admin">Overview</a>
+            <a href="/admin-categories.html">Categories &amp; SEO</a>
+            <a href="/prep">Live Prep Hub</a>
+            <div class="tu-menu-divider"></div>
+            <button type="button" data-theme-toggle class="tu-menu-action">
+              <span data-theme-icon></span>
+              <span data-theme-label>Switch theme</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 2FA LOCK SCREEN -->
+  <main id="admLockStage" class="adm-lock-stage">
+    <section class="adm-lock-card">
+      <div class="adm-lock-head">
+        <div class="adm-lock-avatar">
+          <img src="/images/logo2.png" alt="TechUpdates" />
+        </div>
+        <h1>TU Admin</h1>
+        <p>Verify your admin password and Google Authenticator code to manage Prep Hub &amp; DSA sheets.</p>
+      </div>
+
+      <form id="unlockForm" autocomplete="off">
+        <div class="adm-field">
+          <label class="adm-label" for="adminPassInput">Admin Password</label>
+          <div class="adm-input-wrap">
+            <input type="password" id="adminPassInput" class="adm-input" placeholder="Enter admin password" required />
+            <button type="button" id="togglePassBtn" class="adm-eye-btn">Show</button>
+          </div>
+        </div>
+
+        <div class="adm-field">
+          <label class="adm-label" for="totpInput">
+            <span>Google Authenticator Code</span>
+            <span id="totpHint" style="font-weight:500; color:var(--muted);">6-digit code</span>
+          </label>
+          <input
+            type="text"
+            id="totpInput"
+            class="adm-input adm-otp"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            placeholder="000000"
+            autocomplete="one-time-code"
+          />
+        </div>
+
+        <button type="submit" id="unlockSubmitBtn" class="adm-btn-primary adm-btn-full">Verify &amp; Unlock</button>
+      </form>
+
+      <div id="unlockErr" class="adm-err-box" role="alert"></div>
+      <p class="adm-lock-foot">Session clears automatically whenever you refresh, lock, or close this tab.</p>
+    </section>
+  </main>
+
+  <div id="admShell" class="adm-shell">
+    <div id="admSideBackdrop" class="adm-side-backdrop"></div>
+    <aside id="admSidebar" class="adm-sidebar" aria-label="Admin sections"></aside>
+
+    <main class="adm-main adm-main-wide">
+      <div class="adm-topbar">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+            <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
+            <h1>Prep Hub &amp; <span>DSA</span></h1>
+          </div>
+          <p>Edit every sheet, study guide, question link, difficulty tag, topic, and code explanation.</p>
+        </div>
+        <div class="adm-topbar-actions">
+          <a href="/admin-categories.html" class="adm-btn-ghost">Categories</a>
+          <button type="button" id="newPrepBtn" class="adm-btn-primary">+ New Sheet / Guide</button>
+        </div>
+      </div>
+
+      <div class="adm-split">
+        <!-- LEFT: FILTERABLE SHEET / GUIDE LIST -->
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <h2>All Items</h2>
+            <span id="prepListCount" class="adm-pill">0</span>
+          </div>
+
+          <div class="adm-field" style="margin-bottom:8px;">
+            <select id="prepCatFilter" class="adm-select adm-select-sm">
+              <option value="all">All Categories</option>
+            </select>
+          </div>
+
+          <input
+            type="text"
+            id="prepListSearch"
+            class="adm-input adm-input-sm"
+            placeholder="Search company, sheet, or guide..."
+            autocomplete="off"
+          />
+
+          <div id="prepItemList" class="adm-cat-list adm-list-scroll">
+            <p class="adm-hint">Loading prep items...</p>
+          </div>
+        </section>
+
+        <!-- RIGHT: FULL SHEET / GUIDE EDITOR -->
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <div style="min-width:0;">
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h2 id="editorHeading">New Sheet / Guide</h2>
+                <span id="dirtyPill" class="adm-pill warn" style="display:none;">Unsaved</span>
+                <span id="viewsPill" class="adm-pill" style="display:none;">0 views</span>
+              </div>
+              <div id="editorSub" class="adm-hint" style="margin-top:2px;">Create a company DSA sheet or text-only study guide.</div>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+              <a id="prepLiveLink" href="/prep" target="_blank" rel="noopener noreferrer" class="adm-btn-ghost adm-btn-sm" style="display:none;">View Live</a>
+            </div>
+          </div>
+
+          <div id="prepMsgBox" class="adm-status-box" role="status"></div>
+
+          <form id="prepForm" autocomplete="off">
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="prepTitle">Title *</label>
+                <input type="text" id="prepTitle" class="adm-input" placeholder="e.g. Amazon DSA Sheet" required />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="prepCategory">Category *</label>
+                <select id="prepCategory" class="adm-select" required></select>
+              </div>
+            </div>
+
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="prepSlug">URL Slug *</label>
+                <input type="text" id="prepSlug" class="adm-input" placeholder="e.g. amazon-dsa-sheet" required />
+                <div id="prepSlugPreview" class="adm-hint">Live URL: /prep/slug</div>
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="prepCompany">Company Name (optional)</label>
+                <div class="adm-inline-row">
+                  <input type="text" id="prepCompany" class="adm-input" placeholder="e.g. Amazon" />
+                  <button type="button" id="detectLogoBtn" class="adm-btn-ghost adm-btn-sm" style="height:42px;">Detect Logo</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="prepLogoUrl">Logo URL (external text link only)</label>
+              <div class="adm-inline-row">
+                <img id="prepLogoPreview" class="adm-logo-thumb" alt="Logo preview" style="display:none;" />
+                <input type="text" id="prepLogoUrl" class="adm-input" placeholder="Auto-resolved from company or paste https://..." />
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="prepSummary">
+                <span>Card Summary</span>
+                <button type="button" id="botSummaryBtn" class="tu-bot-btn is-compact" title="Write summary with TU Bot">
+                  <img src="/images/logo2.png" alt="TU Bot" />
+                  <span>TU Bot</span>
+                </button>
+              </label>
+              <textarea id="prepSummary" class="adm-textarea" style="min-height:68px;" placeholder="Leave blank to auto-generate summary on save..."></textarea>
+            </div>
+
+            <!-- STUDY GUIDE / NOTES CONTENT -->
+            <div class="adm-section-head">
+              <h3>Study Guide / Notes (Markdown Text)</h3>
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                <button type="button" id="insertCodeBtn" class="adm-btn-ghost adm-btn-sm">+ Code Block</button>
+                <button type="button" id="toggleContentPreviewBtn" class="adm-btn-ghost adm-btn-sm">Preview</button>
+                <button type="button" id="botContentBtn" class="tu-bot-btn is-compact" title="Explain code or write notes with TU Bot">
+                  <img src="/images/logo2.png" alt="TU Bot" />
+                  <span>TU Bot</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="adm-toolbox">
+              <div class="adm-inline-row">
+                <input type="url" id="ghImportUrl" class="adm-input adm-input-sm" placeholder="Import Markdown from GitHub file or folder URL (no binary files stored)" />
+                <button type="button" id="ghImportBtn" class="adm-btn-ghost adm-btn-sm" style="height:36px;">Fetch GitHub</button>
+              </div>
+              <div class="adm-hint">Text-only MongoDB: use Markdown links <code>[Notes](https://...)</code> or raw image links <code>![Diagram](https://...)</code>.</div>
+            </div>
+
+            <textarea
+              id="prepContent"
+              class="adm-textarea adm-textarea-mono"
+              style="min-height:170px;"
+              placeholder="Write notes, explanations, or paste ```cpp code blocks..."
+            ></textarea>
+            <div id="prepContentPreview" class="adm-md-preview" style="display:none; margin-top:10px;"></div>
+
+            <!-- DSA PROBLEMS MANAGER -->
+            <div class="adm-section-head">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <h3>DSA Questions / Links</h3>
+                <span id="probCountBadge" class="adm-pill">0</span>
+                <span id="probEasyCount" class="adm-pill ok">Easy 0</span>
+                <span id="probMedCount" class="adm-pill warn">Medium 0</span>
+                <span id="probHardCount" class="adm-pill bad">Hard 0</span>
+              </div>
+              <button type="button" id="addBlankProbBtn" class="adm-btn-ghost adm-btn-sm">+ Add Question</button>
+            </div>
+
+            <div class="adm-toolbox">
+              <textarea
+                id="quickProbUrls"
+                class="adm-textarea"
+                style="min-height:66px;"
+                placeholder="Paste 1 or more LeetCode / coding URLs (one per line) to auto-fill title, difficulty, topic &amp; link..."
+              ></textarea>
+              <div class="adm-toolbox-actions">
+                <span class="adm-hint" style="margin:0;">Duplicates are skipped automatically.</span>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" id="botQuickAddBtn" class="tu-bot-btn is-compact" title="Analyze link with TU Bot">
+                    <img src="/images/logo2.png" alt="TU Bot" />
+                    <span>TU Bot Analyze</span>
+                  </button>
+                  <button type="button" id="autoFetchLcBtn" class="adm-btn-primary adm-btn-sm" style="height:32px;">Auto-Fetch Links</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="adm-prob-toolbar">
+              <input type="text" id="probSearchInput" class="adm-input adm-input-sm" placeholder="Filter questions by title, topic, or link..." autocomplete="off" />
+              <select id="probDiffFilter" class="adm-select adm-select-sm">
+                <option value="all">All Difficulties</option>
+                <option value="Easy">Easy</option>
+                <option value="Medium">Medium</option>
+                <option value="Hard">Hard</option>
+              </select>
+            </div>
+
+            <div id="prepProblemsList" class="adm-prob-list">
+              <p class="adm-hint">No questions yet. Paste LeetCode links above or click + Add Question.</p>
+            </div>
+
+            <div id="probPagination" class="adm-pager" style="display:none;"></div>
+
+            <div class="adm-form-actions">
+              <button type="button" id="prepDeleteBtn" class="adm-btn-danger" style="display:none;">Delete Item</button>
+              <div style="display:flex; gap:8px; margin-left:auto;">
+                <button type="button" id="prepResetBtn" class="adm-btn-ghost">Reset</button>
+                <button type="submit" id="prepSaveBtn" class="adm-btn-primary">Create Item</button>
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/admin-core.js?v=4"></script>
+  <script src="/js/footer.js?v=4"></script>
+  <script>
+    (() => {
+      const {
+        esc,
+        safeHref,
+        toSlug,
+        apiFetch,
+        toast,
+        formatRichText,
+        bindCopyButtons,
+        botTriggerHtml,
+        openBotPopup,
+        renderSidebar,
+        bindLockForm
+      } = window.TUAdmin;
+
+      renderSidebar('prep');
+
+      const PAGE_SIZE = 20;
+      let categories = [];
+      let allItems = [];
+      let selectedId = null;
+      let currentDoc = null;
+      let problems = [];
+      let probPage = 1;
+      let slugTouched = false;
+      let isDirty = false;
+      let showPreview = false;
+      const openNotes = new Set();
+
+      const prepCatFilter = document.getElementById('prepCatFilter');
+      const prepListSearch = document.getElementById('prepListSearch');
+      const prepListCount = document.getElementById('prepListCount');
+      const prepItemList = document.getElementById('prepItemList');
+
+      const editorHeading = document.getElementById('editorHeading');
+      const editorSub = document.getElementById('editorSub');
+      const dirtyPill = document.getElementById('dirtyPill');
+      const viewsPill = document.getElementById('viewsPill');
+      const prepLiveLink = document.getElementById('prepLiveLink');
+      const prepMsgBox = document.getElementById('prepMsgBox');
+      const prepForm = document.getElementById('prepForm');
+
+      const prepTitle = document.getElementById('prepTitle');
+      const prepCategory = document.getElementById('prepCategory');
+      const prepSlug = document.getElementById('prepSlug');
+      const prepSlugPreview = document.getElementById('prepSlugPreview');
+      const prepCompany = document.getElementById('prepCompany');
+      const detectLogoBtn = document.getElementById('detectLogoBtn');
+      const prepLogoUrl = document.getElementById('prepLogoUrl');
+      const prepLogoPreview = document.getElementById('prepLogoPreview');
+      const prepSummary = document.getElementById('prepSummary');
+
+      const ghImportUrl = document.getElementById('ghImportUrl');
+      const ghImportBtn = document.getElementById('ghImportBtn');
+      const prepContent = document.getElementById('prepContent');
+      const prepContentPreview = document.getElementById('prepContentPreview');
+      const toggleContentPreviewBtn = document.getElementById('toggleContentPreviewBtn');
+
+      const probCountBadge = document.getElementById('probCountBadge');
+      const probEasyCount = document.getElementById('probEasyCount');
+      const probMedCount = document.getElementById('probMedCount');
+      const probHardCount = document.getElementById('probHardCount');
+      const quickProbUrls = document.getElementById('quickProbUrls');
+      const autoFetchLcBtn = document.getElementById('autoFetchLcBtn');
+      const botQuickAddBtn = document.getElementById('botQuickAddBtn');
+      const probSearchInput = document.getElementById('probSearchInput');
+      const probDiffFilter = document.getElementById('probDiffFilter');
+      const prepProblemsList = document.getElementById('prepProblemsList');
+      const probPagination = document.getElementById('probPagination');
+
+      const prepSaveBtn = document.getElementById('prepSaveBtn');
+      const prepDeleteBtn = document.getElementById('prepDeleteBtn');
+      const prepResetBtn = document.getElementById('prepResetBtn');
+
+      bindCopyButtons(prepContentPreview);
+      bindCopyButtons(prepProblemsList);
+
+      const setDirty = (val) => {
+        isDirty = Boolean(val);
+        dirtyPill.style.display = isDirty ? 'inline-flex' : 'none';
+      };
+
+      const showMsg = (text, isErr = false) => {
+        if (!text) {
+          prepMsgBox.style.display = 'none';
+          return;
+        }
+        prepMsgBox.textContent = text;
+        prepMsgBox.classList.toggle('is-err', Boolean(isErr));
+        prepMsgBox.style.display = 'block';
+      };
+
+      const syncLogoPreview = () => {
+        const u = safeHref(prepLogoUrl.value.trim());
+        if (u) {
+          prepLogoPreview.src = u;
+          prepLogoPreview.style.display = 'block';
+        } else {
+          prepLogoPreview.style.display = 'none';
+        }
+      };
+
+      prepLogoPreview.addEventListener('error', () => {
+        prepLogoPreview.style.display = 'none';
+      });
+
+      const syncSlugHint = () => {
+        const s = toSlug(prepSlug.value || prepTitle.value);
+        prepSlugPreview.textContent = `Live URL: [https://techupdates.me/prep/$](https://techupdates.me/prep/$){s || 'slug'}`;
+      };
+
+      const renderContentPreview = () => {
+        if (!showPreview) {
+          prepContentPreview.style.display = 'none';
+          return;
+        }
+        const raw = prepContent.value.trim();
+        prepContentPreview.innerHTML = raw
+          ? formatRichText(raw)
+          : '<p class="adm-hint" style="margin:0;">Nothing to preview yet.</p>';
+        prepContentPreview.style.display = 'block';
+      };
+
+      const applyCategoryOptions = (keepCatSlug = '') => {
+        const prevFilter = prepCatFilter.value || 'all';
+        prepCatFilter.innerHTML =
+          '<option value="all">All Categories</option>' +
+          categories.map((c) => `<option value="${esc(c.slug)}">${esc(c.name)}</option>`).join('');
+        if ([...prepCatFilter.options].some((o) => o.value === prevFilter)) {
+          prepCatFilter.value = prevFilter;
+        }
+
+        const targetCat = keepCatSlug || prepCategory.value || (categories[0]?.slug || 'company-dsa');
+        let opts = categories.map((c) => `<option value="${esc(c.slug)}">${esc(c.name)}</option>`).join('');
+        if (targetCat && !categories.some((c) => c.slug === targetCat)) {
+          opts += `<option value="${esc(targetCat)}">${esc(targetCat)} (unlinked)</option>`;
+        }
+        prepCategory.innerHTML = opts;
+        prepCategory.value = targetCat;
+      };
+
+      const normalizeTopicsInput = (rawStr) => {
+        const arr = String(rawStr || '')
+          .split(',')
+          .map((x) => x.trim())
+          .filter(Boolean);
+        return arr.length ? arr : ['General'];
+      };
+
+      const updateProbCounts = () => {
+        const easy = problems.filter((p) => p.difficulty === 'Easy').length;
+        const med = problems.filter((p) => p.difficulty === 'Medium').length;
+        const hard = problems.filter((p) => p.difficulty === 'Hard').length;
+        probCountBadge.textContent = String(problems.length);
+        probEasyCount.textContent = `Easy ${easy}`;
+        probMedCount.textContent = `Medium ${med}`;
+        probHardCount.textContent = `Hard ${hard}`;
+      };
+
+      const getFilteredEntries = () => {
+        const q = probSearchInput.value.trim().toLowerCase();
+        const diff = probDiffFilter.value;
+        const out = [];
+        for (let i = 0; i < problems.length; i++) {
+          const p = problems[i];
+          if (diff !== 'all' && p.difficulty !== diff) continue;
+          if (q) {
+            const topicsStr = Array.isArray(p.topics) ? p.topics.join(' ') : p.topic || '';
+            const hay = `${p.title || ''} ${topicsStr} ${p.link || ''} ${p.family || ''} ${p.subtopic || ''}`.toLowerCase();
+            if (!hay.includes(q)) continue;
+          }
+          out.push({ p, idx: i });
+        }
+        return out;
+      };
+
+      const renderProblems = () => {
+        updateProbCounts();
+        const filtered = getFilteredEntries();
+        const reorderDisabled = Boolean(probSearchInput.value.trim()) || probDiffFilter.value !== 'all';
+
+        if (!problems.length) {
+          prepProblemsList.innerHTML =
+            '<p class="adm-hint">No questions yet. Paste LeetCode links above or click + Add Question.</p>';
+          probPagination.style.display = 'none';
+          return;
+        }
+
+        if (!filtered.length) {
+          prepProblemsList.innerHTML = '<p class="adm-hint">No questions match your filter.</p>';
+          probPagination.style.display = 'none';
+          return;
+        }
+
+        const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+        if (probPage > totalPages) probPage = totalPages;
+        const start = (probPage - 1) * PAGE_SIZE;
+        const pageSlice = filtered.slice(start, start + PAGE_SIZE);
+
+        prepProblemsList.innerHTML = pageSlice
+          .map(({ p, idx }) => {
+            const topicsStr = (Array.isArray(p.topics) && p.topics.length ? p.topics : [p.topic || 'General']).join(', ');
+            const linkHref = safeHref(p.link);
+            const noteOpen = openNotes.has(idx);
+            const notePreview = p.note ? formatRichText(p.note) : '<p class="adm-hint" style="margin:0;">No note/code explanation yet.</p>';
+            const upDis = reorderDisabled || idx === 0 ? 'disabled' : '';
+            const downDis = reorderDisabled || idx === problems.length - 1 ? 'disabled' : '';
+
+            return `
+              <div class="adm-prob-row" data-prob-idx="${idx}">
+                <div class="adm-prob-top">
+                  <input type="text" class="adm-input adm-input-sm" data-field="title" value="${esc(p.title)}" placeholder="Problem title" />
+                  <select class="adm-select adm-select-sm" data-field="difficulty">
+                    <option value="Easy" ${p.difficulty === 'Easy' ? 'selected' : ''}>Easy</option>
+                    <option value="Medium" ${p.difficulty !== 'Easy' && p.difficulty !== 'Hard' ? 'selected' : ''}>Medium</option>
+                    <option value="Hard" ${p.difficulty === 'Hard' ? 'selected' : ''}>Hard</option>
+                  </select>
+                  <input type="text" class="adm-input adm-input-sm" data-field="topics" value="${esc(topicsStr)}" placeholder="Topics (comma separated)" />
+                  <div class="adm-prob-actions">
+                    ${botTriggerHtml({ iconOnly: true, title: 'TU Bot: Analyze link or explain code for this question', className: 'js-prob-bot' })}
+                    <button type="button" class="adm-mini-btn" data-act="note" title="Code / Explanation Note">${noteOpen ? '−' : 'N'}</button>
+                    <button type="button" class="adm-mini-btn" data-act="up" title="Move up" ${upDis}>&uarr;</button>
+                    <button type="button" class="adm-mini-btn" data-act="down" title="Move down" ${downDis}>&darr;</button>
+                    ${linkHref ? `<a href="${esc(linkHref)}" target="_blank" rel="noopener noreferrer" class="adm-mini-btn" title="Open link">&#8599;</a>` : ''}
+                    <button type="button" class="adm-mini-btn is-danger" data-act="del" title="Remove question">&times;</button>
+                  </div>
+                </div>
+                <div class="adm-prob-bottom">
+                  <input type="url" class="adm-input adm-input-sm" data-field="link" value="${esc(p.link)}" placeholder="Redirect URL ([https://leetcode.com/](https://leetcode.com/)...)" />
+                  <input type="text" class="adm-input adm-input-sm" data-field="family" value="${esc(p.family)}" placeholder="Family (optional)" />
+                  <input type="text" class="adm-input adm-input-sm" data-field="subtopic" value="${esc(p.subtopic)}" placeholder="Subtopic (optional)" />
+                </div>
+                ${
+                  noteOpen
+                    ? `<div class="adm-prob-note-wrap">
+                        <div class="adm-label" style="margin-bottom:6px;">
+                          <span>Code / Explanation Note (saved in MongoDB)</span>
+                          <button type="button" class="tu-bot-btn is-compact js-prob-code-bot">
+                            <img src="/images/logo2.png" alt="TU Bot" />
+                            <span>Explain Code</span>
+                          </button>
+                        </div>
+                        <textarea class="adm-textarea adm-textarea-mono" data-field="note" style="min-height:105px;" placeholder="Paste ```cpp code or explanation notes...">${esc(p.note)}</textarea>
+                        <div class="adm-md-preview" style="margin-top:8px; max-height:260px;" data-note-preview="${idx}">${notePreview}</div>
+                      </div>`
+                    : ''
+                }
+              </div>`;
+          })
+          .join('');
+
+        if (totalPages > 1) {
+          probPagination.style.display = 'flex';
+          probPagination.innerHTML = `
+            <span>Showing ${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} of ${filtered.length}</span>
+            <div class="adm-pager-btns">
+              <button type="button" class="adm-btn-ghost adm-btn-sm" data-prob-page="${probPage - 1}" ${probPage <= 1 ? 'disabled' : ''}>Prev</button>
+              <span class="adm-pill">${probPage} / ${totalPages}</span>
+              <button type="button" class="adm-btn-ghost adm-btn-sm" data-prob-page="${probPage + 1}" ${probPage >= totalPages ? 'disabled' : ''}>Next</button>
+            </div>
+          `;
+        } else {
+          probPagination.style.display = 'none';
+        }
+      };
+
+      const fillForm = (doc) => {
+        showMsg('');
+        openNotes.clear();
+        probPage = 1;
+        probSearchInput.value = '';
+        probDiffFilter.value = 'all';
+
+        if (!doc) {
+          selectedId = null;
+          currentDoc = null;
+          slugTouched = false;
+          editorHeading.textContent = 'New Sheet / Guide';
+          editorSub.textContent = 'Create a company DSA sheet or text-only study guide.';
+          viewsPill.style.display = 'none';
+          prepLiveLink.style.display = 'none';
+          prepDeleteBtn.style.display = 'none';
+          prepSaveBtn.textContent = 'Create Item';
+
+          prepTitle.value = '';
+          const defaultCat = prepCatFilter.value !== 'all' ? prepCatFilter.value : (categories[0]?.slug || 'company-dsa');
+          applyCategoryOptions(defaultCat);
+          prepSlug.value = '';
+          prepCompany.value = '';
+          prepLogoUrl.value = '';
+          prepSummary.value = '';
+          prepContent.value = '';
+          problems = [];
+          syncLogoPreview();
+          syncSlugHint();
+          renderContentPreview();
+          renderProblems();
+          setDirty(false);
+          renderItemList();
+          return;
+        }
+
+        selectedId = String(doc._id);
+        currentDoc = doc;
+        slugTouched = true;
+        editorHeading.textContent = `Edit: ${doc.title}`;
+        editorSub.textContent = `${Array.isArray(doc.problems) ? doc.problems.length : 0} questions · ${doc.itemType || 'sheet'}`;
+        viewsPill.textContent = `${doc.views || 0} views`;
+        viewsPill.style.display = 'inline-flex';
+        prepLiveLink.href = `/prep/${encodeURIComponent(doc.slug)}`;
+        prepLiveLink.style.display = 'inline-flex';
+        prepDeleteBtn.style.display = 'inline-flex';
+        prepSaveBtn.textContent = 'Save Changes';
+
+        prepTitle.value = doc.title || '';
+        applyCategoryOptions(doc.category || '');
+        prepSlug.value = doc.slug || '';
+        prepCompany.value = doc.companyName || '';
+        prepLogoUrl.value = doc.logoUrl || '';
+        prepSummary.value = doc.summary || '';
+        prepContent.value = doc.content || '';
+        problems = Array.isArray(doc.problems)
+          ? doc.problems.map((p) => ({
+              pid: p.pid || '',
+              title: p.title || '',
+              difficulty: ['Easy', 'Medium', 'Hard'].includes(p.difficulty) ? p.difficulty : 'Medium',
+              topic: p.topic || 'General',
+              topics: Array.isArray(p.topics) && p.topics.length ? p.topics.slice() : [p.topic || 'General'],
+              family: p.family || '',
+              subtopic: p.subtopic || '',
+              link: p.link || '',
+              note: p.note || ''
+            }))
+          : [];
+
+        syncLogoPreview();
+        syncSlugHint();
+        renderContentPreview();
+        renderProblems();
+        setDirty(false);
+        renderItemList();
+      };
+
+      const renderItemList = () => {
+        const cat = prepCatFilter.value;
+        const q = prepListSearch.value.trim().toLowerCase();
+        const filtered = allItems.filter((item) => {
+          if (cat !== 'all' && item.category !== cat) return false;
+          if (!q) return true;
+          return `${item.title || ''} ${item.companyName || ''} ${item.slug || ''} ${item.category || ''}`
+            .toLowerCase()
+            .includes(q);
+        });
+
+        prepListCount.textContent = `${filtered.length} / ${allItems.length}`;
+
+        if (!filtered.length) {
+          prepItemList.innerHTML = '<p class="adm-hint">No matching sheets or guides.</p>';
+          return;
+        }
+
+        prepItemList.innerHTML = filtered
+          .map((item) => {
+            const active = String(item._id) === String(selectedId);
+            const countLabel = item.problemCount > 0 ? `${item.problemCount} Qs` : 'Guide';
+            return `
+              <div class="adm-cat-item ${active ? 'active' : ''}" data-item-id="${esc(item._id)}">
+                <div class="adm-cat-info">
+                  <div class="adm-cat-name">${esc(item.title)}</div>
+                  <div class="adm-cat-meta">
+                    <span class="adm-pill">${esc(countLabel)}</span>
+                    <span>${esc(item.category)}</span>
+                  </div>
+                </div>
+              </div>`;
+          })
+          .join('');
+      };
+
+      const loadSingleItem = async (id) => {
+        try {
+          editorSub.textContent = 'Loading full sheet...';
+          const res = await apiFetch(`/api/prep/${encodeURIComponent(id)}?byId=1&noTrack=1`);
+          const data = await res.json();
+          if (!res.ok) {
+            showMsg(data.message || 'Failed to load item.', true);
+            return;
+          }
+          fillForm(data);
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error loading item.', true);
+        }
+      };
+
+      const loadAll = async (selectIdAfter = null) => {
+        try {
+          const [catRes, itemRes] = await Promise.all([
+            apiFetch('/api/prep/categories'),
+            apiFetch('/api/prep')
+          ]);
+          categories = catRes.ok ? await catRes.json() : [];
+          allItems = itemRes.ok ? await itemRes.json() : [];
+          applyCategoryOptions(currentDoc?.category || '');
+          renderItemList();
+
+          if (selectIdAfter) {
+            await loadSingleItem(selectIdAfter);
+          } else if (!selectedId && allItems.length) {
+            await loadSingleItem(allItems[0]._id);
+          } else if (!allItems.length) {
+            fillForm(null);
+          }
+        } catch (err) {
+          if (!err?.authExpired) {
+            prepItemList.innerHTML = '<p class="adm-hint">Failed to load prep items.</p>';
+          }
+        }
+      };
+
+      // ---- EVENT BINDINGS ----
+
+      document.getElementById('newPrepBtn').addEventListener('click', () => {
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        fillForm(null);
+        prepTitle.focus();
+      });
+
+      prepCatFilter.addEventListener('change', renderItemList);
+      prepListSearch.addEventListener('input', renderItemList);
+
+      prepItemList.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-item-id]');
+        if (!card) return;
+        const id = card.dataset.itemId;
+        if (String(id) === String(selectedId)) return;
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        loadSingleItem(id);
+      });
+
+      prepTitle.addEventListener('input', () => {
+        if (!selectedId && !slugTouched) prepSlug.value = toSlug(prepTitle.value);
+        syncSlugHint();
+        setDirty(true);
+      });
+
+      prepSlug.addEventListener('input', () => {
+        slugTouched = true;
+        syncSlugHint();
+        setDirty(true);
+      });
+
+      [prepCategory, prepCompany, prepSummary].forEach((el) => {
+        el.addEventListener('input', () => setDirty(true));
+      });
+
+      prepLogoUrl.addEventListener('input', () => {
+        syncLogoPreview();
+        setDirty(true);
+      });
+
+      prepContent.addEventListener('input', () => {
+        setDirty(true);
+        if (showPreview) renderContentPreview();
+      });
+
+      toggleContentPreviewBtn.addEventListener('click', () => {
+        showPreview = !showPreview;
+        toggleContentPreviewBtn.textContent = showPreview ? 'Hide Preview' : 'Preview';
+        renderContentPreview();
+      });
+
+      document.getElementById('insertCodeBtn').addEventListener('click', () => {
+        const snippet = '\n```cpp\n// Paste your code here\n```\n';
+        const pos = prepContent.selectionStart ?? prepContent.value.length;
+        prepContent.value = prepContent.value.slice(0, pos) + snippet + prepContent.value.slice(pos);
+        prepContent.focus();
+        setDirty(true);
+        if (showPreview) renderContentPreview();
+      });
+
+      detectLogoBtn.addEventListener('click', async () => {
+        const comp = prepCompany.value.trim() || prepTitle.value.trim();
+        if (!comp) {
+          showMsg('Enter a Company Name first.', true);
+          return;
+        }
+        detectLogoBtn.disabled = true;
+        try {
+          const res = await fetch(`/api/logo/resolve?company=${encodeURIComponent(comp)}`);
+          const data = await res.json();
+          if (data.logoUrl) {
+            prepLogoUrl.value = data.logoUrl;
+            syncLogoPreview();
+            setDirty(true);
+            toast('Logo URL detected');
+          } else {
+            toast('No logo found — paste URL manually');
+          }
+        } catch {
+          toast('Logo lookup failed');
+        } finally {
+          detectLogoBtn.disabled = false;
+        }
+      });
+
+      // GitHub Markdown Notes Import
+      ghImportBtn.addEventListener('click', async () => {
+        const url = ghImportUrl.value.trim();
+        if (!url) {
+          showMsg('Paste a GitHub file or folder URL first.', true);
+          return;
+        }
+        ghImportBtn.disabled = true;
+        ghImportBtn.textContent = 'Fetching...';
+        try {
+          const res = await apiFetch('/api/prep/fetch-github', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url })
+          });
+          const data = await res.json();
+          if (!res.ok || !Array.isArray(data.files) || !data.files.length) {
+            showMsg(data.message || 'No Markdown files found at that URL.', true);
+            return;
+          }
+          const incomingText =
+            data.files.length === 1
+              ? data.files[0].content || ''
+              : data.files.map((f) => `## ${f.title}\n\n${f.content || ''}`).join('\n\n---\n\n');
+
+          if (prepContent.value.trim() && window.confirm('Replace existing notes? Click Cancel to append instead.')) {
+            prepContent.value = incomingText;
+          } else if (prepContent.value.trim()) {
+            prepContent.value = `${prepContent.value.trim()}\n\n${incomingText}`;
+          } else {
+            prepContent.value = incomingText;
+          }
+          if (!prepTitle.value.trim() && data.files[0].title) {
+            prepTitle.value = data.files[0].title;
+            if (!slugTouched) prepSlug.value = toSlug(prepTitle.value);
+            syncSlugHint();
+          }
+          setDirty(true);
+          renderContentPreview();
+          showMsg(`Imported ${data.files.length} Markdown file(s) as text.`);
+          toast('Notes imported');
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Failed to fetch from GitHub.', true);
+        } finally {
+          ghImportBtn.disabled = false;
+          ghImportBtn.textContent = 'Fetch GitHub';
+        }
+      });
+
+      // TU Bot: Summary
+      document.getElementById('botSummaryBtn').addEventListener('click', () => {
+        openBotPopup({
+          title: 'TU Bot — Card Summary',
+          subtitle: 'Writes a concise 1–2 sentence summary for this sheet or guide',
+          mode: 'general',
+          context: `Title: ${prepTitle.value}\nCompany: ${prepCompany.value}\nCategory: ${prepCategory.value}\nQuestions: ${problems.length}`,
+          defaultPrompt: 'Write one clean 1–2 sentence card summary (plain text, no quotes, no year numbers).',
+          onApply: (resp) => {
+            if (!resp?.text) return false;
+            prepSummary.value = resp.text.replace(/^["']|["']$/g, '').trim();
+            setDirty(true);
+            toast('Summary applied');
+            return true;
+          }
+        });
+      });
+
+      // TU Bot: Guide / Code Explanation
+      document.getElementById('botContentBtn').addEventListener('click', () => {
+        openBotPopup({
+          title: 'TU Bot — Notes & Code Explainer',
+          subtitle: 'Paste code to get an easy explanation + dark code block',
+          mode: 'explain_code',
+          context: `Sheet/Guide: ${prepTitle.value}\nCategory: ${prepCategory.value}`,
+          defaultPrompt: 'Analyse this code and write the explanation in easy way with time and space complexity.',
+          onApply: (resp) => {
+            if (!resp?.text) return false;
+            prepContent.value = prepContent.value.trim()
+              ? `${prepContent.value.trim()}\n\n${resp.text.trim()}`
+              : resp.text.trim();
+            setDirty(true);
+            if (!showPreview) {
+              showPreview = true;
+              toggleContentPreviewBtn.textContent = 'Hide Preview';
+            }
+            renderContentPreview();
+            toast('Added to notes');
+            return true;
+          }
+        });
+      });
+
+      // Bulk LeetCode Auto-Fetch
+      autoFetchLcBtn.addEventListener('click', async () => {
+        const text = quickProbUrls.value.trim();
+        if (!text) {
+          showMsg('Paste one or more problem URLs first.', true);
+          return;
+        }
+        autoFetchLcBtn.disabled = true;
+        autoFetchLcBtn.textContent = 'Fetching...';
+        try {
+          const res = await apiFetch('/api/prep/fetch-leetcode', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showMsg(data.message || 'Auto-fetch failed.', true);
+            return;
+          }
+          const seenLinks = new Set(problems.map((p) => String(p.link || '').toLowerCase().replace(/\/+$/, '')).filter(Boolean));
+          const seenTitles = new Set(problems.map((p) => String(p.title || '').toLowerCase().trim()).filter(Boolean));
+          let added = 0;
+          let skipped = 0;
+
+          (data.problems || []).forEach((np) => {
+            const lk = String(np.link || '').toLowerCase().replace(/\/+$/, '');
+            const tk = String(np.title || '').toLowerCase().trim();
+            if ((lk && seenLinks.has(lk)) || (tk && seenTitles.has(tk))) {
+              skipped += 1;
+              return;
+            }
+            problems.push({
+              pid: '',
+              title: np.title || 'Coding Problem',
+              difficulty: ['Easy', 'Medium', 'Hard'].includes(np.difficulty) ? np.difficulty : 'Medium',
+              topic: np.topic || 'General',
+              topics: Array.isArray(np.topics) && np.topics.length ? np.topics : [np.topic || 'General'],
+              family: '',
+              subtopic: '',
+              link: np.link || '',
+              note: ''
+            });
+            if (lk) seenLinks.add(lk);
+            if (tk) seenTitles.add(tk);
+            added += 1;
+          });
+
+          if (added > 0) {
+            quickProbUrls.value = '';
+            probPage = Math.max(1, Math.ceil(problems.length / PAGE_SIZE));
+            setDirty(true);
+            renderProblems();
+          }
+          showMsg(`Added ${added} problem(s)${skipped ? `, skipped ${skipped} duplicate(s)` : ''}. Click Save Changes to persist.`);
+          toast(`Added ${added} problem(s)`);
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error fetching links.', true);
+        } finally {
+          autoFetchLcBtn.disabled = false;
+          autoFetchLcBtn.textContent = 'Auto-Fetch Links';
+        }
+      });
+
+      // TU Bot: Quick Add single link analysis
+      botQuickAddBtn.addEventListener('click', () => {
+        const firstUrl = (quickProbUrls.value.match(/https?:\/\/[^\s]+/i) || [''])[0];
+        openBotPopup({
+          title: 'TU Bot — Analyze DSA Link',
+          subtitle: 'Detects title, company, difficulty & topic automatically',
+          mode: 'analyze_dsa',
+          defaultUrl: firstUrl,
+          context: `Sheet: ${prepTitle.value}\nCompany: ${prepCompany.value}`,
+          defaultPrompt: 'Analyze this problem link and return JSON with title, company, topic, difficulty, and platform.',
+          onApply: (resp) => {
+            const d = resp?.data;
+            if (!d || typeof d !== 'object') {
+              toast('Bot did not return JSON — copy manually');
+              return false;
+            }
+            const urlVal = document.getElementById('tuBotUrl').value.trim() || firstUrl;
+            const topics = normalizeTopicsInput(d.topic || 'General');
+            problems.push({
+              pid: '',
+              title: String(d.title || 'Coding Problem').trim(),
+              difficulty: ['Easy', 'Medium', 'Hard'].includes(d.difficulty) ? d.difficulty : 'Medium',
+              topic: topics[0],
+              topics,
+              family: '',
+              subtopic: '',
+              link: urlVal,
+              note: ''
+            });
+            if (!prepCompany.value.trim() && d.company) {
+              prepCompany.value = String(d.company).trim();
+            }
+            probPage = Math.max(1, Math.ceil(problems.length / PAGE_SIZE));
+            setDirty(true);
+            renderProblems();
+            toast('Question added — click Save Changes');
+            return true;
+          }
+        });
+      });
+
+      // Blank question row
+      document.getElementById('addBlankProbBtn').addEventListener('click', () => {
+        probSearchInput.value = '';
+        probDiffFilter.value = 'all';
+        problems.push({
+          pid: '',
+          title: '',
+          difficulty: 'Medium',
+          topic: 'General',
+          topics: ['General'],
+          family: '',
+          subtopic: '',
+          link: '',
+          note: ''
+        });
+        probPage = Math.max(1, Math.ceil(problems.length / PAGE_SIZE));
+        setDirty(true);
+        renderProblems();
+        const rows = prepProblemsList.querySelectorAll('.adm-prob-row');
+        rows[rows.length - 1]?.querySelector('[data-field="title"]')?.focus();
+      });
+
+      probSearchInput.addEventListener('input', () => {
+        probPage = 1;
+        renderProblems();
+      });
+
+      probDiffFilter.addEventListener('change', () => {
+        probPage = 1;
+        renderProblems();
+      });
+
+      probPagination.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-prob-page]');
+        if (!btn || btn.disabled) return;
+        probPage = Number(btn.dataset.probPage) || 1;
+        renderProblems();
+      });
+
+      // Inline editing on question rows (no re-render per keystroke)
+      prepProblemsList.addEventListener('input', (e) => {
+        const row = e.target.closest('[data-prob-idx]');
+        if (!row) return;
+        const idx = Number(row.dataset.probIdx);
+        const p = problems[idx];
+        const field = e.target.dataset.field;
+        if (!p || !field) return;
+
+        if (field === 'topics') {
+          const arr = normalizeTopicsInput(e.target.value);
+          p.topics = arr;
+          p.topic = arr[0];
+        } else {
+          p[field] = e.target.value;
+          if (field === 'note') {
+            const prevBox = row.querySelector(`[data-note-preview="${idx}"]`);
+            if (prevBox) {
+              prevBox.innerHTML = p.note.trim()
+                ? formatRichText(p.note)
+                : '<p class="adm-hint" style="margin:0;">No note/code explanation yet.</p>';
+            }
+          }
+        }
+        setDirty(true);
+      });
+
+      prepProblemsList.addEventListener('change', (e) => {
+        const row = e.target.closest('[data-prob-idx]');
+        if (!row || e.target.dataset.field !== 'difficulty') return;
+        const p = problems[Number(row.dataset.probIdx)];
+        if (!p) return;
+        p.difficulty = e.target.value;
+        updateProbCounts();
+        setDirty(true);
+      });
+
+      prepProblemsList.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-prob-idx]');
+        if (!row) return;
+        const idx = Number(row.dataset.probIdx);
+        const p = problems[idx];
+        if (!p) return;
+
+        // Per-row TU Bot button (analyze link OR explain code into note)
+        if (e.target.closest('.js-prob-bot')) {
+          openBotPopup({
+            title: `TU Bot — Question #${idx + 1}`,
+            subtitle: 'Analyze link tags OR switch to Explain Code to populate note',
+            mode: 'analyze_dsa',
+            defaultUrl: p.link || '',
+            context: `Current Title: ${p.title}\nDifficulty: ${p.difficulty}\nTopics: ${(p.topics || []).join(', ')}\nCompany: ${prepCompany.value}`,
+            defaultPrompt: 'Analyze this question link and return JSON with title, company, topic, difficulty, and platform.',
+            onApply: (resp) => {
+              if (resp?.data && typeof resp.data === 'object') {
+                const d = resp.data;
+                if (d.title) p.title = String(d.title).trim();
+                if (['Easy', 'Medium', 'Hard'].includes(d.difficulty)) p.difficulty = d.difficulty;
+                if (d.topic) {
+                  p.topics = normalizeTopicsInput(d.topic);
+                  p.topic = p.topics[0];
+                }
+                const nextUrl = document.getElementById('tuBotUrl').value.trim();
+                if (nextUrl) p.link = nextUrl;
+                if (!prepCompany.value.trim() && d.company) prepCompany.value = String(d.company).trim();
+                setDirty(true);
+                renderProblems();
+                toast('Question updated');
+                return true;
+              }
+              if (resp?.text) {
+                p.note = resp.text.trim();
+                openNotes.add(idx);
+                setDirty(true);
+                renderProblems();
+                toast('Explanation saved to note');
+                return true;
+              }
+              return false;
+            }
+          });
+          return;
+        }
+
+        if (e.target.closest('.js-prob-code-bot')) {
+          openBotPopup({
+            title: `TU Bot — Explain Code (${p.title || `Q#${idx + 1}`})`,
+            subtitle: 'Paste your solution code for an easy explanation',
+            mode: 'explain_code',
+            defaultUrl: p.link || '',
+            defaultPrompt: 'Analyse this code and write the explanation in easy way with edge cases and time/space complexity.',
+            onApply: (resp) => {
+              if (!resp?.text) return false;
+              p.note = resp.text.trim();
+              openNotes.add(idx);
+              setDirty(true);
+              renderProblems();
+              toast('Code explanation added');
+              return true;
+            }
+          });
+          return;
+        }
+
+        const actBtn = e.target.closest('[data-act]');
+        if (!actBtn) return;
+        const act = actBtn.dataset.act;
+
+        if (act === 'note') {
+          if (openNotes.has(idx)) openNotes.delete(idx);
+          else openNotes.add(idx);
+          renderProblems();
+        } else if (act === 'up' && idx > 0) {
+          const [moved] = problems.splice(idx, 1);
+          problems.splice(idx - 1, 0, moved);
+          openNotes.clear();
+          setDirty(true);
+          renderProblems();
+        } else if (act === 'down' && idx < problems.length - 1) {
+          const [moved] = problems.splice(idx, 1);
+          problems.splice(idx + 1, 0, moved);
+          openNotes.clear();
+          setDirty(true);
+          renderProblems();
+        } else if (act === 'del') {
+          problems.splice(idx, 1);
+          openNotes.clear();
+          setDirty(true);
+          renderProblems();
+        }
+      });
+
+      prepResetBtn.addEventListener('click', () => {
+        if (currentDoc) fillForm(currentDoc);
+        else fillForm(null);
+      });
+
+      prepForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showMsg('');
+
+        const cleanProblems = problems
+          .filter((p) => String(p.title || '').trim())
+          .map((p) => {
+            const topics = Array.isArray(p.topics) && p.topics.length ? p.topics : [p.topic || 'General'];
+            return {
+              pid: p.pid || '',
+              title: String(p.title).trim(),
+              difficulty: ['Easy', 'Medium', 'Hard'].includes(p.difficulty) ? p.difficulty : 'Medium',
+              topic: topics[0] || 'General',
+              topics,
+              family: String(p.family || '').trim(),
+              subtopic: String(p.subtopic || '').trim(),
+              link: String(p.link || '').trim(),
+              note: String(p.note || '').trim()
+            };
+          });
+
+        const payload = {
+          title: prepTitle.value.trim(),
+          slug: toSlug(prepSlug.value || prepTitle.value),
+          category: prepCategory.value,
+          companyName: prepCompany.value.trim(),
+          logoUrl: prepLogoUrl.value.trim(),
+          summary: prepSummary.value.trim(),
+          content: prepContent.value,
+          problems: cleanProblems
+        };
+
+        if (!payload.title || !payload.slug || !payload.category) {
+          showMsg('Title, Category, and valid Slug are required.', true);
+          return;
+        }
+
+        const isEdit = Boolean(selectedId);
+        prepSaveBtn.disabled = true;
+        prepSaveBtn.textContent = isEdit ? 'Saving...' : 'Creating...';
+
+        try {
+          const res = await apiFetch(
+            isEdit ? `/api/prep/${encodeURIComponent(selectedId)}` : '/api/prep',
+            {
+              method: isEdit ? 'PUT' : 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            }
+          );
+          const data = await res.json();
+          if (!res.ok) {
+            showMsg(data.message || 'Save failed.', true);
+            return;
+          }
+
+          await loadAll(data._id);
+          showMsg(`${isEdit ? 'Changes saved' : 'Item created'} (${cleanProblems.length} questions).`);
+          toast(isEdit ? 'Sheet saved' : 'Sheet created');
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error while saving.', true);
+        } finally {
+          prepSaveBtn.disabled = false;
+          prepSaveBtn.textContent = selectedId ? 'Save Changes' : 'Create Item';
+        }
+      });
+
+      prepDeleteBtn.addEventListener('click', async () => {
+        if (!selectedId || !currentDoc) return;
+        if (!window.confirm(`Delete "${currentDoc.title}" permanently?`)) return;
+
+        prepDeleteBtn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/prep/${encodeURIComponent(selectedId)}`, { method: 'DELETE' });
+          const data = await res.json();
+          if (!res.ok) {
+            showMsg(data.message || 'Delete failed.', true);
+            return;
+          }
+          selectedId = null;
+          currentDoc = null;
+          setDirty(false);
+          await loadAll(null);
+          toast('Item deleted');
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error while deleting.', true);
+        } finally {
+          prepDeleteBtn.disabled = false;
+        }
+      });
+
+      bindLockForm(() => loadAll(null));
+    })();
+  </script>
+</body>
+</html>

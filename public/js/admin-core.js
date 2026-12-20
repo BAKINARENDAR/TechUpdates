@@ -13,7 +13,7 @@
       label: 'Manage Content',
       items: [
         { key: 'categories', label: 'Categories & SEO', href: '/admin-categories.html', ready: true },
-        { key: 'prep', label: 'Prep Hub & DSA', href: '/admin-prep.html', ready: false, badge: 'Soon' },
+        { key: 'prep', label: 'Prep Hub & DSA', href: '/admin-prep.html', ready: true },
         { key: 'experiences', label: 'Experiences', href: '/admin-experiences.html', ready: false, badge: 'Soon' },
         { key: 'oa', label: 'OA Questions', href: '/admin-oa.html', ready: false, badge: 'Soon' },
         { key: 'jobs', label: 'Jobs', href: '/admin-jobs.html', ready: false, badge: 'Soon' },
@@ -37,6 +37,11 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+
+  const safeHref = (url) => {
+    const u = String(url || '').trim();
+    return /^(?:https?:\/\/|\/)/i.test(u) ? u : '';
+  };
 
   const toSlug = (str) =>
     String(str || '')
@@ -123,25 +128,60 @@
 
   const formatRichText = (md) => {
     const blocks = [];
-    let safe = esc(md).replace(/```([a-zA-Z0-9+#-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
+    const imgs = [];
+    let safe = esc(md).replace(/```([a-zA-Z0-9+#-]*)\n?([\s\S]*?)```/g, (_, lang, code) => {
       const idx = blocks.length;
       const cleanLang = (lang || 'code').toLowerCase();
       blocks.push(
-        `<div class="tu-code-block"><div class="tu-code-head"><span>${esc(cleanLang)}</span><button type="button" class="tu-copy-btn" data-copy-code="1">Copy</button></div><pre><code>${code.trimEnd()}</code></pre></div>` ); return `\n__TUCODE_${idx}__\n`;
+        `<div class="tu-code-block"><div class="tu-code-head"><span>${esc(cleanLang)}</span><button type="button" class="tu-copy-btn" data-copy-code="1">Copy</button></div><pre><code>${code.trimEnd()}</code></pre></div>`
+      );
+      return `\n__TUCODE_${idx}__\n`;
     });
 
-    safe = safe
-      .replace(/^### (.+)$/gm, '<h4>$1</h4>')
-      .replace(/^## (.+)$/gm, '<h3>$1</h3>')
-      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-      .replace(/`([^`]+)`/g, '<code>$1</code>')
-      .replace(/\n{2,}/g, '</p><p>')
-      .replace(/\n/g, '<br>');
+    safe = safe.replace(/!\[([^\]]*)\]\(\s*((?:https?:\/\/|\/)[^)\s]+)\s*\)/g, (_, alt, src) => {
+      const idx = imgs.length;
+      imgs.push(`<img src="${src}" alt="${alt || 'Diagram'}" loading="lazy" />`);
+      return `\n__TUIMG_${idx}__\n`;
+    });
 
-    let html = `<p>${safe}</p>`;
-    html = html.replace(/<p>(?:<br>)*(__TUCODE_\d+__)(?:<br>)*<\/p>/g, '$1');
-    html = html.replace(/__TUCODE_(\d+)__/g, (_, i) => blocks[Number(i)] || '');
-    return html;
+    const inline = (t) =>
+      t
+        .replace(/`([^`]+)`/g, '<code>$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+        .replace(
+          /\[([^\]]+)\]\(((?:https?:\/\/|\/)[^\s)]+)\)/g,
+          '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+        );
+
+    const lines = safe.split(/\r?\n/);
+    const out = [];
+    let inUl = false;
+    const closeUl = () => {
+      if (inUl) { out.push('</ul>'); inUl = false; }
+    };
+
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) { closeUl(); continue; }
+      if (/^__(?:TUCODE|TUIMG)_\d+__$/.test(line)) { closeUl(); out.push(line); }
+      else if (/^#{1,2}\s+/.test(line)) { closeUl(); out.push(`<h2>${inline(line.replace(/^#{1,2}\s+/, ''))}</h2>`); }
+      else if (/^###\s+/.test(line)) { closeUl(); out.push(`<h3>${inline(line.slice(4))}</h3>`); }
+      else if (/^####\s+/.test(line)) { closeUl(); out.push(`<h4>${inline(line.slice(5))}</h4>`); }
+      else if (/^[-*•]\s+/.test(line)) {
+        if (!inUl) { out.push('<ul>'); inUl = true; }
+        out.push(`<li>${inline(line.replace(/^[-*•]\s+/, ''))}</li>`);
+      } else {
+        closeUl();
+        out.push(`<p>${inline(line)}</p>`);
+      }
+    }
+    closeUl();
+
+    return out
+      .join('\n')
+      .replace(/__TUCODE_(\d+)__/g, (_, i) => blocks[Number(i)] || '')
+      .replace(/__TUIMG_(\d+)__/g, (_, i) => imgs[Number(i)] || '');
   };
 
   const bindCopyButtons = (root) => {
@@ -155,20 +195,14 @@
       if (!codeEl) return;
       navigator.clipboard?.writeText(codeEl.textContent || '').catch(() => {});
       btn.textContent = 'Copied';
-      setTimeout(() => {
-        btn.textContent = 'Copy';
-      }, 1200);
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1200);
     });
   };
 
   const botTriggerHtml = ({ label = '', title = 'Ask TU Bot', iconOnly = false, compact = false, className = '' } = {}) =>
     `<button type="button" class="tu-bot-btn ${iconOnly ? 'is-icon-only' : ''} ${compact ? 'is-compact' : ''} ${esc(className)}" title="${esc(title)}" aria-label="${esc(title)}"><img src="/images/logo2.png" alt="TU Bot" />${iconOnly ? '' : `<span>${esc(label || 'TU Bot')}</span>`}</button>`;
 
-  let botModalState = {
-    onApply: null,
-    lastResponse: null,
-    context: ''
-  };
+  let botModalState = { onApply: null, lastResponse: null, context: '' };
 
   const ensureBotModal = () => {
     let backdrop = document.getElementById('tuBotModalBackdrop');
@@ -187,7 +221,7 @@
               <span id="tuBotModalSub">Paste a link, code, or simple instruction</span>
             </div>
           </div>
-          <button type="button" class="adm-btn-ghost" id="tuBotCloseBtn" style="height:32px; padding:0 12px; font-size:0.8rem;">Close</button>
+          <button type="button" class="adm-btn-ghost adm-btn-sm" id="tuBotCloseBtn">Close</button>
         </div>
         <div class="tu-bot-modal-body">
           <div class="tu-bot-grid-2">
@@ -278,14 +312,7 @@
         const res = await apiFetch('/api/admin-agent/assist', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            mode,
-            model,
-            url,
-            code,
-            instruction,
-            context: botModalState.context
-          })
+          body: JSON.stringify({ mode, model, url, code, instruction, context: botModalState.context })
         });
         const data = await res.json();
         if (!res.ok) {
@@ -321,9 +348,7 @@
     document.getElementById('tuBotApplyBtn').addEventListener('click', () => {
       if (typeof botModalState.onApply === 'function' && botModalState.lastResponse) {
         const ok = botModalState.onApply(botModalState.lastResponse);
-        if (ok !== false) {
-          backdrop.classList.remove('open');
-        }
+        if (ok !== false) backdrop.classList.remove('open');
       }
     });
 
@@ -405,12 +430,8 @@
     const shell = document.getElementById('admShell');
     const menuBtn = document.getElementById('admMobileMenuBtn');
     const backdrop = document.getElementById('admSideBackdrop');
-    if (menuBtn && shell) {
-      menuBtn.addEventListener('click', () => shell.classList.toggle('side-open'));
-    }
-    if (backdrop && shell) {
-      backdrop.addEventListener('click', () => shell.classList.remove('side-open'));
-    }
+    if (menuBtn && shell) menuBtn.addEventListener('click', () => shell.classList.toggle('side-open'));
+    if (backdrop && shell) backdrop.addEventListener('click', () => shell.classList.remove('side-open'));
   };
 
   const bindLockForm = (onUnlocked) => {
@@ -451,14 +472,11 @@
       }
     } catch {}
 
-    // Always force re-login on page refresh or direct URL entry outside internal admin links
     const shouldForceLock =
       navType === 'reload' ||
       (!hasNavPass && !(navType === 'back_forward' && fromAdminReferrer));
 
-    if (shouldForceLock) {
-      clearSession();
-    }
+    if (shouldForceLock) clearSession();
 
     const existing = getSession();
     if (existing) {
@@ -500,10 +518,7 @@
         const res = await fetch('/api/admin-agent/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            password: passInput.value,
-            totp: totpInput.value.trim()
-          })
+          body: JSON.stringify({ password: passInput.value, totp: totpInput.value.trim() })
         });
         const data = await res.json();
         if (!res.ok) {
@@ -531,6 +546,7 @@
 
   window.TUAdmin = {
     esc,
+    safeHref,
     toSlug,
     getSession,
     setSession,

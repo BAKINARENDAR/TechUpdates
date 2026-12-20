@@ -6,6 +6,8 @@ const problemSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     topic: { type: String, default: 'General', trim: true },
     topics: { type: [String], default: [] },
+    family: { type: String, default: '', trim: true },
+    subtopic: { type: String, default: '', trim: true },
     difficulty: {
       type: String,
       enum: ['Easy', 'Medium', 'Hard'],
