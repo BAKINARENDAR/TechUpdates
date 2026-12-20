@@ -1,5 +1,6 @@
 (() => {
   const SESSION_KEY = 'tu_admin_session_v1';
+  const NAV_PASS_KEY = 'tu_admin_nav_pass_v1';
 
   const NAV_GROUPS = [
     {
@@ -12,11 +13,11 @@
       label: 'Manage Content',
       items: [
         { key: 'categories', label: 'Categories & SEO', href: '/admin-categories.html', ready: true },
-        { key: 'prep', label: 'Prep Hub & DSA', href: '/admin-prep.html', ready: false, badge: 'Step 3' },
-        { key: 'experiences', label: 'Experiences', href: '/admin-experiences.html', ready: false, badge: 'Step 4' },
-        { key: 'oa', label: 'OA Questions', href: '/admin-oa.html', ready: false, badge: 'Step 5' },
-        { key: 'jobs', label: 'Jobs', href: '/admin-jobs.html', ready: false, badge: 'Step 5' },
-        { key: 'blog', label: 'Blog', href: '/admin-blog.html', ready: false, badge: 'Step 5' }
+        { key: 'prep', label: 'Prep Hub & DSA', href: '/admin-prep.html', ready: false, badge: 'Soon' },
+        { key: 'experiences', label: 'Experiences', href: '/admin-experiences.html', ready: false, badge: 'Soon' },
+        { key: 'oa', label: 'OA Questions', href: '/admin-oa.html', ready: false, badge: 'Soon' },
+        { key: 'jobs', label: 'Jobs', href: '/admin-jobs.html', ready: false, badge: 'Soon' },
+        { key: 'blog', label: 'Blog', href: '/admin-blog.html', ready: false, badge: 'Soon' }
       ]
     },
     {
@@ -44,6 +45,20 @@
       .replace(/^-+|-+$/g, '')
       .slice(0, 90);
 
+  const isAdminPath = (pathname) => /^\/admin(?:[-/].*|\.html)?$/i.test(String(pathname || ''));
+
+  const getNavType = () => {
+    try {
+      const entries = performance.getEntriesByType && performance.getEntriesByType('navigation');
+      if (entries && entries.length) return entries[0].type;
+      if (performance.navigation) {
+        if (performance.navigation.type === 1) return 'reload';
+        if (performance.navigation.type === 2) return 'back_forward';
+      }
+    } catch {}
+    return 'navigate';
+  };
+
   const getSession = () => {
     try {
       const raw = sessionStorage.getItem(SESSION_KEY);
@@ -64,7 +79,32 @@
   const clearSession = () => {
     try {
       sessionStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(NAV_PASS_KEY);
     } catch {}
+  };
+
+  const bindAdminNavPass = () => {
+    if (document.documentElement.dataset.admNavBound === '1') return;
+    document.documentElement.dataset.admNavBound = '1';
+
+    document.addEventListener('click', (e) => {
+      const link = e.target.closest('a[href]');
+      if (!link || link.target === '_blank' || e.metaKey || e.ctrlKey || e.shiftKey) return;
+      try {
+        const targetUrl = new URL(link.getAttribute('href'), window.location.origin);
+        if (targetUrl.origin === window.location.origin && isAdminPath(targetUrl.pathname)) {
+          if (getSession()) {
+            sessionStorage.setItem(NAV_PASS_KEY, '1');
+          }
+        }
+      } catch {}
+    });
+
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted && !getSession()) {
+        window.location.reload();
+      }
+    });
   };
 
   const toast = (message) => {
@@ -87,9 +127,7 @@
       const idx = blocks.length;
       const cleanLang = (lang || 'code').toLowerCase();
       blocks.push(
-        `<div class="tu-code-block"><div class="tu-code-head"><span>${esc(cleanLang)}</span><button type="button" class="tu-copy-btn" data-copy-code="1">Copy</button></div><pre><code>${code.trimEnd()}</code></pre></div>`
-      );
-      return `\n__TUCODE_${idx}__\n`;
+        `<div class="tu-code-block"><div class="tu-code-head"><span>${esc(cleanLang)}</span><button type="button" class="tu-copy-btn" data-copy-code="1">Copy</button></div><pre><code>${code.trimEnd()}</code></pre></div>` ); return `\n__TUCODE_${idx}__\n`;
     });
 
     safe = safe
@@ -354,7 +392,7 @@
         ${grp.items
           .map((item) => {
             if (!item.ready) {
-              return `<span class="adm-side-link is-soon" title="Coming in ${esc(item.badge || 'next step')}"><span>${esc(item.label)}</span>${item.badge ? `<span class="adm-pill">${esc(item.badge)}</span>` : ''}</span>`;
+              return `<span class="adm-side-link is-soon"><span>${esc(item.label)}</span>${item.badge ? `<span class="adm-pill">${esc(item.badge)}</span>` : ''}</span>`;
             }
             const active = item.key === activeKey ? 'active' : '';
             const target = item.external ? ' target="_blank" rel="noopener noreferrer"' : '';
@@ -376,6 +414,8 @@
   };
 
   const bindLockForm = (onUnlocked) => {
+    bindAdminNavPass();
+
     const lockStage = document.getElementById('admLockStage');
     const shell = document.getElementById('admShell');
     const form = document.getElementById('unlockForm');
@@ -394,6 +434,30 @@
         if (lockStage) lockStage.style.display = 'flex';
         lockBtn.style.display = 'none';
       });
+    }
+
+    let hasNavPass = false;
+    try {
+      hasNavPass = sessionStorage.getItem(NAV_PASS_KEY) === '1';
+      sessionStorage.removeItem(NAV_PASS_KEY);
+    } catch {}
+
+    const navType = getNavType();
+    let fromAdminReferrer = false;
+    try {
+      if (document.referrer) {
+        const refUrl = new URL(document.referrer);
+        fromAdminReferrer = refUrl.origin === window.location.origin && isAdminPath(refUrl.pathname);
+      }
+    } catch {}
+
+    // Always force re-login on page refresh or direct URL entry outside internal admin links
+    const shouldForceLock =
+      navType === 'reload' ||
+      (!hasNavPass && !(navType === 'back_forward' && fromAdminReferrer));
+
+    if (shouldForceLock) {
+      clearSession();
     }
 
     const existing = getSession();

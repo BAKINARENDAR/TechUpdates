@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=13" />
-  <link rel="stylesheet" href="/css/admin.css?v=2" />
+  <link rel="stylesheet" href="/css/admin.css?v=3" />
   <script src="/js/theme.js?v=2"></script>
 </head>
 <body>
@@ -50,7 +50,7 @@
     </div>
   </nav>
 
-  <!-- SAME 2FA LOCK SCREEN IF OPENED DIRECTLY -->
+  <!-- 2FA LOCK SCREEN -->
   <main id="admLockStage" class="adm-lock-stage">
     <section class="adm-lock-card">
       <div class="adm-lock-head">
@@ -91,7 +91,7 @@
       </form>
 
       <div id="unlockErr" class="adm-err-box" role="alert"></div>
-      <p class="adm-lock-foot">Session clears automatically when you lock or close this tab.</p>
+      <p class="adm-lock-foot">Session clears automatically whenever you refresh, lock, or close this tab.</p>
     </section>
   </main>
 
@@ -104,7 +104,7 @@
         <div>
           <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
             <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
-            <h1>Categories &amp; SEO</h1>
+            <h1>Categories &amp; <span>SEO</span></h1>
           </div>
           <p>Add, reorder, edit headings, slugs, SEO titles, OG tags, and Google preview for every Prep Hub category.</p>
         </div>
@@ -114,7 +114,6 @@
       </div>
 
       <div class="adm-split">
-        <!-- LEFT: CATEGORY LIST -->
         <section class="adm-card" style="margin-bottom:0;">
           <div class="adm-card-head">
             <h2>All Categories</h2>
@@ -132,7 +131,6 @@
           </div>
         </section>
 
-        <!-- RIGHT: FULL EDITOR -->
         <section class="adm-card" style="margin-bottom:0;">
           <div class="adm-card-head">
             <div>
@@ -263,7 +261,7 @@
     </main>
   </div>
 
-  <script src="/js/admin-core.js?v=2"></script>
+  <script src="/js/admin-core.js?v=3"></script>
   <script src="/js/footer.js?v=4"></script>
   <script>
     (() => {

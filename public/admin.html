@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=13" />
-  <link rel="stylesheet" href="/css/admin.css?v=2" />
+  <link rel="stylesheet" href="/css/admin.css?v=3" />
   <script src="/js/theme.js?v=2"></script>
 </head>
 <body>
@@ -52,7 +52,7 @@
     </div>
   </nav>
 
-  <!-- UNTOUCHED 2FA LOGIN -->
+  <!-- 2FA LOCK SCREEN -->
   <main id="admLockStage" class="adm-lock-stage">
     <section class="adm-lock-card">
       <div class="adm-lock-head">
@@ -93,7 +93,7 @@
       </form>
 
       <div id="unlockErr" class="adm-err-box" role="alert"></div>
-      <p class="adm-lock-foot">Session clears automatically when you lock or close this tab.</p>
+      <p class="adm-lock-foot">Session clears automatically whenever you refresh, lock, or close this tab.</p>
     </section>
   </main>
 
@@ -107,7 +107,7 @@
         <div>
           <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
             <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
-            <h1>Overview</h1>
+            <h1>Admin <span>Overview</span></h1>
           </div>
           <p>Direct site dashboard. Every section opens in its own separate page.</p>
         </div>
@@ -157,54 +157,10 @@
           <div class="adm-row-item"><span class="adm-row-sub">Loading...</span></div>
         </div>
       </section>
-
-      <section class="adm-card">
-        <div class="adm-card-head">
-          <h2>Admin Build Roadmap</h2>
-          <span class="adm-pill ok">Step 2 Active</span>
-        </div>
-        <div class="adm-row-list">
-          <div class="adm-row-item">
-            <div>
-              <div class="adm-row-title">Step 1 — Admin Shell, 2FA Login &amp; TU Bot Popup</div>
-              <div class="adm-row-sub">Homepage-matching layout, separate sidebar, and reusable TU Bot popup button.</div>
-            </div>
-            <span class="adm-pill ok">Done</span>
-          </div>
-          <div class="adm-row-item">
-            <div>
-              <div class="adm-row-title">Step 2 — Categories &amp; SEO Manager</div>
-              <div class="adm-row-sub">Separate page to add, reorder, edit headings, slugs, SEO &amp; OG tags with Google preview.</div>
-            </div>
-            <a href="/admin-categories.html" class="adm-btn-ghost" style="height:30px; padding:0 12px; font-size:0.76rem;">Open</a>
-          </div>
-          <div class="adm-row-item">
-            <div>
-              <div class="adm-row-title">Step 3 — Prep Hub &amp; DSA Questions</div>
-              <div class="adm-row-sub">Edit every sheet, note, question, difficulty, topic &amp; redirect link + bot auto-fill.</div>
-            </div>
-            <span class="adm-pill">Next</span>
-          </div>
-          <div class="adm-row-item">
-            <div>
-              <div class="adm-row-title">Step 4 — Interview Experiences</div>
-              <div class="adm-row-sub">Full original articles (no source links), dark code blocks with copy button &amp; bot rewriter.</div>
-            </div>
-            <span class="adm-pill">Queued</span>
-          </div>
-          <div class="adm-row-item">
-            <div>
-              <div class="adm-row-title">Step 5 — Jobs, OA Questions &amp; Blog</div>
-              <div class="adm-row-sub">Separate pages to add/edit/delete every single item, link, and tag.</div>
-            </div>
-            <span class="adm-pill">Queued</span>
-          </div>
-        </div>
-      </section>
     </main>
   </div>
 
-  <script src="/js/admin-core.js?v=2"></script>
+  <script src="/js/admin-core.js?v=3"></script>
   <script src="/js/footer.js?v=4"></script>
   <script>
     (() => {
