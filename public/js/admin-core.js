@@ -15,9 +15,9 @@
         { key: 'categories', label: 'Categories & SEO', href: '/admin-categories.html', ready: true },
         { key: 'prep', label: 'Prep Hub & DSA', href: '/admin-prep.html', ready: true },
         { key: 'experiences', label: 'Experiences', href: '/admin-experiences.html', ready: true },
-        { key: 'oa', label: 'OA Questions', href: '/admin-oa.html', ready: false, badge: 'Soon' },
-        { key: 'jobs', label: 'Jobs', href: '/admin-jobs.html', ready: false, badge: 'Soon' },
-        { key: 'blog', label: 'Blog', href: '/admin-blog.html', ready: false, badge: 'Soon' }
+        { key: 'oa', label: 'OA Questions', href: '/admin-oa.html', ready: true },
+        { key: 'jobs', label: 'Jobs', href: '/admin-jobs.html', ready: true },
+        { key: 'blog', label: 'Blog', href: '/admin-blog.html', ready: true }
       ]
     },
     {
@@ -76,9 +76,7 @@
   };
 
   const setSession = (data) => {
-    try {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(data));
-    } catch {}
+    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(data)); } catch {}
   };
 
   const clearSession = () => {
@@ -98,17 +96,13 @@
       try {
         const targetUrl = new URL(link.getAttribute('href'), window.location.origin);
         if (targetUrl.origin === window.location.origin && isAdminPath(targetUrl.pathname)) {
-          if (getSession()) {
-            sessionStorage.setItem(NAV_PASS_KEY, '1');
-          }
+          if (getSession()) sessionStorage.setItem(NAV_PASS_KEY, '1');
         }
       } catch {}
     });
 
     window.addEventListener('pageshow', (e) => {
-      if (e.persisted && !getSession()) {
-        window.location.reload();
-      }
+      if (e.persisted && !getSession()) window.location.reload();
     });
   };
 
@@ -197,8 +191,7 @@
     root.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-copy-code="1"]');
       if (!btn) return;
-      const block = btn.closest('.tu-code-block');
-      const codeEl = block ? block.querySelector('pre code') : null;
+      const codeEl = btn.closest('.tu-code-block')?.querySelector('pre code');
       if (!codeEl) return;
       navigator.clipboard?.writeText(codeEl.textContent || '').catch(() => {});
       btn.textContent = 'Copied';
@@ -251,22 +244,18 @@
               </select>
             </div>
           </div>
-
           <div>
             <label class="adm-label" for="tuBotUrl">Link URL (optional)</label>
             <input type="url" id="tuBotUrl" class="adm-input" placeholder="https://..." autocomplete="off" />
           </div>
-
           <div>
             <label class="adm-label" for="tuBotCode">Code (optional — dark block preview)</label>
             <textarea id="tuBotCode" class="adm-textarea tu-bot-code-input" placeholder="Paste your C++ / Java / Python / JS code here..."></textarea>
           </div>
-
           <div>
             <label class="adm-label" for="tuBotPrompt">Instruction</label>
-            <textarea id="tuBotPrompt" class="adm-textarea" style="min-height:70px;" placeholder="e.g. analyse the code and write the explanation in easy way"></textarea>
+            <textarea id="tuBotPrompt" class="adm-textarea" style="min-height:70px;" placeholder="e.g. analyse the link or explain the code in easy way"></textarea>
           </div>
-
           <div id="tuBotResult" class="tu-bot-result"></div>
         </div>
         <div class="tu-bot-modal-foot">
@@ -326,7 +315,6 @@
           resultEl.innerHTML = `<p><strong>Error:</strong> ${esc(data.message || 'Request failed.')}</p>`;
           return;
         }
-
         botModalState.lastResponse = data;
         const warnLine = data.fetchError
           ? `<p style="font-size:0.8rem; color:var(--muted);"><strong>Link note:</strong> ${esc(data.fetchError)}</p>`
@@ -334,17 +322,11 @@
         const preview = data.data
           ? `<div class="tu-code-block"><div class="tu-code-head"><span>Structured Output</span><button type="button" class="tu-copy-btn" data-copy-code="1">Copy</button></div><pre><code>${esc(JSON.stringify(data.data, null, 2))}</code></pre></div>`
           : formatRichText(data.text || '');
-
         resultEl.innerHTML = warnLine + preview;
         metaEl.textContent = `${data.usedModel || 'ready'}${data.fallbackUsed ? ' (fallback)' : ''}`;
-        if (typeof botModalState.onApply === 'function') {
-          applyBtn.style.display = 'inline-flex';
-        }
+        if (typeof botModalState.onApply === 'function') applyBtn.style.display = 'inline-flex';
       } catch (err) {
-        if (err && err.authExpired) {
-          closeModal();
-          return;
-        }
+        if (err && err.authExpired) { closeModal(); return; }
         resultEl.innerHTML = '<p><strong>Error:</strong> Network error while calling TU Bot.</p>';
       } finally {
         runBtn.disabled = false;
@@ -533,7 +515,6 @@
           errBox.style.display = 'block';
           return;
         }
-
         setSession(data);
         passInput.value = '';
         totpInput.value = '';

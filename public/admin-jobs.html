@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Jobs Manager | TU Admin</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="/images/logo2.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/admin.css?v=6" />
+  <script src="/js/theme.js?v=2"></script>
+  <style>
+    .jobs-meta-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    @media (max-width: 900px) { .jobs-meta-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .jobs-meta-4 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a href="/" class="brand"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <div class="nav-links">
+          <a href="/">Jobs</a>
+          <a href="/prep">Prep Hub</a>
+          <a href="/oa">OA Questions</a>
+          <a href="/experiences">Experiences</a>
+          <a href="/admin" class="active">Admin</a>
+        </div>
+      </div>
+      <div class="nav-right">
+        <button type="button" id="lockAdminBtn" class="adm-btn-ghost" style="display:none; height:34px; padding:0 13px; font-size:0.8rem;">Lock</button>
+        <div class="tu-menu-wrap">
+          <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          </button>
+          <div id="tuMenuPopover" class="tu-menu-popover">
+            <a href="/admin">Overview</a>
+            <a href="/">Live Jobs</a>
+            <div class="tu-menu-divider"></div>
+            <button type="button" data-theme-toggle class="tu-menu-action"><span data-theme-icon></span><span data-theme-label>Switch theme</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main id="admLockStage" class="adm-lock-stage">
+    <section class="adm-lock-card">
+      <div class="adm-lock-head">
+        <div class="adm-lock-avatar"><img src="/images/logo2.png" alt="TechUpdates" /></div>
+        <h1>TU Admin</h1>
+        <p>Verify your admin password and Google Authenticator code to manage Job listings.</p>
+      </div>
+      <form id="unlockForm" autocomplete="off">
+        <div class="adm-field">
+          <label class="adm-label" for="adminPassInput">Admin Password</label>
+          <div class="adm-input-wrap">
+            <input type="password" id="adminPassInput" class="adm-input" placeholder="Enter admin password" required />
+            <button type="button" id="togglePassBtn" class="adm-eye-btn">Show</button>
+          </div>
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="totpInput">
+            <span>Google Authenticator Code</span>
+            <span id="totpHint" style="font-weight:500; color:var(--muted);">6-digit code</span>
+          </label>
+          <input type="text" id="totpInput" class="adm-input adm-otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="one-time-code" />
+        </div>
+        <button type="submit" id="unlockSubmitBtn" class="adm-btn-primary adm-btn-full">Verify &amp; Unlock</button>
+      </form>
+      <div id="unlockErr" class="adm-err-box" role="alert"></div>
+      <p class="adm-lock-foot">Session clears automatically whenever you refresh, lock, or close this tab.</p>
+    </section>
+  </main>
+
+  <div id="admShell" class="adm-shell">
+    <div id="admSideBackdrop" class="adm-side-backdrop"></div>
+    <aside id="admSidebar" class="adm-sidebar" aria-label="Admin sections"></aside>
+
+    <main class="adm-main adm-main-wide">
+      <div class="adm-topbar">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+            <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
+            <h1>Jobs <span>Manager</span></h1>
+          </div>
+          <p>Add, edit, toggle active/expired, and clean up job postings — text-only external logo links.</p>
+        </div>
+        <div class="adm-topbar-actions">
+          <button type="button" id="clearExpiredBtn" class="adm-btn-ghost">Clear Expired (<span id="expiredCountTop">0</span>)</button>
+          <button type="button" id="newJobBtn" class="adm-btn-primary">+ New Job</button>
+        </div>
+      </div>
+
+      <div class="adm-split">
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <h2>All Jobs</h2>
+            <span id="jobCountPill" class="adm-pill">0</span>
+          </div>
+          <div class="adm-field" style="margin-bottom:8px;">
+            <select id="jobStatusFilter" class="adm-select adm-select-sm">
+              <option value="all">All Status</option>
+              <option value="active">Active Only</option>
+              <option value="expired">Expired Only</option>
+            </select>
+          </div>
+          <div class="adm-search-pill" style="height:36px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="jobSearchInput" placeholder="Search company, role, city..." autocomplete="off" />
+          </div>
+          <div id="jobsList" class="adm-cat-list adm-list-scroll">
+            <p class="adm-hint">Loading jobs...</p>
+          </div>
+        </section>
+
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h2 id="editorHeading">New Job Listing</h2>
+                <span id="dirtyPill" class="adm-pill warn" style="display:none;">Unsaved</span>
+                <span id="statusPill" class="adm-pill ok" style="display:none;">Active</span>
+              </div>
+              <div id="editorSub" class="adm-hint" style="margin-top:2px;">Create a verified job or internship listing directly.</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="toggleStatusBtn" class="adm-btn-ghost adm-btn-sm" style="display:none;">Mark Expired</button>
+              <a id="jobLiveLink" href="/" target="_blank" rel="noopener noreferrer" class="adm-btn-ghost adm-btn-sm" style="display:none;">View Live</a>
+            </div>
+          </div>
+
+          <div id="jobMsgBox" class="adm-status-box" role="status"></div>
+
+          <div class="adm-toolbox">
+            <div class="adm-inline-row">
+              <input type="url" id="quickJobUrl" class="adm-input adm-input-sm" placeholder="Optional: paste career portal URL for TU Bot to analyze details..." autocomplete="off" />
+              <button type="button" id="botAnalyzeJobBtn" class="tu-bot-btn is-compact">
+                <img src="/images/logo2.png" alt="TU Bot" />
+                <span>TU Bot Extract</span>
+              </button>
+            </div>
+          </div>
+
+          <form id="jobForm" autocomplete="off">
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="jobTitle">Job Title *</label>
+                <input type="text" id="jobTitle" class="adm-input" placeholder="e.g. Software Engineer Intern" required />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="jobCompany">Company Name *</label>
+                <div class="adm-inline-row">
+                  <input type="text" id="jobCompany" class="adm-input" placeholder="e.g. Microsoft" required />
+                  <button type="button" id="detectLogoBtn" class="adm-btn-ghost adm-btn-sm" style="height:42px;">Detect Logo</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="jobLocation">Location</label>
+                <input type="text" id="jobLocation" class="adm-input" placeholder="e.g. Bengaluru, India" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="jobApplyLink">Official Apply Link *</label>
+                <div class="adm-inline-row">
+                  <input type="url" id="jobApplyLink" class="adm-input" placeholder="https://careers..." required />
+                  <a id="openApplyBtn" href="#" target="_blank" rel="noopener noreferrer" class="adm-mini-btn" style="width:42px; height:42px; display:none;" title="Open apply link">&#8599;</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="jobLogoUrl">Logo URL (external text link only — no base64)</label>
+              <div class="adm-inline-row">
+                <img id="jobLogoPreview" class="adm-logo-thumb" alt="Logo preview" style="display:none;" />
+                <input type="text" id="jobLogoUrl" class="adm-input" placeholder="Auto-resolved from company or https://..." />
+              </div>
+            </div>
+
+            <div class="jobs-meta-4">
+              <div class="adm-field">
+                <label class="adm-label" for="jobIsActive">Status</label>
+                <select id="jobIsActive" class="adm-select adm-select-sm">
+                  <option value="true">Active</option>
+                  <option value="false">Expired</option>
+                </select>
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="jobRoleType">Role Type</label>
+                <select id="jobRoleType" class="adm-select adm-select-sm">
+                  <option value="true">Internship</option>
+                  <option value="false">Full-time</option>
+                </select>
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="jobDomain">Domain</label>
+                <select id="jobDomain" class="adm-select adm-select-sm">
+                  <option value="software">Software</option>
+                  <option value="ai-data">AI &amp; Data</option>
+                  <option value="misc">Misc</option>
+                </select>
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="jobSource">Source</label>
+                <input type="text" id="jobSource" class="adm-input adm-input-sm" placeholder="manual" />
+              </div>
+            </div>
+
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="jobWorkMode">Work Mode (optional)</label>
+                <input type="text" id="jobWorkMode" class="adm-input adm-input-sm" placeholder="e.g. Remote / Hybrid / On-site" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="jobSkills">Skills (comma separated, optional)</label>
+                <input type="text" id="jobSkills" class="adm-input adm-input-sm" placeholder="e.g. C++, Python, SQL, Node.js" />
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="jobHighlights">
+                <span>Card Highlights (one bullet per line, optional)</span>
+                <button type="button" id="botHighlightsBtn" class="tu-bot-btn is-compact">
+                  <img src="/images/logo2.png" alt="TU Bot" />
+                  <span>TU Bot</span>
+                </button>
+              </label>
+              <textarea id="jobHighlights" class="adm-textarea" style="min-height:76px;" placeholder="2027 batch eligible&#10;Strong DSA fundamentals"></textarea>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="jobContent">
+                <span>Job Description &amp; Eligibility *</span>
+                <button type="button" id="botContentBtn" class="tu-bot-btn is-compact">
+                  <img src="/images/logo2.png" alt="TU Bot" />
+                  <span>Clean with TU Bot</span>
+                </button>
+              </label>
+              <textarea id="jobContent" class="adm-textarea" style="min-height:175px;" placeholder="Clean role summary, eligibility, responsibilities, and skills..." required></textarea>
+            </div>
+
+            <div class="adm-form-actions">
+              <button type="button" id="jobDeleteBtn" class="adm-btn-danger" style="display:none;">Delete Job</button>
+              <div style="display:flex; gap:8px; margin-left:auto;">
+                <button type="button" id="jobResetBtn" class="adm-btn-ghost">Reset</button>
+                <button type="submit" id="jobSaveBtn" class="adm-btn-primary">Publish Job</button>
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/admin-core.js?v=6"></script>
+  <script src="/js/footer.js?v=4"></script>
+  <script>
+    (() => {
+      const { esc, safeHref, apiFetch, toast, openBotPopup, renderSidebar, bindLockForm } = window.TUAdmin;
+      renderSidebar('jobs');
+
+      const createJobSlug = (job) => {
+        const raw = `${job.company || ''} ${job.title || ''}`
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+          .slice(0, 80);
+        return raw ? `${raw}-${job._id}` : String(job._id);
+      };
+
+      let jobs = [];
+      let counts = { total: 0, active: 0, expired: 0 };
+      let selectedId = null;
+      let currentDoc = null;
+      let isDirty = false;
+
+      const expiredCountTop = document.getElementById('expiredCountTop');
+      const jobCountPill = document.getElementById('jobCountPill');
+      const jobStatusFilter = document.getElementById('jobStatusFilter');
+      const jobSearchInput = document.getElementById('jobSearchInput');
+      const jobsList = document.getElementById('jobsList');
+      const editorHeading = document.getElementById('editorHeading');
+      const editorSub = document.getElementById('editorSub');
+      const dirtyPill = document.getElementById('dirtyPill');
+      const statusPill = document.getElementById('statusPill');
+      const toggleStatusBtn = document.getElementById('toggleStatusBtn');
+      const jobLiveLink = document.getElementById('jobLiveLink');
+      const jobMsgBox = document.getElementById('jobMsgBox');
+      const jobForm = document.getElementById('jobForm');
+
+      const jobTitle = document.getElementById('jobTitle');
+      const jobCompany = document.getElementById('jobCompany');
+      const jobLocation = document.getElementById('jobLocation');
+      const jobApplyLink = document.getElementById('jobApplyLink');
+      const openApplyBtn = document.getElementById('openApplyBtn');
+      const jobLogoUrl = document.getElementById('jobLogoUrl');
+      const jobLogoPreview = document.getElementById('jobLogoPreview');
+      const jobIsActive = document.getElementById('jobIsActive');
+      const jobRoleType = document.getElementById('jobRoleType');
+      const jobDomain = document.getElementById('jobDomain');
+      const jobSource = document.getElementById('jobSource');
+      const jobWorkMode = document.getElementById('jobWorkMode');
+      const jobSkills = document.getElementById('jobSkills');
+      const jobHighlights = document.getElementById('jobHighlights');
+      const jobContent = document.getElementById('jobContent');
+      const detectLogoBtn = document.getElementById('detectLogoBtn');
+      const jobSaveBtn = document.getElementById('jobSaveBtn');
+      const jobDeleteBtn = document.getElementById('jobDeleteBtn');
+
+      const setDirty = (v) => { isDirty = Boolean(v); dirtyPill.style.display = isDirty ? 'inline-flex' : 'none'; };
+      const showMsg = (msg, isErr = false) => {
+        if (!msg) { jobMsgBox.style.display = 'none'; return; }
+        jobMsgBox.textContent = msg;
+        jobMsgBox.classList.toggle('is-err', isErr);
+        jobMsgBox.style.display = 'block';
+      };
+
+      const syncLogo = () => {
+        const u = safeHref(jobLogoUrl.value.trim());
+        if (u) { jobLogoPreview.src = u; jobLogoPreview.style.display = 'block'; }
+        else jobLogoPreview.style.display = 'none';
+      };
+      jobLogoPreview.addEventListener('error', () => { jobLogoPreview.style.display = 'none'; });
+
+      const syncApplyBtn = () => {
+        const u = safeHref(jobApplyLink.value.trim());
+        if (u) { openApplyBtn.href = u; openApplyBtn.style.display = 'inline-flex'; }
+        else openApplyBtn.style.display = 'none';
+      };
+
+      const renderList = () => {
+        expiredCountTop.textContent = String(counts.expired || 0);
+        jobCountPill.textContent = `${jobs.length} / ${counts.total || jobs.length}`;
+        if (!jobs.length) {
+          jobsList.innerHTML = '<p class="adm-hint">No matching jobs found.</p>';
+          return;
+        }
+        jobsList.innerHTML = jobs.map((j) => {
+          const active = j.isActive !== false;
+          return `
+            <div class="adm-cat-item ${String(j._id) === String(selectedId) ? 'active' : ''}" data-job-id="${esc(j._id)}">
+              <div class="adm-cat-info">
+                <div class="adm-cat-name">${esc(j.company)} — ${esc(j.title)}</div>
+                <div class="adm-cat-meta">
+                  <span class="adm-pill ${active ? 'ok' : ''}">${active ? 'Active' : 'Expired'}</span>
+                  <span>${esc(j.location || 'India')}</span>
+                </div>
+              </div>
+            </div>`;
+        }).join('');
+      };
+
+      const fillForm = (doc) => {
+        showMsg('');
+        if (!doc) {
+          selectedId = null;
+          currentDoc = null;
+          editorHeading.textContent = 'New Job Listing';
+          editorSub.textContent = 'Create a verified job or internship listing directly.';
+          statusPill.style.display = 'none';
+          toggleStatusBtn.style.display = 'none';
+          jobLiveLink.style.display = 'none';
+          jobDeleteBtn.style.display = 'none';
+          jobSaveBtn.textContent = 'Publish Job';
+
+          jobTitle.value = '';
+          jobCompany.value = '';
+          jobLocation.value = 'India';
+          jobApplyLink.value = '';
+          jobLogoUrl.value = '';
+          jobIsActive.value = 'true';
+          jobRoleType.value = 'true';
+          jobDomain.value = 'software';
+          jobSource.value = 'manual';
+          jobWorkMode.value = '';
+          jobSkills.value = '';
+          jobHighlights.value = '';
+          jobContent.value = '';
+        } else {
+          selectedId = String(doc._id);
+          currentDoc = doc;
+          const active = doc.isActive !== false;
+          editorHeading.textContent = `Edit: ${doc.company}`;
+          editorSub.textContent = doc.title || '';
+          statusPill.textContent = active ? 'Active' : 'Expired';
+          statusPill.className = `adm-pill ${active ? 'ok' : ''}`;
+          statusPill.style.display = 'inline-flex';
+          toggleStatusBtn.textContent = active ? 'Mark Expired' : 'Mark Active';
+          toggleStatusBtn.style.display = 'inline-flex';
+          jobLiveLink.href = `/job/${createJobSlug(doc)}`;
+          jobLiveLink.style.display = 'inline-flex';
+          jobDeleteBtn.style.display = 'inline-flex';
+          jobSaveBtn.textContent = 'Save Changes';
+
+          jobTitle.value = doc.title || '';
+          jobCompany.value = doc.company || '';
+          jobLocation.value = doc.location || '';
+          jobApplyLink.value = doc.applyLink || '';
+          jobLogoUrl.value = doc.logoUrl || '';
+          jobIsActive.value = active ? 'true' : 'false';
+          jobRoleType.value = doc.isIntern === false ? 'false' : 'true';
+          jobDomain.value = ['software', 'ai-data', 'misc'].includes(doc.domainCategory) ? doc.domainCategory : 'software';
+          jobSource.value = doc.source || 'manual';
+          jobWorkMode.value = doc.workMode || '';
+          jobSkills.value = Array.isArray(doc.skills) ? doc.skills.join(', ') : '';
+          jobHighlights.value = Array.isArray(doc.highlights) ? doc.highlights.join('\n') : '';
+          jobContent.value = doc.content || '';
+        }
+        syncLogo();
+        syncApplyBtn();
+        setDirty(false);
+        renderList();
+      };
+
+      const loadOne = async (id) => {
+        try {
+          const res = await apiFetch(`/api/admin-agent/manage/jobs/${encodeURIComponent(id)}`);
+          const data = await res.json();
+          if (res.ok) fillForm(data);
+          else showMsg(data.message || 'Failed to load job.', true);
+        } catch (err) { if (!err?.authExpired) showMsg('Network error.', true); }
+      };
+
+      const loadJobs = async (pickId = null) => {
+        try {
+          const params = new URLSearchParams({
+            status: jobStatusFilter.value,
+            q: jobSearchInput.value.trim()
+          });
+          const res = await apiFetch(`/api/admin-agent/manage/jobs?${params.toString()}`);
+          const data = await res.json();
+          if (!res.ok) return;
+          jobs = Array.isArray(data.jobs) ? data.jobs : [];
+          counts = data.counts || counts;
+          renderList();
+          if (pickId) await loadOne(pickId);
+          else if (!selectedId && jobs.length) await loadOne(jobs[0]._id);
+          else if (!jobs.length && !selectedId) fillForm(null);
+        } catch (err) { if (!err?.authExpired) jobsList.innerHTML = '<p class="adm-hint">Failed to load jobs.</p>'; }
+      };
+
+      document.getElementById('newJobBtn').addEventListener('click', () => {
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        fillForm(null);
+        jobTitle.focus();
+      });
+
+      jobStatusFilter.addEventListener('change', () => loadJobs());
+      let searchTimer = null;
+      jobSearchInput.addEventListener('input', () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => loadJobs(), 220);
+      });
+
+      jobsList.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-job-id]');
+        if (!card || String(card.dataset.jobId) === String(selectedId)) return;
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        loadOne(card.dataset.jobId);
+      });
+
+      [jobTitle, jobCompany, jobLocation, jobIsActive, jobRoleType, jobDomain, jobSource, jobWorkMode, jobSkills, jobHighlights, jobContent].forEach((el) => {
+        el.addEventListener('input', () => setDirty(true));
+      });
+      jobApplyLink.addEventListener('input', () => { syncApplyBtn(); setDirty(true); });
+      jobLogoUrl.addEventListener('input', () => { syncLogo(); setDirty(true); });
+
+      detectLogoBtn.addEventListener('click', async () => {
+        const comp = jobCompany.value.trim();
+        if (!comp) return showMsg('Enter Company Name first.', true);
+        detectLogoBtn.disabled = true;
+        try {
+          const r = await fetch(`/api/logo/resolve?company=${encodeURIComponent(comp)}&applyLink=${encodeURIComponent(jobApplyLink.value.trim())}`);
+          const d = await r.json();
+          if (d.logoUrl) { jobLogoUrl.value = d.logoUrl; syncLogo(); setDirty(true); toast('Logo detected'); }
+          else toast('No logo found');
+        } catch { toast('Lookup failed'); }
+        finally { detectLogoBtn.disabled = false; }
+      });
+
+      document.getElementById('botAnalyzeJobBtn').addEventListener('click', () => {
+        const refUrl = document.getElementById('quickJobUrl').value.trim() || jobApplyLink.value.trim();
+        openBotPopup({
+          title: 'TU Bot — Extract Job Details',
+          subtitle: 'Reads a career link or pasted text and prepares clean listing copy',
+          mode: 'general',
+          defaultUrl: refUrl,
+          defaultPrompt: 'Extract the clean Job Title, Company, Location, Eligibility, Responsibilities, and Skills from this job link. No promo lines or emojis.',
+          onApply: (resp) => {
+            if (!resp?.text) return false;
+            jobContent.value = resp.text.trim();
+            if (refUrl && !jobApplyLink.value.trim()) { jobApplyLink.value = refUrl; syncApplyBtn(); }
+            setDirty(true);
+            toast('Extracted to description');
+            return true;
+          }
+        });
+      });
+
+      document.getElementById('botHighlightsBtn').addEventListener('click', () => {
+        openBotPopup({
+          title: 'TU Bot — Job Highlights',
+          subtitle: 'Generates 3–4 short bullet points for the homepage job card',
+          mode: 'general',
+          context: `Company: ${jobCompany.value}\nTitle: ${jobTitle.value}\nLocation: ${jobLocation.value}\nDescription:\n${jobContent.value.slice(0, 2000)}`,
+          defaultPrompt: 'Write 3 short plain-text highlight lines (one per line, no bullet symbols, under 8 words each).',
+          onApply: (resp) => {
+            if (!resp?.text) return false;
+            jobHighlights.value = resp.text.replace(/^[-*•]\s*/gm, '').trim();
+            setDirty(true);
+            toast('Highlights applied');
+            return true;
+          }
+        });
+      });
+
+      document.getElementById('botContentBtn').addEventListener('click', () => {
+        openBotPopup({
+          title: 'TU Bot — Clean Description',
+          subtitle: 'Removes emojis, promo links & formats clearly',
+          mode: 'general',
+          context: jobContent.value,
+          defaultPrompt: 'Rewrite this job description cleanly with headings like About the Role, Responsibilities, Eligibility, and Skills. Remove WhatsApp/Telegram promos and emojis.',
+          onApply: (resp) => {
+            if (!resp?.text) return false;
+            jobContent.value = resp.text.trim();
+            setDirty(true);
+            toast('Description cleaned');
+            return true;
+          }
+        });
+      });
+
+      toggleStatusBtn.addEventListener('click', async () => {
+        if (!selectedId) return;
+        toggleStatusBtn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/admin-agent/manage/jobs/${encodeURIComponent(selectedId)}/toggle`, { method: 'PATCH' });
+          const data = await res.json();
+          if (res.ok) { await loadJobs(data._id); toast(data.isActive === false ? 'Marked expired' : 'Marked active'); }
+        } catch {}
+        finally { toggleStatusBtn.disabled = false; }
+      });
+
+      document.getElementById('clearExpiredBtn').addEventListener('click', async () => {
+        if (!counts.expired) return toast('No expired jobs to clear');
+        if (!window.confirm(`Delete all ${counts.expired} expired job(s) permanently?`)) return;
+        try {
+          const res = await apiFetch('/api/admin-agent/manage/jobs/bulk/expired', { method: 'DELETE' });
+          const data = await res.json();
+          if (res.ok) { selectedId = null; currentDoc = null; await loadJobs(null); toast(`Deleted ${data.deletedCount} expired job(s)`); }
+        } catch {}
+      });
+
+      document.getElementById('jobResetBtn').addEventListener('click', () => fillForm(currentDoc));
+
+      jobForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showMsg('');
+        const payload = {
+          title: jobTitle.value.trim(),
+          company: jobCompany.value.trim(),
+          location: jobLocation.value.trim() || 'India',
+          applyLink: jobApplyLink.value.trim(),
+          logoUrl: jobLogoUrl.value.trim(),
+          isActive: jobIsActive.value === 'true',
+          isIntern: jobRoleType.value === 'true',
+          domainCategory: jobDomain.value,
+          source: jobSource.value.trim() || 'manual',
+          workMode: jobWorkMode.value.trim(),
+          skills: jobSkills.value.split(',').map((s) => s.trim()).filter(Boolean),
+          highlights: jobHighlights.value.split(/\r?\n/).map((h) => h.trim()).filter(Boolean),
+          content: jobContent.value.trim()
+        };
+        if (!payload.title || !payload.company || !payload.applyLink) return showMsg('Title, Company, and Apply Link are required.', true);
+
+        const isEdit = Boolean(selectedId);
+        jobSaveBtn.disabled = true;
+        jobSaveBtn.textContent = isEdit ? 'Saving...' : 'Publishing...';
+        try {
+          const res = await apiFetch(
+            isEdit ? `/api/admin-agent/manage/jobs/${encodeURIComponent(selectedId)}` : '/api/admin-agent/manage/jobs',
+            { method: isEdit ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+          );
+          const data = await res.json();
+          if (!res.ok) return showMsg(data.message || 'Save failed.', true);
+          await loadJobs(data._id);
+          showMsg(isEdit ? 'Job updated.' : 'Job published.');
+          toast(isEdit ? 'Saved' : 'Published');
+        } catch (err) { if (!err?.authExpired) showMsg('Network error.', true); }
+        finally { jobSaveBtn.disabled = false; jobSaveBtn.textContent = selectedId ? 'Save Changes' : 'Publish Job'; }
+      });
+
+      jobDeleteBtn.addEventListener('click', async () => {
+        if (!selectedId || !currentDoc) return;
+        if (!window.confirm(`Delete "${currentDoc.company} — ${currentDoc.title}" permanently?`)) return;
+        jobDeleteBtn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/admin-agent/manage/jobs/${encodeURIComponent(selectedId)}`, { method: 'DELETE' });
+          if (!res.ok) return showMsg('Delete failed.', true);
+          selectedId = null; currentDoc = null; setDirty(false);
+          await loadJobs(null);
+          toast('Job deleted');
+        } catch (err) { if (!err?.authExpired) showMsg('Network error.', true); }
+        finally { jobDeleteBtn.disabled = false; }
+      });
+
+      bindLockForm(() => loadJobs(null));
+    })();
+  </script>
+</body>
+</html>

@@ -3251,5 +3251,5 @@ router.post('/chat', verifyAdmin, async (req, res) => {
 
 router.verifyAdmin = verifyAdmin;
 router.verifyAdminToken = verifyAdminToken;
-
+router.use('/manage', require('./adminManageRoutes'));
 module.exports = router;

@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OA Questions | TU Admin</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="/images/logo2.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/admin.css?v=6" />
+  <script src="/js/theme.js?v=2"></script>
+  <style>
+    .oa-meta-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+    @media (max-width: 900px) { .oa-meta-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 560px) { .oa-meta-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a href="/" class="brand"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <div class="nav-links">
+          <a href="/">Jobs</a>
+          <a href="/prep">Prep Hub</a>
+          <a href="/oa">OA Questions</a>
+          <a href="/experiences">Experiences</a>
+          <a href="/admin" class="active">Admin</a>
+        </div>
+      </div>
+      <div class="nav-right">
+        <button type="button" id="lockAdminBtn" class="adm-btn-ghost" style="display:none; height:34px; padding:0 13px; font-size:0.8rem;">Lock</button>
+        <div class="tu-menu-wrap">
+          <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          </button>
+          <div id="tuMenuPopover" class="tu-menu-popover">
+            <a href="/admin">Overview</a>
+            <a href="/oa">Live OA Hub</a>
+            <div class="tu-menu-divider"></div>
+            <button type="button" data-theme-toggle class="tu-menu-action"><span data-theme-icon></span><span data-theme-label>Switch theme</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main id="admLockStage" class="adm-lock-stage">
+    <section class="adm-lock-card">
+      <div class="adm-lock-head">
+        <div class="adm-lock-avatar"><img src="/images/logo2.png" alt="TechUpdates" /></div>
+        <h1>TU Admin</h1>
+        <p>Verify your admin password and Google Authenticator code to manage OA Questions.</p>
+      </div>
+      <form id="unlockForm" autocomplete="off">
+        <div class="adm-field">
+          <label class="adm-label" for="adminPassInput">Admin Password</label>
+          <div class="adm-input-wrap">
+            <input type="password" id="adminPassInput" class="adm-input" placeholder="Enter admin password" required />
+            <button type="button" id="togglePassBtn" class="adm-eye-btn">Show</button>
+          </div>
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="totpInput">
+            <span>Google Authenticator Code</span>
+            <span id="totpHint" style="font-weight:500; color:var(--muted);">6-digit code</span>
+          </label>
+          <input type="text" id="totpInput" class="adm-input adm-otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="one-time-code" />
+        </div>
+        <button type="submit" id="unlockSubmitBtn" class="adm-btn-primary adm-btn-full">Verify &amp; Unlock</button>
+      </form>
+      <div id="unlockErr" class="adm-err-box" role="alert"></div>
+      <p class="adm-lock-foot">Session clears automatically whenever you refresh, lock, or close this tab.</p>
+    </section>
+  </main>
+
+  <div id="admShell" class="adm-shell">
+    <div id="admSideBackdrop" class="adm-side-backdrop"></div>
+    <aside id="admSidebar" class="adm-sidebar" aria-label="Admin sections"></aside>
+
+    <main class="adm-main adm-main-wide">
+      <div class="adm-topbar">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+            <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
+            <h1>OA <span>Questions</span></h1>
+          </div>
+          <p>Manage company-wise online assessment hubs, exam tags, topics, difficulty, and links.</p>
+        </div>
+        <div class="adm-topbar-actions">
+          <button type="button" id="newHubBtn" class="adm-btn-primary">+ New OA Hub</button>
+        </div>
+      </div>
+
+      <div class="adm-split">
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <h2>Companies</h2>
+            <span id="oaCountPill" class="adm-pill">0</span>
+          </div>
+          <div class="adm-search-pill" style="height:36px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="oaSearchInput" placeholder="Search company..." autocomplete="off" />
+          </div>
+          <div id="oaHubList" class="adm-cat-list adm-list-scroll">
+            <p class="adm-hint">Loading OA hubs...</p>
+          </div>
+        </section>
+
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h2 id="editorHeading">New OA Hub</h2>
+                <span id="dirtyPill" class="adm-pill warn" style="display:none;">Unsaved</span>
+                <span id="viewsPill" class="adm-pill" style="display:none;">0 views</span>
+              </div>
+              <div id="editorSub" class="adm-hint" style="margin-top:2px;">Add a company OA hub and auto-fetch coding question links.</div>
+            </div>
+            <a id="oaLiveLink" href="/oa" target="_blank" rel="noopener noreferrer" class="adm-btn-ghost adm-btn-sm" style="display:none;">View Live</a>
+          </div>
+
+          <div id="oaMsgBox" class="adm-status-box" role="status"></div>
+
+          <form id="oaForm" autocomplete="off">
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="oaCompany">Company Name *</label>
+                <div class="adm-inline-row">
+                  <input type="text" id="oaCompany" class="adm-input" placeholder="e.g. Amazon" required />
+                  <button type="button" id="detectLogoBtn" class="adm-btn-ghost adm-btn-sm" style="height:42px;">Detect Logo</button>
+                </div>
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="oaSlug">URL Slug *</label>
+                <input type="text" id="oaSlug" class="adm-input" placeholder="e.g. amazon-oa-questions" required />
+                <div id="oaSlugPreview" class="adm-hint">Live URL: /oa/slug</div>
+              </div>
+            </div>
+
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="oaTitle">Page Title (H1) *</label>
+                <input type="text" id="oaTitle" class="adm-input" placeholder="e.g. Amazon Online Assessment (OA) Questions" required />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="oaLogoUrl">Logo URL (link only)</label>
+                <div class="adm-inline-row">
+                  <img id="oaLogoPreview" class="adm-logo-thumb" alt="Logo preview" style="display:none;" />
+                  <input type="text" id="oaLogoUrl" class="adm-input" placeholder="Auto-resolved or https://..." />
+                </div>
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="oaSummary">
+                <span>Summary</span>
+                <button type="button" id="botSummaryBtn" class="tu-bot-btn is-compact">
+                  <img src="/images/logo2.png" alt="TU Bot" />
+                  <span>TU Bot</span>
+                </button>
+              </label>
+              <textarea id="oaSummary" class="adm-textarea" style="min-height:66px;" placeholder="Short description for this company OA hub..."></textarea>
+            </div>
+
+            <div class="adm-serp-box">
+              <div class="adm-serp-label">Title &amp; Summary Preview</div>
+              <div class="adm-serp-site">
+                <img src="/images/logo2.png" alt="TechUpdates" />
+                <div class="adm-serp-url" id="oaSerpUrl">https://techupdates.me/oa/slug</div>
+              </div>
+              <div class="adm-serp-title" id="oaSerpTitle">Company OA Questions | TechUpdates</div>
+              <div class="adm-serp-desc" id="oaSerpDesc">Summary preview updates live as you edit.</div>
+            </div>
+
+            <div class="adm-section-head">
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                <h3>OA Question Links</h3>
+                <span id="oaTotalBadge" class="adm-pill">0</span>
+                <span id="oaEasyBadge" class="adm-pill ok">Easy 0</span>
+                <span id="oaMedBadge" class="adm-pill warn">Medium 0</span>
+                <span id="oaHardBadge" class="adm-pill bad">Hard 0</span>
+              </div>
+              <button type="button" id="addBlankOaBtn" class="adm-btn-ghost adm-btn-sm">+ Add Link</button>
+            </div>
+
+            <div class="adm-toolbox">
+              <textarea id="quickOaUrls" class="adm-textarea" style="min-height:66px;" placeholder="Paste 1 or more OA coding URLs (one per line) to auto-detect title, source, difficulty &amp; topic..."></textarea>
+              <div class="adm-toolbox-actions">
+                <span class="adm-hint" style="margin:0;">Supports LeetCode GraphQL &amp; general page titles. Duplicates skipped.</span>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <button type="button" id="botQuickOaBtn" class="tu-bot-btn is-compact">
+                    <img src="/images/logo2.png" alt="TU Bot" />
+                    <span>TU Bot Analyze</span>
+                  </button>
+                  <button type="button" id="autoFetchOaBtn" class="adm-btn-primary adm-btn-sm" style="height:32px;">Auto-Fetch Links</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="adm-prob-toolbar">
+              <div class="adm-search-pill">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="text" id="linkSearchInput" placeholder="Filter links by title, topic, exam, or batch..." autocomplete="off" />
+              </div>
+              <select id="linkDiffFilter" class="adm-select adm-select-pill">
+                <option value="all">All Difficulties</option>
+                <option value="Easy">Easy</option>
+                <option value="Medium">Medium</option>
+                <option value="Hard">Hard</option>
+              </select>
+            </div>
+
+            <div id="oaLinksList" class="adm-prob-list">
+              <p class="adm-hint">No links yet. Paste URLs above or click + Add Link.</p>
+            </div>
+            <div id="oaPager" class="adm-pager" style="display:none;"></div>
+
+            <div class="adm-form-actions">
+              <button type="button" id="oaDeleteBtn" class="adm-btn-danger" style="display:none;">Delete Hub</button>
+              <div style="display:flex; gap:8px; margin-left:auto;">
+                <button type="button" id="oaResetBtn" class="adm-btn-ghost">Reset</button>
+                <button type="submit" id="oaSaveBtn" class="adm-btn-primary">Create Hub</button>
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/admin-core.js?v=6"></script>
+  <script src="/js/footer.js?v=4"></script>
+  <script>
+    (() => {
+      const { esc, safeHref, toSlug, apiFetch, toast, botTriggerHtml, openBotPopup, renderSidebar, bindLockForm } = window.TUAdmin;
+      renderSidebar('oa');
+
+      const BASE_URL = 'https://techupdates.me';
+      const PAGE_SIZE = 20;
+      const SVG_UP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>';
+      const SVG_DOWN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="6 13 12 19 18 13"/></svg>';
+      const SVG_EXT = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>';
+      const SVG_DEL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+      let hubs = [];
+      let selectedId = null;
+      let currentDoc = null;
+      let links = [];
+      let page = 1;
+      let slugTouched = false;
+      let isDirty = false;
+
+      const oaCountPill = document.getElementById('oaCountPill');
+      const oaSearchInput = document.getElementById('oaSearchInput');
+      const oaHubList = document.getElementById('oaHubList');
+      const editorHeading = document.getElementById('editorHeading');
+      const editorSub = document.getElementById('editorSub');
+      const dirtyPill = document.getElementById('dirtyPill');
+      const viewsPill = document.getElementById('viewsPill');
+      const oaLiveLink = document.getElementById('oaLiveLink');
+      const oaMsgBox = document.getElementById('oaMsgBox');
+      const oaForm = document.getElementById('oaForm');
+
+      const oaCompany = document.getElementById('oaCompany');
+      const oaSlug = document.getElementById('oaSlug');
+      const oaSlugPreview = document.getElementById('oaSlugPreview');
+      const oaTitle = document.getElementById('oaTitle');
+      const oaLogoUrl = document.getElementById('oaLogoUrl');
+      const oaLogoPreview = document.getElementById('oaLogoPreview');
+      const oaSummary = document.getElementById('oaSummary');
+      const oaSerpUrl = document.getElementById('oaSerpUrl');
+      const oaSerpTitle = document.getElementById('oaSerpTitle');
+      const oaSerpDesc = document.getElementById('oaSerpDesc');
+      const detectLogoBtn = document.getElementById('detectLogoBtn');
+
+      const quickOaUrls = document.getElementById('quickOaUrls');
+      const autoFetchOaBtn = document.getElementById('autoFetchOaBtn');
+      const linkSearchInput = document.getElementById('linkSearchInput');
+      const linkDiffFilter = document.getElementById('linkDiffFilter');
+      const oaLinksList = document.getElementById('oaLinksList');
+      const oaPager = document.getElementById('oaPager');
+      const oaSaveBtn = document.getElementById('oaSaveBtn');
+      const oaDeleteBtn = document.getElementById('oaDeleteBtn');
+
+      const setDirty = (v) => { isDirty = Boolean(v); dirtyPill.style.display = isDirty ? 'inline-flex' : 'none'; };
+      const showMsg = (msg, isErr = false) => {
+        if (!msg) { oaMsgBox.style.display = 'none'; return; }
+        oaMsgBox.textContent = msg;
+        oaMsgBox.classList.toggle('is-err', isErr);
+        oaMsgBox.style.display = 'block';
+      };
+
+      const syncLogo = () => {
+        const u = safeHref(oaLogoUrl.value.trim());
+        if (u) { oaLogoPreview.src = u; oaLogoPreview.style.display = 'block'; }
+        else oaLogoPreview.style.display = 'none';
+      };
+      oaLogoPreview.addEventListener('error', () => { oaLogoPreview.style.display = 'none'; });
+
+      const syncPreview = () => {
+        const s = toSlug(oaSlug.value || (oaCompany.value ? oaCompany.value + '-oa-questions' : ''));
+        const url = `${BASE_URL}/oa/${s || 'slug'}`;
+        oaSlugPreview.textContent = `Live URL: ${url}`;
+        oaSerpUrl.textContent = url;
+        oaSerpTitle.textContent = oaTitle.value.trim() ? `${oaTitle.value.trim()} | TechUpdates` : 'Company OA Questions | TechUpdates';
+        oaSerpDesc.textContent = oaSummary.value.trim() || 'Summary preview updates live as you edit.';
+      };
+
+      const updateCounts = () => {
+        document.getElementById('oaTotalBadge').textContent = String(links.length);
+        document.getElementById('oaEasyBadge').textContent = `Easy ${links.filter((l) => l.difficulty === 'Easy').length}`;
+        document.getElementById('oaMedBadge').textContent = `Medium ${links.filter((l) => l.difficulty === 'Medium').length}`;
+        document.getElementById('oaHardBadge').textContent = `Hard ${links.filter((l) => l.difficulty === 'Hard').length}`;
+      };
+
+      const renderHubList = () => {
+        const q = oaSearchInput.value.trim().toLowerCase();
+        const filtered = hubs.filter((h) => !q || `${h.company} ${h.slug} ${h.title}`.toLowerCase().includes(q));
+        oaCountPill.textContent = `${filtered.length} / ${hubs.length}`;
+        if (!filtered.length) {
+          oaHubList.innerHTML = '<p class="adm-hint">No OA hubs yet. Click + New OA Hub to add one.</p>';
+          return;
+        }
+        oaHubList.innerHTML = filtered.map((h) => `
+          <div class="adm-cat-item ${String(h._id) === String(selectedId) ? 'active' : ''}" data-hub-id="${esc(h._id)}">
+            <div class="adm-cat-info">
+              <div class="adm-cat-name">${esc(h.company)}</div>
+              <div class="adm-cat-meta"><span class="adm-pill">${h.questionCount || 0} Qs</span><span>/${esc(h.slug)}</span></div>
+            </div>
+          </div>`).join('');
+      };
+
+      const renderLinks = () => {
+        updateCounts();
+        const q = linkSearchInput.value.trim().toLowerCase();
+        const diff = linkDiffFilter.value;
+        const reorderOff = Boolean(q) || diff !== 'all';
+        const filtered = [];
+        links.forEach((l, idx) => {
+          if (diff !== 'all' && l.difficulty !== diff) return;
+          if (q && !`${l.title} ${l.topic} ${l.examName} ${l.batch} ${l.source} ${l.url}`.toLowerCase().includes(q)) return;
+          filtered.push({ l, idx });
+        });
+
+        if (!links.length) {
+          oaLinksList.innerHTML = '<p class="adm-hint">No links yet. Paste URLs above or click + Add Link.</p>';
+          oaPager.style.display = 'none';
+          return;
+        }
+        if (!filtered.length) {
+          oaLinksList.innerHTML = '<p class="adm-hint">No links match your filter.</p>';
+          oaPager.style.display = 'none';
+          return;
+        }
+
+        const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+        if (page > totalPages) page = totalPages;
+        const start = (page - 1) * PAGE_SIZE;
+        const slice = filtered.slice(start, start + PAGE_SIZE);
+
+        oaLinksList.innerHTML = slice.map(({ l, idx }, pos) => {
+          const safeDiff = ['Easy', 'Medium', 'Hard'].includes(l.difficulty) ? l.difficulty : 'Medium';
+          const href = safeHref(l.url);
+          const upDis = reorderOff || idx === 0 ? 'disabled' : '';
+          const dnDis = reorderOff || idx === links.length - 1 ? 'disabled' : '';
+          return `
+            <div class="adm-prob-row" data-idx="${idx}" style="animation-delay:${Math.min(pos * 14, 140)}ms;">
+              <div class="adm-prob-head">
+                <span class="adm-prob-index">#${idx + 1}</span>
+                <input type="text" class="adm-input adm-input-sm adm-prob-title-input" data-field="title" value="${esc(l.title)}" placeholder="Question title" />
+                <div class="adm-prob-actions">
+                  ${botTriggerHtml({ iconOnly: true, title: 'TU Bot: Analyze OA link', className: 'js-oa-bot' })}
+                  <button type="button" class="adm-mini-btn" data-act="up" title="Move up" ${upDis}>${SVG_UP}</button>
+                  <button type="button" class="adm-mini-btn" data-act="down" title="Move down" ${dnDis}>${SVG_DOWN}</button>
+                  ${href ? `<a href="${esc(href)}" target="_blank" rel="noopener noreferrer" class="adm-mini-btn" title="Open link">${SVG_EXT}</a>` : ''}
+                  <button type="button" class="adm-mini-btn is-danger" data-act="del" title="Delete link">${SVG_DEL}</button>
+                </div>
+              </div>
+              <div class="adm-prob-url-row">
+                <select class="adm-select adm-select-sm adm-diff-select" data-field="difficulty" data-diff="${safeDiff}">
+                  <option value="Easy" ${safeDiff === 'Easy' ? 'selected' : ''}>Easy</option>
+                  <option value="Medium" ${safeDiff === 'Medium' ? 'selected' : ''}>Medium</option>
+                  <option value="Hard" ${safeDiff === 'Hard' ? 'selected' : ''}>Hard</option>
+                </select>
+                <input type="url" class="adm-input adm-input-sm" data-field="url" value="${esc(l.url)}" placeholder="https://..." />
+              </div>
+              <div class="oa-meta-grid">
+                <input type="text" class="adm-input adm-input-sm" data-field="examName" value="${esc(l.examName)}" placeholder="Exam (e.g. Online Assessment)" />
+                <input type="text" class="adm-input adm-input-sm" data-field="topic" value="${esc(l.topic)}" placeholder="Topic (e.g. Graphs)" />
+                <input type="text" class="adm-input adm-input-sm" data-field="batch" value="${esc(l.batch)}" placeholder="Batch (e.g. 2026 / 2027)" />
+                <input type="text" class="adm-input adm-input-sm" data-field="source" value="${esc(l.source)}" placeholder="Source (LeetCode / GFG)" />
+              </div>
+            </div>`;
+        }).join('');
+
+        if (totalPages > 1) {
+          oaPager.style.display = 'flex';
+          oaPager.innerHTML = `<span>Showing ${start + 1}–${Math.min(start + PAGE_SIZE, filtered.length)} of ${filtered.length}</span>
+            <div class="adm-pager-btns">
+              <button type="button" class="adm-btn-ghost adm-btn-sm" data-p="${page - 1}" ${page <= 1 ? 'disabled' : ''}>Prev</button>
+              <span class="adm-pill">${page} / ${totalPages}</span>
+              <button type="button" class="adm-btn-ghost adm-btn-sm" data-p="${page + 1}" ${page >= totalPages ? 'disabled' : ''}>Next</button>
+            </div>`;
+        } else {
+          oaPager.style.display = 'none';
+        }
+      };
+
+      const fillForm = (doc) => {
+        showMsg('');
+        page = 1;
+        linkSearchInput.value = '';
+        linkDiffFilter.value = 'all';
+
+        if (!doc) {
+          selectedId = null;
+          currentDoc = null;
+          slugTouched = false;
+          editorHeading.textContent = 'New OA Hub';
+          editorSub.textContent = 'Add a company OA hub and auto-fetch coding question links.';
+          viewsPill.style.display = 'none';
+          oaLiveLink.style.display = 'none';
+          oaDeleteBtn.style.display = 'none';
+          oaSaveBtn.textContent = 'Create Hub';
+          oaCompany.value = '';
+          oaSlug.value = '';
+          oaTitle.value = '';
+          oaLogoUrl.value = '';
+          oaSummary.value = '';
+          links = [];
+        } else {
+          selectedId = String(doc._id);
+          currentDoc = doc;
+          slugTouched = true;
+          editorHeading.textContent = `Edit: ${doc.company}`;
+          editorSub.textContent = `${(doc.links || []).length} OA question links`;
+          viewsPill.textContent = `${doc.views || 0} views`;
+          viewsPill.style.display = 'inline-flex';
+          oaLiveLink.href = `/oa/${encodeURIComponent(doc.slug)}`;
+          oaLiveLink.style.display = 'inline-flex';
+          oaDeleteBtn.style.display = 'inline-flex';
+          oaSaveBtn.textContent = 'Save Changes';
+          oaCompany.value = doc.company || '';
+          oaSlug.value = doc.slug || '';
+          oaTitle.value = doc.title || '';
+          oaLogoUrl.value = doc.logoUrl || '';
+          oaSummary.value = doc.summary || '';
+          links = (doc.links || []).map((l) => ({
+            _id: l._id || '',
+            title: l.title || '',
+            url: l.url || '',
+            source: l.source || 'External Source',
+            examName: l.examName || 'Online Assessment',
+            topic: l.topic || 'DSA',
+            difficulty: ['Easy', 'Medium', 'Hard'].includes(l.difficulty) ? l.difficulty : 'Medium',
+            batch: l.batch || '2026 / 2027'
+          }));
+        }
+        syncLogo();
+        syncPreview();
+        renderLinks();
+        setDirty(false);
+        renderHubList();
+      };
+
+      const loadOne = async (id) => {
+        try {
+          const res = await apiFetch(`/api/admin-agent/manage/oa/${encodeURIComponent(id)}`);
+          const data = await res.json();
+          if (res.ok) fillForm(data);
+          else showMsg(data.message || 'Failed to load OA hub.', true);
+        } catch (err) { if (!err?.authExpired) showMsg('Network error.', true); }
+      };
+
+      const loadAll = async (pickId = null) => {
+        try {
+          const res = await apiFetch('/api/admin-agent/manage/oa');
+          hubs = res.ok ? await res.json() : [];
+          renderHubList();
+          if (pickId) await loadOne(pickId);
+          else if (!selectedId && hubs.length) await loadOne(hubs[0]._id);
+          else if (!hubs.length) fillForm(null);
+        } catch (err) { if (!err?.authExpired) oaHubList.innerHTML = '<p class="adm-hint">Failed to load OA hubs.</p>'; }
+      };
+
+      document.getElementById('newHubBtn').addEventListener('click', () => {
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        fillForm(null);
+        oaCompany.focus();
+      });
+
+      oaSearchInput.addEventListener('input', renderHubList);
+      oaHubList.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-hub-id]');
+        if (!card || String(card.dataset.hubId) === String(selectedId)) return;
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        loadOne(card.dataset.hubId);
+      });
+
+      oaCompany.addEventListener('input', () => {
+        const v = oaCompany.value.trim();
+        if (!selectedId && !slugTouched) {
+          oaSlug.value = v ? `${toSlug(v)}-oa-questions` : '';
+          oaTitle.value = v ? `${v} Online Assessment (OA) Questions` : '';
+        }
+        syncPreview();
+        setDirty(true);
+      });
+      oaSlug.addEventListener('input', () => { slugTouched = true; syncPreview(); setDirty(true); });
+      [oaTitle, oaSummary].forEach((el) => el.addEventListener('input', () => { syncPreview(); setDirty(true); }));
+      oaLogoUrl.addEventListener('input', () => { syncLogo(); setDirty(true); });
+
+      detectLogoBtn.addEventListener('click', async () => {
+        const comp = oaCompany.value.trim();
+        if (!comp) return showMsg('Enter a Company Name first.', true);
+        detectLogoBtn.disabled = true;
+        try {
+          const r = await fetch(`/api/logo/resolve?company=${encodeURIComponent(comp)}`);
+          const d = await r.json();
+          if (d.logoUrl) { oaLogoUrl.value = d.logoUrl; syncLogo(); setDirty(true); toast('Logo detected'); }
+          else toast('No logo found');
+        } catch { toast('Lookup failed'); }
+        finally { detectLogoBtn.disabled = false; }
+      });
+
+      document.getElementById('botSummaryBtn').addEventListener('click', () => {
+        openBotPopup({
+          title: 'TU Bot — OA Summary',
+          subtitle: 'Writes a concise overview for this company OA page',
+          mode: 'general',
+          context: `Company: ${oaCompany.value}\nQuestions: ${links.length}`,
+          defaultPrompt: 'Write one clean 1–2 sentence summary for this company OA questions hub (no year numbers, no quotes).',
+          onApply: (resp) => {
+            if (!resp?.text) return false;
+            oaSummary.value = resp.text.replace(/^["']|["']$/g, '').trim();
+            syncPreview();
+            setDirty(true);
+            toast('Summary applied');
+            return true;
+          }
+        });
+      });
+
+      autoFetchOaBtn.addEventListener('click', async () => {
+        const text = quickOaUrls.value.trim();
+        if (!text) return showMsg('Paste one or more URLs first.', true);
+        autoFetchOaBtn.disabled = true;
+        autoFetchOaBtn.textContent = 'Fetching...';
+        try {
+          const res = await apiFetch('/api/admin-agent/manage/oa/fetch-links', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text })
+          });
+          const data = await res.json();
+          if (!res.ok) return showMsg(data.message || 'Auto-fetch failed.', true);
+          const seen = new Set(links.map((x) => String(x.url || '').toLowerCase().replace(/\/+$/, '')).filter(Boolean));
+          let added = 0, skipped = 0;
+          (data.links || []).forEach((nl) => {
+            const k = String(nl.url || '').toLowerCase().replace(/\/+$/, '');
+            if (k && seen.has(k)) { skipped += 1; return; }
+            links.unshift({ _id: '', ...nl });
+            if (k) seen.add(k);
+            added += 1;
+          });
+          if (added) { quickOaUrls.value = ''; page = 1; setDirty(true); renderLinks(); }
+          showMsg(`Added ${added} link(s)${skipped ? `, skipped ${skipped} duplicate(s)` : ''}. Click Save Changes.`);
+          toast(`Added ${added} link(s)`);
+        } catch (err) { if (!err?.authExpired) showMsg('Network error.', true); }
+        finally { autoFetchOaBtn.disabled = false; autoFetchOaBtn.textContent = 'Auto-Fetch Links'; }
+      });
+
+      document.getElementById('botQuickOaBtn').addEventListener('click', () => {
+        const firstUrl = (quickOaUrls.value.match(/https?:\/\/[^\s]+/i) || [''])[0];
+        openBotPopup({
+          title: 'TU Bot — Analyze OA Link',
+          subtitle: 'Detects title, topic, difficulty, and platform',
+          mode: 'analyze_dsa',
+          defaultUrl: firstUrl,
+          context: `Company: ${oaCompany.value}`,
+          defaultPrompt: 'Analyze this OA coding question link and return JSON with title, company, topic, difficulty, and platform.',
+          onApply: (resp) => {
+            const d = resp?.data;
+            if (!d || typeof d !== 'object') { toast('Bot did not return JSON'); return false; }
+            const usedUrl = document.getElementById('tuBotUrl').value.trim() || firstUrl;
+            links.unshift({
+              _id: '',
+              title: String(d.title || 'OA Coding Problem').trim(),
+              url: usedUrl,
+              source: String(d.platform || 'External Source').trim(),
+              examName: 'Online Assessment',
+              topic: String(d.topic || 'DSA').trim(),
+              difficulty: ['Easy', 'Medium', 'Hard'].includes(d.difficulty) ? d.difficulty : 'Medium',
+              batch: '2026 / 2027'
+            });
+            page = 1;
+            setDirty(true);
+            renderLinks();
+            toast('Link added — Save Changes');
+            return true;
+          }
+        });
+      });
+
+      document.getElementById('addBlankOaBtn').addEventListener('click', () => {
+        linkSearchInput.value = '';
+        linkDiffFilter.value = 'all';
+        links.unshift({ _id: '', title: '', url: '', source: 'LeetCode', examName: 'Online Assessment', topic: 'DSA', difficulty: 'Medium', batch: '2026 / 2027' });
+        page = 1;
+        setDirty(true);
+        renderLinks();
+        oaLinksList.querySelector('[data-field="title"]')?.focus();
+      });
+
+      linkSearchInput.addEventListener('input', () => { page = 1; renderLinks(); });
+      linkDiffFilter.addEventListener('change', () => { page = 1; renderLinks(); });
+      oaPager.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-p]');
+        if (!b || b.disabled) return;
+        page = Number(b.dataset.p) || 1;
+        renderLinks();
+      });
+
+      oaLinksList.addEventListener('input', (e) => {
+        const row = e.target.closest('[data-idx]');
+        if (!row) return;
+        const l = links[Number(row.dataset.idx)];
+        const f = e.target.dataset.field;
+        if (l && f) { l[f] = e.target.value; setDirty(true); }
+      });
+
+      oaLinksList.addEventListener('change', (e) => {
+        const row = e.target.closest('[data-idx]');
+        if (!row || e.target.dataset.field !== 'difficulty') return;
+        const l = links[Number(row.dataset.idx)];
+        if (!l) return;
+        l.difficulty = e.target.value;
+        e.target.setAttribute('data-diff', l.difficulty);
+        updateCounts();
+        setDirty(true);
+      });
+
+      oaLinksList.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-idx]');
+        if (!row) return;
+        const idx = Number(row.dataset.idx);
+        const l = links[idx];
+        if (!l) return;
+
+        if (e.target.closest('.js-oa-bot')) {
+          openBotPopup({
+            title: `TU Bot — OA Question #${idx + 1}`,
+            subtitle: 'Detects title, difficulty, topic & platform',
+            mode: 'analyze_dsa',
+            defaultUrl: l.url || '',
+            context: `Company: ${oaCompany.value}\nCurrent Title: ${l.title}`,
+            defaultPrompt: 'Analyze this OA coding link and return JSON with title, company, topic, difficulty, and platform.',
+            onApply: (resp) => {
+              const d = resp?.data;
+              if (!d || typeof d !== 'object') return false;
+              if (d.title) l.title = String(d.title).trim();
+              if (['Easy', 'Medium', 'Hard'].includes(d.difficulty)) l.difficulty = d.difficulty;
+              if (d.topic) l.topic = String(d.topic).trim();
+              if (d.platform) l.source = String(d.platform).trim();
+              const nextUrl = document.getElementById('tuBotUrl').value.trim();
+              if (nextUrl) l.url = nextUrl;
+              setDirty(true);
+              renderLinks();
+              toast('Question updated');
+              return true;
+            }
+          });
+          return;
+        }
+
+        const btn = e.target.closest('[data-act]');
+        if (!btn) return;
+        const act = btn.dataset.act;
+        if (act === 'up' && idx > 0) { const [m] = links.splice(idx, 1); links.splice(idx - 1, 0, m); setDirty(true); renderLinks(); }
+        else if (act === 'down' && idx < links.length - 1) { const [m] = links.splice(idx, 1); links.splice(idx + 1, 0, m); setDirty(true); renderLinks(); }
+        else if (act === 'del') { links.splice(idx, 1); setDirty(true); renderLinks(); }
+      });
+
+      document.getElementById('oaResetBtn').addEventListener('click', () => fillForm(currentDoc));
+
+      oaForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showMsg('');
+        const payload = {
+          company: oaCompany.value.trim(),
+          slug: toSlug(oaSlug.value || `${oaCompany.value}-oa-questions`),
+          title: oaTitle.value.trim(),
+          logoUrl: oaLogoUrl.value.trim(),
+          summary: oaSummary.value.trim(),
+          links: links.filter((x) => x.title.trim() || x.url.trim())
+        };
+        if (!payload.company || !payload.slug || !payload.title) return showMsg('Company, Slug, and Title are required.', true);
+
+        const isEdit = Boolean(selectedId);
+        oaSaveBtn.disabled = true;
+        oaSaveBtn.textContent = isEdit ? 'Saving...' : 'Creating...';
+        try {
+          const res = await apiFetch(
+            isEdit ? `/api/admin-agent/manage/oa/${encodeURIComponent(selectedId)}` : '/api/admin-agent/manage/oa',
+            { method: isEdit ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+          );
+          const data = await res.json();
+          if (!res.ok) return showMsg(data.message || 'Save failed.', true);
+          await loadAll(data._id);
+          showMsg(`${isEdit ? 'OA hub saved' : 'OA hub created'} (${payload.links.length} links).`);
+          toast(isEdit ? 'Saved' : 'Created');
+        } catch (err) { if (!err?.authExpired) showMsg('Network error.', true); }
+        finally { oaSaveBtn.disabled = false; oaSaveBtn.textContent = selectedId ? 'Save Changes' : 'Create Hub'; }
+      });
+
+      oaDeleteBtn.addEventListener('click', async () => {
+        if (!selectedId || !currentDoc) return;
+        if (!window.confirm(`Delete "${currentDoc.company}" OA hub permanently?`)) return;
+        oaDeleteBtn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/admin-agent/manage/oa/${encodeURIComponent(selectedId)}`, { method: 'DELETE' });
+          if (!res.ok) return showMsg('Delete failed.', true);
+          selectedId = null; currentDoc = null; setDirty(false);
+          await loadAll(null);
+          toast('OA hub deleted');
+        } catch (err) { if (!err?.authExpired) showMsg('Network error.', true); }
+        finally { oaDeleteBtn.disabled = false; }
+      });
+
+      bindLockForm(() => loadAll(null));
+    })();
+  </script>
+</body>
+</html>

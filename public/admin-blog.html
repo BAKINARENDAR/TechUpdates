@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blog Manager | TU Admin</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="/images/logo2.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/admin.css?v=6" />
+  <script src="/js/theme.js?v=2"></script>
+  <style>
+    .blog-meta-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .blog-cta-grid { display: grid; grid-template-columns: 1fr 1.3fr; gap: 8px; margin-top: 8px; }
+    @media (max-width: 720px) { .blog-meta-3, .blog-cta-grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a href="/" class="brand"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <div class="nav-links">
+          <a href="/">Jobs</a>
+          <a href="/prep">Prep Hub</a>
+          <a href="/oa">OA Questions</a>
+          <a href="/experiences">Experiences</a>
+          <a href="/admin" class="active">Admin</a>
+        </div>
+      </div>
+      <div class="nav-right">
+        <button type="button" id="lockAdminBtn" class="adm-btn-ghost" style="display:none; height:34px; padding:0 13px; font-size:0.8rem;">Lock</button>
+        <div class="tu-menu-wrap">
+          <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+          </button>
+          <div id="tuMenuPopover" class="tu-menu-popover">
+            <a href="/admin">Overview</a>
+            <a href="/blog">Live Blog</a>
+            <div class="tu-menu-divider"></div>
+            <button type="button" data-theme-toggle class="tu-menu-action"><span data-theme-icon></span><span data-theme-label>Switch theme</span></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main id="admLockStage" class="adm-lock-stage">
+    <section class="adm-lock-card">
+      <div class="adm-lock-head">
+        <div class="adm-lock-avatar"><img src="/images/logo2.png" alt="TechUpdates" /></div>
+        <h1>TU Admin</h1>
+        <p>Verify your admin password and Google Authenticator code to manage Blog posts.</p>
+      </div>
+      <form id="unlockForm" autocomplete="off">
+        <div class="adm-field">
+          <label class="adm-label" for="adminPassInput">Admin Password</label>
+          <div class="adm-input-wrap">
+            <input type="password" id="adminPassInput" class="adm-input" placeholder="Enter admin password" required />
+            <button type="button" id="togglePassBtn" class="adm-eye-btn">Show</button>
+          </div>
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="totpInput">
+            <span>Google Authenticator Code</span>
+            <span id="totpHint" style="font-weight:500; color:var(--muted);">6-digit code</span>
+          </label>
+          <input type="text" id="totpInput" class="adm-input adm-otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="one-time-code" />
+        </div>
+        <button type="submit" id="unlockSubmitBtn" class="adm-btn-primary adm-btn-full">Verify &amp; Unlock</button>
+      </form>
+      <div id="unlockErr" class="adm-err-box" role="alert"></div>
+      <p class="adm-lock-foot">Session clears automatically whenever you refresh, lock, or close this tab.</p>
+    </section>
+  </main>
+
+  <div id="admShell" class="adm-shell">
+    <div id="admSideBackdrop" class="adm-side-backdrop"></div>
+    <aside id="admSidebar" class="adm-sidebar" aria-label="Admin sections"></aside>
+
+    <main class="adm-main adm-main-wide">
+      <div class="adm-topbar">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+            <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
+            <h1>Blog <span>Manager</span></h1>
+          </div>
+          <p>Auto-seeds your existing guides into text-only MongoDB so you can add, edit, or delete every section and SEO tag.</p>
+        </div>
+        <div class="adm-topbar-actions">
+          <button type="button" id="newPostBtn" class="adm-btn-primary">+ New Post</button>
+        </div>
+      </div>
+
+      <div class="adm-split">
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <h2>All Articles</h2>
+            <span id="blogCountPill" class="adm-pill">0</span>
+          </div>
+          <div class="adm-search-pill" style="height:36px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="blogSearchInput" placeholder="Search articles..." autocomplete="off" />
+          </div>
+          <div id="blogList" class="adm-cat-list adm-list-scroll">
+            <p class="adm-hint">Loading articles...</p>
+          </div>
+        </section>
+
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h2 id="editorHeading">New Blog Post</h2>
+                <span id="dirtyPill" class="adm-pill warn" style="display:none;">Unsaved</span>
+              </div>
+              <div id="editorSub" class="adm-hint" style="margin-top:2px;">Structured sections match your live /blog/:slug template.</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button type="button" id="togglePreviewBtn" class="adm-btn-ghost adm-btn-sm">Preview</button>
+              <a id="blogLiveLink" href="/blog" target="_blank" rel="noopener noreferrer" class="adm-btn-ghost adm-btn-sm" style="display:none;">View Live</a>
+            </div>
+          </div>
+
+          <div id="blogMsgBox" class="adm-status-box" role="status"></div>
+
+          <form id="blogForm" autocomplete="off">
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="blogTitle">Article Title *</label>
+                <input type="text" id="blogTitle" class="adm-input" placeholder="e.g. How to Prepare for SDE Internships" required />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="blogSlug">URL Slug *</label>
+                <input type="text" id="blogSlug" class="adm-input" placeholder="e.g. sde-internship-guide" required />
+                <div id="blogSlugPreview" class="adm-hint">Live URL: /blog/slug</div>
+              </div>
+            </div>
+
+            <div class="blog-meta-3">
+              <div class="adm-field">
+                <label class="adm-label" for="blogCategory">Category</label>
+                <input type="text" id="blogCategory" class="adm-input" placeholder="e.g. Placement Guide" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="blogReadTime">Read Time</label>
+                <input type="text" id="blogReadTime" class="adm-input" placeholder="e.g. 6 min read" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="blogDisplayDate">Display Date</label>
+                <input type="text" id="blogDisplayDate" class="adm-input" placeholder="e.g. Dec 20, 2026" />
+              </div>
+            </div>
+
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="blogPublishedAt">Published Date</label>
+                <input type="date" id="blogPublishedAt" class="adm-input" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="blogUpdatedAt">Updated Date</label>
+                <input type="date" id="blogUpdatedAt" class="adm-input" />
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="blogSummary">
+                <span>Article Summary (shown on /blog cards)</span>
+                <button type="button" id="botSummaryBtn" class="tu-bot-btn is-compact">
+                  <img src="/images/logo2.png" alt="TU Bot" />
+                  <span>TU Bot</span>
+                </button>
+              </label>
+              <textarea id="blogSummary" class="adm-textarea" style="min-height:66px;" placeholder="Concise overview of the guide..."></textarea>
+            </div>
+
+            <div class="adm-section-head">
+              <h3>SEO &amp; Google Preview</h3>
+              <button type="button" id="botSeoBtn" class="tu-bot-btn is-compact">
+                <img src="/images/logo2.png" alt="TU Bot" />
+                <span>Auto-Fill SEO</span>
+              </button>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="blogKeyword">Target Keyword(s)</label>
+              <input type="text" id="blogKeyword" class="adm-input" placeholder="e.g. off campus internship guide india" />
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="blogDesc">
+                <span>SEO Meta Description</span>
+                <span id="blogDescCount" class="adm-char-count">0 / 155</span>
+              </label>
+              <textarea id="blogDesc" class="adm-textarea" style="min-height:64px;" placeholder="Summary shown in Google search results..."></textarea>
+            </div>
+
+            <div class="adm-serp-box">
+              <div class="adm-serp-label">Google Search Preview</div>
+              <div class="adm-serp-site">
+                <img src="/images/logo2.png" alt="TechUpdates" />
+                <div class="adm-serp-url" id="blogSerpUrl">https://techupdates.me/blog/slug</div>
+              </div>
+              <div class="adm-serp-title" id="blogSerpTitle">Article Title | TechUpdates Blog</div>
+              <div class="adm-serp-desc" id="blogSerpDesc">Meta description preview updates live as you edit.</div>
+            </div>
+
+            <div class="adm-section-head">
+              <div style="display:flex; align-items:center; gap:8px;">
+                <h3>Sections</h3>
+                <span id="secCountBadge" class="adm-pill">0</span>
+              </div>
+              <button type="button" id="addSectionBtn" class="adm-btn-ghost adm-btn-sm">+ Add Section</button>
+            </div>
+
+            <div id="sectionsList" class="adm-prob-list">
+              <p class="adm-hint">No sections yet. Click + Add Section to start writing.</p>
+            </div>
+
+            <div id="blogPreviewBox" class="adm-md-preview" style="display:none; margin-top:16px;"></div>
+
+            <div class="adm-form-actions">
+              <button type="button" id="blogDeleteBtn" class="adm-btn-danger" style="display:none;">Delete Post</button>
+              <div style="display:flex; gap:8px; margin-left:auto;">
+                <button type="button" id="blogResetBtn" class="adm-btn-ghost">Reset</button>
+                <button type="submit" id="blogSaveBtn" class="adm-btn-primary">Create Post</button>
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/admin-core.js?v=6"></script>
+  <script src="/js/footer.js?v=4"></script>
+  <script>
+    (() => {
+      const { esc, toSlug, apiFetch, toast, botTriggerHtml, openBotPopup, renderSidebar, bindLockForm } = window.TUAdmin;
+      renderSidebar('blog');
+
+      const BASE_URL = 'https://techupdates.me';
+      const SVG_UP = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>';
+      const SVG_DOWN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="6 13 12 19 18 13"/></svg>';
+      const SVG_DEL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+      let posts = [];
+      let selectedId = null;
+      let currentDoc = null;
+      let sections = [];
+      let slugTouched = false;
+      let isDirty = false;
+      let showPreview = false;
+
+      const blogCountPill = document.getElementById('blogCountPill');
+      const blogSearchInput = document.getElementById('blogSearchInput');
+      const blogList = document.getElementById('blogList');
+      const editorHeading = document.getElementById('editorHeading');
+      const editorSub = document.getElementById('editorSub');
+      const dirtyPill = document.getElementById('dirtyPill');
+      const blogLiveLink = document.getElementById('blogLiveLink');
+      const blogMsgBox = document.getElementById('blogMsgBox');
+      const blogForm = document.getElementById('blogForm');
+
+      const blogTitle = document.getElementById('blogTitle');
+      const blogSlug = document.getElementById('blogSlug');
+      const blogSlugPreview = document.getElementById('blogSlugPreview');
+      const blogCategory = document.getElementById('blogCategory');
+      const blogReadTime = document.getElementById('blogReadTime');
+      const blogDisplayDate = document.getElementById('blogDisplayDate');
+      const blogPublishedAt = document.getElementById('blogPublishedAt');
+      const blogUpdatedAt = document.getElementById('blogUpdatedAt');
+      const blogSummary = document.getElementById('blogSummary');
+      const blogKeyword = document.getElementById('blogKeyword');
+      const blogDesc = document.getElementById('blogDesc');
+      const blogDescCount = document.getElementById('blogDescCount');
+      const blogSerpUrl = document.getElementById('blogSerpUrl');
+      const blogSerpTitle = document.getElementById('blogSerpTitle');
+      const blogSerpDesc = document.getElementById('blogSerpDesc');
+      const secCountBadge = document.getElementById('secCountBadge');
+      const sectionsList = document.getElementById('sectionsList');
+      const blogPreviewBox = document.getElementById('blogPreviewBox');
+      const togglePreviewBtn = document.getElementById('togglePreviewBtn');
+      const blogSaveBtn = document.getElementById('blogSaveBtn');
+      const blogDeleteBtn = document.getElementById('blogDeleteBtn');
+
+      const setDirty = (v) => { isDirty = Boolean(v); dirtyPill.style.display = isDirty ? 'inline-flex' : 'none'; };
+      const showMsg = (msg, isErr = false) => {
+        if (!msg) { blogMsgBox.style.display = 'none'; return; }
+        blogMsgBox.textContent = msg;
+        blogMsgBox.classList.toggle('is-err', isErr);
+        blogMsgBox.style.display = 'block';
+      };
+
+      const todayIso = () => new Date().toISOString().slice(0, 10);
+
+      const syncPreviews = () => {
+        const s = toSlug(blogSlug.value || blogTitle.value);
+        const url = `${BASE_URL}/blog/${s || 'slug'}`;
+        blogSlugPreview.textContent = `Live URL: ${url}`;
+        blogSerpUrl.textContent = url;
+        blogSerpTitle.textContent = blogTitle.value.trim() ? `${blogTitle.value.trim()} | TechUpdates Blog` : 'Article Title | TechUpdates Blog';
+        blogSerpDesc.textContent = blogDesc.value.trim() || blogSummary.value.trim() || 'Meta description preview updates live as you edit.';
+        blogDescCount.textContent = `${blogDesc.value.trim().length} / 155`;
+
+        if (showPreview) {
+          const secsHtml = sections.map((sec) => {
+            const pHtml = (sec.paragraphs || []).map((p) => `<p>${esc(p)}</p>`).join('');
+            const bHtml = (sec.bullets || []).length ? `<ul>${sec.bullets.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : '';
+            const cHtml = sec.cta?.label && sec.cta?.href ? `<p><strong>CTA:</strong> <a href="${esc(sec.cta.href)}" target="_blank" rel="noopener noreferrer">${esc(sec.cta.label)} &rarr;</a></p>` : '';
+            return `<h2>${esc(sec.heading || 'Untitled Section')}</h2>${pHtml}${bHtml}${cHtml}`;
+          }).join('');
+          blogPreviewBox.innerHTML = `<h2 style="margin-top:0;">${esc(blogTitle.value || 'Article Title')}</h2><p style="color:var(--muted);">${esc(blogSummary.value)}</p>${secsHtml || '<p class="adm-hint">Add sections to preview article content.</p>'}`;
+          blogPreviewBox.style.display = 'block';
+        } else {
+          blogPreviewBox.style.display = 'none';
+        }
+      };
+
+      const renderBlogList = () => {
+        const q = blogSearchInput.value.trim().toLowerCase();
+        const filtered = posts.filter((p) => !q || `${p.title} ${p.slug} ${p.category}`.toLowerCase().includes(q));
+        blogCountPill.textContent = `${filtered.length} / ${posts.length}`;
+        if (!filtered.length) {
+          blogList.innerHTML = '<p class="adm-hint">No blog posts yet.</p>';
+          return;
+        }
+        blogList.innerHTML = filtered.map((p) => `
+          <div class="adm-cat-item ${String(p._id) === String(selectedId) ? 'active' : ''}" data-post-id="${esc(p._id)}">
+            <div class="adm-cat-info">
+              <div class="adm-cat-name">${esc(p.title)}</div>
+              <div class="adm-cat-meta"><span class="adm-pill">${esc(p.category || 'Guide')}</span><span>${p.sectionCount || 0} sec</span></div>
+            </div>
+          </div>`).join('');
+      };
+
+      const renderSections = () => {
+        secCountBadge.textContent = String(sections.length);
+        if (!sections.length) {
+          sectionsList.innerHTML = '<p class="adm-hint">No sections yet. Click + Add Section to start writing.</p>';
+          return;
+        }
+        sectionsList.innerHTML = sections.map((sec, idx) => {
+          const pText = (sec.paragraphs || []).join('\n\n');
+          const bText = (sec.bullets || []).join('\n');
+          return `
+            <div class="adm-prob-row" data-sec-idx="${idx}">
+              <div class="adm-prob-head">
+                <span class="adm-prob-index">#${idx + 1}</span>
+                <input type="text" class="adm-input adm-input-sm adm-prob-title-input" data-field="heading" value="${esc(sec.heading)}" placeholder="Section heading (H2)" />
+                <div class="adm-prob-actions">
+                  ${botTriggerHtml({ iconOnly: true, title: 'TU Bot: Draft or improve this section', className: 'js-sec-bot' })}
+                  <button type="button" class="adm-mini-btn" data-act="up" title="Move up" ${idx === 0 ? 'disabled' : ''}>${SVG_UP}</button>
+                  <button type="button" class="adm-mini-btn" data-act="down" title="Move down" ${idx === sections.length - 1 ? 'disabled' : ''}>${SVG_DOWN}</button>
+                  <button type="button" class="adm-mini-btn is-danger" data-act="del" title="Delete section">${SVG_DEL}</button>
+                </div>
+              </div>
+              <div class="adm-field" style="margin:8px 0;">
+                <input type="text" class="adm-input adm-input-sm" data-field="id" value="${esc(sec.id)}" placeholder="Section anchor ID (auto from heading)" />
+              </div>
+              <div class="adm-field" style="margin:8px 0;">
+                <label class="adm-label" style="font-size:0.78rem;">Paragraphs (blank line splits paragraphs)</label>
+                <textarea class="adm-textarea" data-field="paragraphs" style="min-height:84px;" placeholder="Write paragraphs...">${esc(pText)}</textarea>
+              </div>
+              <div class="adm-field" style="margin:8px 0 0;">
+                <label class="adm-label" style="font-size:0.78rem;">Bullet Points (one per line, optional)</label>
+                <textarea class="adm-textarea" data-field="bullets" style="min-height:66px;" placeholder="Point 1&#10;Point 2">${esc(bText)}</textarea>
+              </div>
+              <div class="blog-cta-grid">
+                <input type="text" class="adm-input adm-input-sm" data-field="ctaLabel" value="${esc(sec.cta?.label || '')}" placeholder="Optional CTA button label" />
+                <input type="text" class="adm-input adm-input-sm" data-field="ctaHref" value="${esc(sec.cta?.href || '')}" placeholder="Optional CTA link (/prep or https://...)" />
+              </div>
+            </div>`;
+        }).join('');
+      };
+
+      const fillForm = (doc) => {
+        showMsg('');
+        if (!doc) {
+          selectedId = null;
+          currentDoc = null;
+          slugTouched = false;
+          editorHeading.textContent = 'New Blog Post';
+          editorSub.textContent = 'Structured sections match your live /blog/:slug template.';
+          blogLiveLink.style.display = 'none';
+          blogDeleteBtn.style.display = 'none';
+          blogSaveBtn.textContent = 'Create Post';
+          blogTitle.value = '';
+          blogSlug.value = '';
+          blogCategory.value = 'Placement Guide';
+          blogReadTime.value = '5 min read';
+          blogDisplayDate.value = new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+          blogPublishedAt.value = todayIso();
+          blogUpdatedAt.value = todayIso();
+          blogSummary.value = '';
+          blogKeyword.value = '';
+          blogDesc.value = '';
+          sections = [];
+        } else {
+          selectedId = String(doc._id);
+          currentDoc = doc;
+          slugTouched = true;
+          editorHeading.textContent = `Edit: ${doc.title}`;
+          editorSub.textContent = `${(doc.sections || []).length} sections`;
+          blogLiveLink.href = `/blog/${encodeURIComponent(doc.slug)}`;
+          blogLiveLink.style.display = 'inline-flex';
+          blogDeleteBtn.style.display = 'inline-flex';
+          blogSaveBtn.textContent = 'Save Changes';
+          blogTitle.value = doc.title || '';
+          blogSlug.value = doc.slug || '';
+          blogCategory.value = doc.category || 'Guide';
+          blogReadTime.value = doc.readTime || '5 min read';
+          blogDisplayDate.value = doc.displayDate || '';
+          blogPublishedAt.value = String(doc.publishedAt || '').slice(0, 10);
+          blogUpdatedAt.value = String(doc.updatedAtDate || '').slice(0, 10);
+          blogSummary.value = doc.summary || '';
+          blogKeyword.value = doc.targetKeyword || '';
+          blogDesc.value = doc.description || '';
+          sections = (doc.sections || []).map((s) => ({
+            id: s.id || '',
+            heading: s.heading || '',
+            paragraphs: Array.isArray(s.paragraphs) ? s.paragraphs.slice() : [],
+            bullets: Array.isArray(s.bullets) ? s.bullets.slice() : [],
+            cta: { label: s.cta?.label || '', href: s.cta?.href || '' }
+          }));
+        }
+        renderSections();
+        syncPreviews();
+        setDirty(false);
+        renderBlogList();
+      };
+
+      const loadOne = async (id) => {
+        try {
+          const res = await apiFetch(`/api/admin-agent/manage/blog/${encodeURIComponent(id)}`);
+          const data = await res.json();
+          if (res.ok) fillForm(data);
+          else showMsg(data.message || 'Failed to load post.', true);
+        } catch (err) { if (!err?.authExpired) showMsg('Network error.', true); }
+      };
+
+      const loadAll = async (pickId = null) => {
+        try {
+          const res = await apiFetch('/api/admin-agent/manage/blog');
+          posts = res.ok ? await res.json() : [];
+          renderBlogList();
+          if (pickId) await loadOne(pickId);
+          else if (!selectedId && posts.length) await loadOne(posts[0]._id);
+          else if (!posts.length) fillForm(null);
+        } catch (err) { if (!err?.authExpired) blogList.innerHTML = '<p class="adm-hint">Failed to load blog posts.</p>'; }
+      };
+
+      document.getElementById('newPostBtn').addEventListener('click', () => {
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        fillForm(null);
+        blogTitle.focus();
+      });
+
+      blogSearchInput.addEventListener('input', renderBlogList);
+      blogList.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-post-id]');
+        if (!card || String(card.dataset.postId) === String(selectedId)) return;
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        loadOne(card.dataset.postId);
+      });
+
+      blogTitle.addEventListener('input', () => {
+        if (!selectedId && !slugTouched) blogSlug.value = toSlug(blogTitle.value);
+        syncPreviews();
+        setDirty(true);
+      });
+      blogSlug.addEventListener('input', () => { slugTouched = true; syncPreviews(); setDirty(true); });
+      [blogCategory, blogReadTime, blogDisplayDate, blogPublishedAt, blogUpdatedAt, blogSummary, blogKeyword, blogDesc].forEach((el) => {
+        el.addEventListener('input', () => { syncPreviews(); setDirty(true); });
+      });
+
+      togglePreviewBtn.addEventListener('click', () => {
+        showPreview = !showPreview;
+        togglePreviewBtn.textContent = showPreview ? 'Hide Preview' : 'Preview';
+        syncPreviews();
+      });
+
+      document.getElementById('botSummaryBtn').addEventListener('click', () => {
+        openBotPopup({
+          title: 'TU Bot — Article Summary',
+          subtitle: 'Writes a concise summary for /blog cards',
+          mode: 'general',
+          context: `Title: ${blogTitle.value}\nCategory: ${blogCategory.value}`,
+          defaultPrompt: 'Write one clean 1–2 sentence article summary (plain text, no quotes).',
+          onApply: (resp) => {
+            if (!resp?.text) return false;
+            blogSummary.value = resp.text.replace(/^["']|["']$/g, '').trim();
+            syncPreviews();
+            setDirty(true);
+            toast('Summary applied');
+            return true;
+          }
+        });
+      });
+
+      document.getElementById('botSeoBtn').addEventListener('click', () => {
+        openBotPopup({
+          title: 'TU Bot — Blog SEO',
+          subtitle: 'Generates SEO meta description & target keywords',
+          mode: 'seo',
+          context: `Title: ${blogTitle.value}\nCategory: ${blogCategory.value}\nSummary: ${blogSummary.value}`,
+          defaultPrompt: 'Generate clean SEO title, meta description (under 155 chars), and keywords for this TechUpdates blog article.',
+          onApply: (resp) => {
+            const d = resp?.data;
+            if (!d || typeof d !== 'object') return false;
+            if (d.seoDescription) blogDesc.value = String(d.seoDescription).trim();
+            if (d.keywords) blogKeyword.value = String(d.keywords).trim();
+            if (d.intro && !blogSummary.value.trim()) blogSummary.value = String(d.intro).trim();
+            syncPreviews();
+            setDirty(true);
+            toast('SEO applied');
+            return true;
+          }
+        });
+      });
+
+      document.getElementById('addSectionBtn').addEventListener('click', () => {
+        sections.push({ id: '', heading: '', paragraphs: [], bullets: [], cta: { label: '', href: '' } });
+        setDirty(true);
+        renderSections();
+        syncPreviews();
+        const rows = sectionsList.querySelectorAll('.adm-prob-row');
+        rows[rows.length - 1]?.querySelector('[data-field="heading"]')?.focus();
+      });
+
+      sectionsList.addEventListener('input', (e) => {
+        const row = e.target.closest('[data-sec-idx]');
+        if (!row) return;
+        const sec = sections[Number(row.dataset.secIdx)];
+        const f = e.target.dataset.field;
+        if (!sec || !f) return;
+        if (f === 'paragraphs') sec.paragraphs = e.target.value.split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
+        else if (f === 'bullets') sec.bullets = e.target.value.split(/\r?\n/).map((x) => x.trim()).filter(Boolean);
+        else if (f === 'ctaLabel') sec.cta.label = e.target.value;
+        else if (f === 'ctaHref') sec.cta.href = e.target.value;
+        else sec[f] = e.target.value;
+        setDirty(true);
+        if (showPreview) syncPreviews();
+      });
+
+      sectionsList.addEventListener('click', (e) => {
+        const row = e.target.closest('[data-sec-idx]');
+        if (!row) return;
+        const idx = Number(row.dataset.secIdx);
+        const sec = sections[idx];
+        if (!sec) return;
+
+        if (e.target.closest('.js-sec-bot')) {
+          openBotPopup({
+            title: `TU Bot — Section #${idx + 1}`,
+            subtitle: 'Drafts crisp paragraphs for this section',
+            mode: 'general',
+            context: `Article: ${blogTitle.value}\nSection Heading: ${sec.heading}\nExisting Text: ${(sec.paragraphs || []).join('\n\n')}`,
+            defaultPrompt: 'Write clear, practical paragraphs for this blog section in plain text (no markdown headings).',
+            onApply: (resp) => {
+              if (!resp?.text) return false;
+              sec.paragraphs = resp.text.trim().split(/\n{2,}/).map((x) => x.trim()).filter(Boolean);
+              setDirty(true);
+              renderSections();
+              syncPreviews();
+              toast('Section text applied');
+              return true;
+            }
+          });
+          return;
+        }
+
+        const btn = e.target.closest('[data-act]');
+        if (!btn) return;
+        const act = btn.dataset.act;
+        if (act === 'up' && idx > 0) { const [m] = sections.splice(idx, 1); sections.splice(idx - 1, 0, m); setDirty(true); renderSections(); syncPreviews(); }
+        else if (act === 'down' && idx < sections.length - 1) { const [m] = sections.splice(idx, 1); sections.splice(idx + 1, 0, m); setDirty(true); renderSections(); syncPreviews(); }
+        else if (act === 'del') { sections.splice(idx, 1); setDirty(true); renderSections(); syncPreviews(); }
+      });
+
+      document.getElementById('blogResetBtn').addEventListener('click', () => fillForm(currentDoc));
+
+      blogForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showMsg('');
+        const payload = {
+          title: blogTitle.value.trim(),
+          slug: toSlug(blogSlug.value || blogTitle.value),
+          category: blogCategory.value.trim() || 'Guide',
+          readTime: blogReadTime.value.trim() || '5 min read',
+          displayDate: blogDisplayDate.value.trim(),
+          publishedAt: blogPublishedAt.value || todayIso(),
+          updatedAtDate: blogUpdatedAt.value || todayIso(),
+          summary: blogSummary.value.trim(),
+          description: blogDesc.value.trim() || blogSummary.value.trim(),
+          targetKeyword: blogKeyword.value.trim(),
+          sections: sections.filter((s) => s.heading.trim())
+        };
+        if (!payload.title || !payload.slug) return showMsg('Title and valid slug are required.', true);
+
+        const isEdit = Boolean(selectedId);
+        blogSaveBtn.disabled = true;
+        blogSaveBtn.textContent = isEdit ? 'Saving...' : 'Creating...';
+        try {
+          const res = await apiFetch(
+            isEdit ? `/api/admin-agent/manage/blog/${encodeURIComponent(selectedId)}` : '/api/admin-agent/manage/blog',
+            { method: isEdit ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+          );
+          const data = await res.json();
+          if (!res.ok) return showMsg(data.message || 'Save failed.', true);
+          await loadAll(data._id);
+          showMsg(`${isEdit ? 'Post saved' : 'Post created'} (${payload.sections.length} sections).`);
+          toast(isEdit ? 'Saved' : 'Created');
+        } catch (err) { if (!err?.authExpired) showMsg('Network error.', true); }
+        finally { blogSaveBtn.disabled = false; blogSaveBtn.textContent = selectedId ? 'Save Changes' : 'Create Post'; }
+      });
+
+      blogDeleteBtn.addEventListener('click', async () => {
+        if (!selectedId || !currentDoc) return;
+        if (!window.confirm(`Delete "${currentDoc.title}" permanently?`)) return;
+        blogDeleteBtn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/admin-agent/manage/blog/${encodeURIComponent(selectedId)}`, { method: 'DELETE' });
+          if (!res.ok) return showMsg('Delete failed.', true);
+          selectedId = null; currentDoc = null; setDirty(false);
+          await loadAll(null);
+          toast('Post deleted');
+        } catch (err) { if (!err?.authExpired) showMsg('Network error.', true); }
+        finally { blogDeleteBtn.disabled = false; }
+      });
+
+      bindLockForm(() => loadAll(null));
+    })();
+  </script>
+</body>
+</html>
