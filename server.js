@@ -15,13 +15,17 @@ const PrepCategory = require('./models/PrepCategory');
 const authRoutes = require('./routes/authRoutes');
 const adminAgentRoutes = require('./routes/adminAgentRoutes');
 
-
 const OAQuestion = require('./models/OAQuestion');
 const InterviewExperience = require('./models/InterviewExperience');
 const { resolveCompanyFavicon } = require('./utils/companyLogo');
 
 const app = express();
 const BASE_URL = 'https://techupdates.me';
+
+// Keep external link hubs and replicated portal job descriptions out of search index during AdSense review.
+// Set INDEX_JOB_PAGES=true or INDEX_AGGREGATOR_HUBS=true in Railway env vars later if you want them indexed.
+const INDEX_JOB_PAGES = process.env.INDEX_JOB_PAGES === 'true';
+const INDEX_AGGREGATOR_HUBS = process.env.INDEX_AGGREGATOR_HUBS === 'true';
 
 connectDB();
 
@@ -30,9 +34,6 @@ app.use(compression());
 app.use('/api/auth', authRoutes);
 app.use('/api/admin-agent', adminAgentRoutes);
 app.use(express.json({ limit: '15mb' }));
-
-
-
 
 // Enforce HSTS and redirect www.techupdates.me -> techupdates.me
 app.use((req, res, next) => {
@@ -43,7 +44,6 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: '512kb' }));
 app.use(express.urlencoded({ extended: true, limit: '512kb' }));
 
 // Automatically computes current academic/placement cycle (e.g., "2026-27" -> "2027-28")
@@ -125,6 +125,11 @@ const escapeHtml = (str) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 
+const setRobotsMeta = (html, content) => {
+  const cleaned = String(html || '').replace(/<meta\s+name=["']robots["'][^>]*>\s*/gi, '');
+  return cleaned.replace('</head>', () => `  <meta name="robots" content="${escapeHtml(content)}" />\n</head>`);
+};
+
 // Direct Job-Feed Home Page
 app.get(['/', '/index.html'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
@@ -142,9 +147,16 @@ app.get(['/blog', '/blog.html'], (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'blog.html'));
 });
 
+// Terms of Service Page
+app.get(['/terms', '/terms.html'], (req, res) => {
+  res.set('Cache-Control', 'no-cache');
+  res.sendFile(path.join(__dirname, 'public', 'terms.html'));
+});
+
 // Clean Sign-In Page
 app.get(['/signin', '/signin.html'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
+  res.set('X-Robots-Tag', 'noindex, nofollow');
   res.sendFile(path.join(__dirname, 'public', 'signin.html'));
 });
 
@@ -154,6 +166,17 @@ app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders: (res, filePath) => {
     if (/\.(html|js|css)$/i.test(filePath)) {
       res.setHeader('Cache-Control', 'no-cache');
+    }
+    const baseName = path.basename(filePath).toLowerCase();
+    if (['admin.html', 'signin.html'].includes(baseName)) {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+    } else if (
+      !INDEX_AGGREGATOR_HUBS &&
+      ['oa.html', 'oa-detail.html', 'experiences.html', 'experiences-detail.html'].includes(baseName)
+    ) {
+      res.setHeader('X-Robots-Tag', 'noindex, follow');
+    } else if (!INDEX_JOB_PAGES && baseName === 'job.html') {
+      res.setHeader('X-Robots-Tag', 'noindex, follow');
     }
   }
 }));
@@ -323,8 +346,8 @@ const renderJobPage = async (req, res, job) => {
   let html = await fs.promises.readFile(templatePath, 'utf8');
 
   if (!job) {
-    html = html.replace('</head>', '  <meta name="robots" content="noindex" />\n</head>');
-    res.status(404).set('Cache-Control', 'no-cache').send(html);
+    html = setRobotsMeta(html, 'noindex');
+    res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(html);
     return;
   }
 
@@ -420,7 +443,7 @@ const renderJobPage = async (req, res, job) => {
         <p style="font-weight: 600;">Ready to apply for this role at ${escapeHtml(job.company)}?</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;">
           <a href="/prep" class="btn-secondary" style="text-decoration:none;">Prep Hub</a>
-          <a id="applyNowBtn" href="${escapeHtml(job.applyLink)}" target="_blank" rel="noopener noreferrer" class="btn-apply">
+          <a id="applyNowBtn" href="${escapeHtml(job.applyLink)}" target="_blank" rel="nofollow noopener noreferrer" class="btn-apply">
             Apply Now &rarr;
           </a>
         </div>
@@ -434,6 +457,11 @@ const renderJobPage = async (req, res, job) => {
     /<div id="jobDetailContainer" class="detail-card">[\s\S]*?<\/div>/i,
     () => ssrDetailMarkup
   );
+
+  if (!INDEX_JOB_PAGES) {
+    html = setRobotsMeta(html, 'noindex, follow');
+    res.set('X-Robots-Tag', 'noindex, follow');
+  }
 
   res.set('Cache-Control', 'no-cache');
   res.send(html);
@@ -450,9 +478,9 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
       item: null,
       notFound: true
     })};</script>`;
-    html = html.replace('</head>', '  <meta name="robots" content="noindex" />\n</head>');
+    html = setRobotsMeta(html, 'noindex');
     html = html.replace('<!-- PREP_INITIAL_DATA -->', () => initialScript);
-    res.status(404).set('Cache-Control', 'no-cache').send(html);
+    res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(html);
     return;
   }
 
@@ -615,19 +643,31 @@ app.get('/sitemap.xml', async (req, res) => {
       '/',
       '/blog',
       '/prep',
-      '/oa',
-      '/experiences',
       '/about.html',
       '/contact.html',
       '/privacy.html'
     ];
 
+    if (fs.existsSync(path.join(__dirname, 'public', 'terms.html'))) {
+      staticPages.push('/terms.html');
+    }
+
+    if (INDEX_AGGREGATOR_HUBS) {
+      staticPages.push('/oa', '/experiences');
+    }
+
     const [jobs, prepItems, prepCategories, oaItems, expItems] = await Promise.all([
-      Job.find({}, '_id title company updatedAt createdAt').sort({ _id: -1 }).limit(35000).lean(),
+      INDEX_JOB_PAGES
+        ? Job.find({}, '_id title company updatedAt createdAt').sort({ _id: -1 }).limit(35000).lean()
+        : Promise.resolve([]),
       PrepItem.find({}, 'slug updatedAt createdAt').sort({ order: 1, _id: -1 }).limit(9000).lean(),
       PrepCategory.find({}, 'slug updatedAt').sort({ order: 1, createdAt: 1 }).lean(),
-      OAQuestion.find({}, 'slug updatedAt createdAt').sort({ company: 1 }).limit(3000).lean(),
-      InterviewExperience.find({}, 'slug links.status updatedAt createdAt').sort({ company: 1 }).limit(3000).lean()
+      INDEX_AGGREGATOR_HUBS
+        ? OAQuestion.find({}, 'slug updatedAt createdAt').sort({ company: 1 }).limit(3000).lean()
+        : Promise.resolve([]),
+      INDEX_AGGREGATOR_HUBS
+        ? InterviewExperience.find({}, 'slug links.status updatedAt createdAt').sort({ company: 1 }).limit(3000).lean()
+        : Promise.resolve([])
     ]);
 
     const formatUrlEntry = (locUrl, rawDate) => {
@@ -692,8 +732,9 @@ app.use('/api/oa', oaRoutes);
 app.use('/api/experiences', experienceRoutes);
 
 // Admin Page
-app.get('/admin', (req, res) => {
+app.get(['/admin', '/admin.html'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
+  res.set('X-Robots-Tag', 'noindex, nofollow');
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });
 
@@ -903,6 +944,9 @@ app.get('/prep/:slug', async (req, res) => {
 
 // Company-Wise Online Assessment (OA) Questions Hub & Detail Routes
 app.get('/oa', async (req, res) => {
+  if (!INDEX_AGGREGATOR_HUBS) {
+    res.set('X-Robots-Tag', 'noindex, follow');
+  }
   try {
     const templatePath = path.join(__dirname, 'public', 'oa.html');
     const [rawHtml, items] = await Promise.all([
@@ -928,9 +972,13 @@ app.get('/oa', async (req, res) => {
       .join('');
 
     const initialScript = `<script>window.__OA_INITIAL_DATA__ = ${safeInlineJson({ items: formatted })};</script>`;
-    const html = rawHtml
+    let html = rawHtml
       .replace(/<!-- SSR_OA_START -->[\s\S]*?<!-- SSR_OA_END -->/, () => `<!-- SSR_OA_START -->${ssrLinks}<!-- SSR_OA_END -->`)
       .replace('<!-- OA_INITIAL_DATA -->', () => initialScript);
+
+    if (!INDEX_AGGREGATOR_HUBS) {
+      html = setRobotsMeta(html, 'noindex, follow');
+    }
 
     res.set('Cache-Control', 'no-cache');
     res.send(html);
@@ -942,6 +990,9 @@ app.get('/oa', async (req, res) => {
 });
 
 app.get('/oa/:slug', async (req, res) => {
+  if (!INDEX_AGGREGATOR_HUBS) {
+    res.set('X-Robots-Tag', 'noindex, follow');
+  }
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
     const templatePath = path.join(__dirname, 'public', 'oa-detail.html');
@@ -951,10 +1002,11 @@ app.get('/oa/:slug', async (req, res) => {
     ]);
 
     if (!item) {
-      const notFoundHtml = rawHtml
-        .replace('</head>', '  <meta name="robots" content="noindex" />\n</head>')
-        .replace('<!-- OA_DETAIL_DATA -->', () => `<script>window.__OA_DETAIL__ = null;</script>`);
-      return res.status(404).set('Cache-Control', 'no-cache').send(notFoundHtml);
+      const notFoundHtml = setRobotsMeta(
+        rawHtml.replace('<!-- OA_DETAIL_DATA -->', () => `<script>window.__OA_DETAIL__ = null;</script>`),
+        'noindex'
+      );
+      return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(notFoundHtml);
     }
 
     const dynamicTitle = applyDynamicYear(item.title);
@@ -976,17 +1028,21 @@ app.get('/oa/:slug', async (req, res) => {
 
     const ssrList = Array.isArray(item.links)
       ? `<ul>${item.links
-          .map((l) => `<li><a href="${escapeHtml(l.url)}" rel="noopener noreferrer">${escapeHtml(l.title)}</a> (${escapeHtml(l.source || 'External')})</li>`)
+          .map((l) => `<li><a href="${escapeHtml(l.url)}" rel="nofollow noopener noreferrer">${escapeHtml(l.title)}</a> (${escapeHtml(l.source || 'External')})</li>`)
           .join('')}</ul>`
       : '';
     const ssrArticle = `<article><h1>${escapeHtml(dynamicTitle)}</h1><p>${escapeHtml(dynamicSummary)}</p>${ssrList}</article>`;
     const hydrated = { ...item, title: dynamicTitle, summary: dynamicSummary };
 
-    const html = rawHtml
+    let html = rawHtml
       .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)
       .replace('</head>', () => seoTags)
       .replace(/<!-- SSR_OA_DETAIL_START -->[\s\S]*?<!-- SSR_OA_DETAIL_END -->/, () => `<!-- SSR_OA_DETAIL_START -->${ssrArticle}<!-- SSR_OA_DETAIL_END -->`)
       .replace('<!-- OA_DETAIL_DATA -->', () => `<script>window.__OA_DETAIL__ = ${safeInlineJson(hydrated)};</script>`);
+
+    if (!INDEX_AGGREGATOR_HUBS) {
+      html = setRobotsMeta(html, 'noindex, follow');
+    }
 
     res.set('Cache-Control', 'no-cache');
     res.send(html);
@@ -999,6 +1055,9 @@ app.get('/oa/:slug', async (req, res) => {
 
 // Company-Wise Interview Experiences Hub & Detail Routes
 app.get('/experiences', async (req, res) => {
+  if (!INDEX_AGGREGATOR_HUBS) {
+    res.set('X-Robots-Tag', 'noindex, follow');
+  }
   try {
     const templatePath = path.join(__dirname, 'public', 'experiences.html');
     const [rawHtml, items] = await Promise.all([
@@ -1034,9 +1093,13 @@ app.get('/experiences', async (req, res) => {
       .join('');
 
     const initialScript = `<script>window.__EXP_INITIAL_DATA__ = ${safeInlineJson({ items: formatted })};</script>`;
-    const html = rawHtml
+    let html = rawHtml
       .replace(/<!-- SSR_EXP_START -->[\s\S]*?<!-- SSR_EXP_END -->/, () => `<!-- SSR_EXP_START -->${ssrLinks}<!-- SSR_EXP_END -->`)
       .replace('<!-- EXP_INITIAL_DATA -->', () => initialScript);
+
+    if (!INDEX_AGGREGATOR_HUBS) {
+      html = setRobotsMeta(html, 'noindex, follow');
+    }
 
     res.set('Cache-Control', 'no-cache');
     res.send(html);
@@ -1048,6 +1111,9 @@ app.get('/experiences', async (req, res) => {
 });
 
 app.get('/experiences/:slug', async (req, res) => {
+  if (!INDEX_AGGREGATOR_HUBS) {
+    res.set('X-Robots-Tag', 'noindex, follow');
+  }
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
     const templatePath = path.join(__dirname, 'public', 'experiences-detail.html');
@@ -1057,10 +1123,11 @@ app.get('/experiences/:slug', async (req, res) => {
     ]);
 
     if (!item) {
-      const notFoundHtml = rawHtml
-        .replace('</head>', '  <meta name="robots" content="noindex" />\n</head>')
-        .replace('<!-- EXP_DETAIL_DATA -->', () => `<script>window.__EXP_DETAIL__ = null;</script>`);
-      return res.status(404).set('Cache-Control', 'no-cache').send(notFoundHtml);
+      const notFoundHtml = setRobotsMeta(
+        rawHtml.replace('<!-- EXP_DETAIL_DATA -->', () => `<script>window.__EXP_DETAIL__ = null;</script>`),
+        'noindex'
+      );
+      return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(notFoundHtml);
     }
 
     const publishedLinks = (item.links || []).filter((l) => l.status !== 'pending');
@@ -1083,17 +1150,21 @@ app.get('/experiences/:slug', async (req, res) => {
 
     const ssrList = publishedLinks.length
       ? `<ul>${publishedLinks
-          .map((l) => `<li><a href="${escapeHtml(l.url)}" rel="noopener noreferrer">${escapeHtml(l.title)}</a> (${escapeHtml(l.source || 'External')})</li>`)
+          .map((l) => `<li><a href="${escapeHtml(l.url)}" rel="nofollow noopener noreferrer">${escapeHtml(l.title)}</a> (${escapeHtml(l.source || 'External')})</li>`)
           .join('')}</ul>`
       : '';
     const ssrArticle = `<article><h1>${escapeHtml(dynamicTitle)}</h1><p>${escapeHtml(dynamicSummary)}</p>${ssrList}</article>`;
     const hydrated = { ...item, title: dynamicTitle, summary: dynamicSummary, links: publishedLinks };
 
-    const html = rawHtml
+    let html = rawHtml
       .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)
       .replace('</head>', () => seoTags)
       .replace(/<!-- SSR_EXP_DETAIL_START -->[\s\S]*?<!-- SSR_EXP_DETAIL_END -->/, () => `<!-- SSR_EXP_DETAIL_START -->${ssrArticle}<!-- SSR_EXP_DETAIL_END -->`)
       .replace('<!-- EXP_DETAIL_DATA -->', () => `<script>window.__EXP_DETAIL__ = ${safeInlineJson(hydrated)};</script>`);
+
+    if (!INDEX_AGGREGATOR_HUBS) {
+      html = setRobotsMeta(html, 'noindex, follow');
+    }
 
     res.set('Cache-Control', 'no-cache');
     res.send(html);
@@ -1106,6 +1177,9 @@ app.get('/experiences/:slug', async (req, res) => {
 
 // Legacy /job?id=... URL -> 301 redirect to clean /job/company-role-id URL
 app.get('/job', async (req, res) => {
+  if (!INDEX_JOB_PAGES) {
+    res.set('X-Robots-Tag', 'noindex, follow');
+  }
   try {
     const id = String(req.query.id || '').trim();
     if (mongoose.Types.ObjectId.isValid(id)) {

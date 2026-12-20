@@ -1,6 +1,14 @@
+User-agent: Mediapartners-Google
+Allow: /
+
 User-agent: *
 Allow: /
+Allow: /api/jobs/*/image
+Allow: /api/prep/*/logo
 Disallow: /admin
 Disallow: /admin.html
+Disallow: /signin
+Disallow: /signin.html
+Disallow: /api/
 
 Sitemap: https://techupdates.me/sitemap.xml
