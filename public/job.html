@@ -8,11 +8,459 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css?v=8" />
-  <script src="/js/theme.js?v=1"></script>
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <script src="/js/theme.js?v=2"></script>
+  <style>
+    /* Job Detail Page — Wide Desktop Layout + Edge-to-Edge Mobile Popup Layout */
+    body.job-detail-page {
+      background: var(--surface);
+    }
+
+    .jd-shell {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 18px 24px 72px;
+    }
+
+    /* Reset legacy narrow boxed .detail-card so content uses full width cleanly */
+    .jd-shell #jobDetailContainer.detail-card {
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    .jd-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .jd-back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--dark);
+      text-decoration: none;
+      transition: color 0.15s ease;
+    }
+
+    .jd-back-link:hover {
+      color: var(--blue);
+    }
+
+    .jd-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .jd-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--dark);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .jd-icon-btn:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+      background: var(--chip-bg);
+    }
+
+    .jd-icon-btn.copied {
+      border-color: #16a34a;
+      color: #16a34a;
+    }
+
+    /* Header: inline logo + title matching homepage popup, wide on desktop */
+    .jd-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .jd-identity {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+      flex: 1 1 320px;
+    }
+
+    .jd-logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 6px;
+      flex-shrink: 0;
+    }
+
+    .jd-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .jd-logo-fallback {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--blue);
+    }
+
+    .jd-company {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .jd-title {
+      font-size: 1.65rem;
+      font-weight: 900;
+      color: var(--dark);
+      letter-spacing: -0.35px;
+      line-height: 1.22;
+      margin: 2px 0 0;
+      word-break: break-word;
+    }
+
+    .jd-desktop-cta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .jd-btn-apply {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 42px;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: var(--orange);
+      color: #ffffff !important;
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, transform 0.15s ease, box-shadow 0.16s ease;
+    }
+
+    .jd-btn-apply:hover {
+      background: var(--orange-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(245, 146, 29, 0.28);
+    }
+
+    .jd-btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--dark) !important;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .jd-btn-ghost:hover {
+      border-color: var(--blue);
+      color: var(--blue) !important;
+      background: var(--chip-bg);
+    }
+
+    .jd-meta-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 14px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .jd-skills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 14px;
+    }
+
+    .jd-prep-banner {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .jd-prep-banner strong {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--dark);
+      margin-bottom: 2px;
+    }
+
+    .jd-prep-banner span {
+      display: block;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .jd-prep-links {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .jd-prep-links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--blue);
+      text-decoration: none;
+    }
+
+    .jd-prep-links a:hover {
+      text-decoration: underline;
+    }
+
+    .jd-body {
+      margin-top: 22px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.96rem;
+      line-height: 1.68;
+    }
+
+    .jd-body .pane-desc-heading {
+      font-size: 1.02rem;
+      font-weight: 800;
+      color: var(--dark);
+      margin: 20px 0 8px;
+    }
+
+    .jd-body .pane-desc-heading:first-child {
+      margin-top: 0;
+    }
+
+    .jd-body .pane-desc-p {
+      margin: 0 0 10px;
+      color: var(--text);
+    }
+
+    .jd-body .pane-desc-list {
+      margin: 6px 0 14px 20px;
+      padding: 0;
+    }
+
+    .jd-body .pane-desc-list li {
+      margin-bottom: 7px;
+      color: var(--text);
+    }
+
+    /* Compact community bar */
+    .jd-community {
+      margin-top: 28px;
+      padding: 16px 18px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .jd-community h3 {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--dark);
+      margin: 0 0 2px;
+    }
+
+    .jd-community p {
+      font-size: 0.83rem;
+      color: var(--muted);
+      margin: 0;
+    }
+
+    .jd-community-icons {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .jd-community-icons a {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .jd-community-icons a:hover {
+      border-color: var(--blue);
+      transform: translateY(-1px);
+    }
+
+    .jd-community-icons img {
+      width: 20px;
+      height: 20px;
+      object-fit: contain;
+    }
+
+    /* Mobile fixed bottom CTA matching homepage popup 1:1 */
+    .jd-mobile-sticky-bar {
+      display: none;
+    }
+
+    @media (max-width: 960px) {
+      .jd-shell {
+        max-width: none;
+        padding: 0 0 88px;
+      }
+
+      .jd-topbar {
+        position: sticky;
+        top: 59px;
+        z-index: 90;
+        background: var(--surface);
+        padding: 10px 16px;
+        margin-bottom: 0;
+      }
+
+      .jd-content-inner {
+        padding: 14px 16px 20px;
+      }
+
+      .jd-logo {
+        width: 44px;
+        height: 44px;
+        border-radius: 12px;
+      }
+
+      .jd-company {
+        font-size: 0.84rem;
+      }
+
+      .jd-title {
+        font-size: 1.24rem;
+      }
+
+      .jd-desktop-cta {
+        display: none;
+      }
+
+      .jd-meta-line {
+        margin-top: 10px;
+        font-size: 0.86rem;
+      }
+
+      .jd-skills {
+        margin-top: 10px;
+      }
+
+      .jd-prep-banner {
+        margin-top: 14px;
+        padding: 13px 14px;
+      }
+
+      .jd-body {
+        margin-top: 16px;
+        padding-top: 14px;
+        border-top: none;
+        font-size: 0.94rem;
+      }
+
+      .jd-community {
+        margin-top: 20px;
+        padding: 14px;
+      }
+
+      /* Hide generic mobile dock so sticky Apply / Practice DSA bar sits cleanly at bottom like the homepage popup */
+      body.job-detail-page .mobile-bottom-dock {
+        display: none !important;
+      }
+
+      .jd-mobile-sticky-bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 200;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+        background: var(--surface-glass-strong);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border-top: 1px solid var(--border);
+      }
+
+      .jd-mobile-sticky-bar .jd-btn-ghost,
+      .jd-mobile-sticky-bar .jd-btn-apply {
+        width: 100%;
+        height: 44px;
+        padding: 0 14px;
+        font-size: 0.9rem;
+      }
+    }
+  </style>
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
 </head>
-<body>
+<body class="job-detail-page">
   <nav class="navbar">
     <div class="nav-container">
       <div class="nav-left">
@@ -26,43 +474,75 @@
         </div>
       </div>
       <div class="nav-right">
+        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="nav-icon-btn" title="WhatsApp Job Alerts" aria-label="WhatsApp Job Alerts">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+        </a>
         <a href="/signin" class="nav-signin-pill">Sign in</a>
         <div class="tu-menu-wrap">
           <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="4" y1="7" x2="20" y2="7"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="17" x2="20" y2="17"/>
+            </svg>
           </button>
           <div id="tuMenuPopover" class="tu-menu-popover">
-            <a href="/blog">Blog &amp; Guide</a>
+            <a href="/blog">Blog</a>
             <a href="/about.html">About</a>
-            <a href="/contact.html">Contact us</a>
+            <a href="/contact.html">Contact</a>
+            <a href="/privacy.html">Privacy policy</a>
+            <a href="/terms.html">Terms</a>
             <div class="tu-menu-divider"></div>
-            <button type="button" data-theme-toggle class="tu-menu-action"><span data-theme-icon></span><span data-theme-label>Switch theme</span></button>
+            <button type="button" data-theme-toggle class="tu-menu-action">
+              <span data-theme-icon></span>
+              <span data-theme-label>Switch theme</span>
+            </button>
           </div>
         </div>
       </div>
     </div>
   </nav>
 
-  <main class="container">
-    <p style="max-width: 860px; margin: 0 auto 16px;">
-      <a href="/" style="font-weight: 600; color: var(--blue);">&larr; Back to all jobs</a>
-    </p>
+  <main class="jd-shell">
     <div id="jobDetailContainer" class="detail-card">
-      <p>Loading job details...</p>
+      <p style="padding:20px 16px; color:var(--muted);">Loading job details...</p>
     </div>
   </main>
 
-  <footer class="footer-blue">
-    <img src="/images/logo2.png" alt="TechUpdates" class="footer-logo" />
-    <p class="footer-tagline">Daily Verified Tech Jobs, Internships &amp; Off-Campus Drives</p>
-    <div class="footer-links">
-      <a href="/">Jobs</a>
-      <a href="/blog">Blog</a>
-      <a href="/about.html">About Us</a>
-      <a href="/privacy.html">Privacy Policy</a>
-      <a href="/contact.html">Contact</a>
+  <footer id="tuCompactFooter" class="tu-footer">
+    <div class="tu-footer-inner">
+      <div class="tu-footer-brand">
+        <a href="/"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <p>Tech jobs, DSA sheets, OA questions, and interview notes.</p>
+      </div>
+      <div class="tu-footer-col">
+        <h4>Platform</h4>
+        <a href="/">Jobs</a>
+        <a href="/prep">Prep Hub</a>
+        <a href="/oa">OA Questions</a>
+        <a href="/experiences">Experiences</a>
+      </div>
+      <div class="tu-footer-col">
+        <h4>Resources</h4>
+        <a href="/blog">Blog</a>
+        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer">WhatsApp Alerts</a>
+        <a href="/signin">Sign in</a>
+      </div>
+      <div class="tu-footer-col">
+        <h4>Info</h4>
+        <a href="/about.html">About</a>
+        <a href="/contact.html">Contact</a>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/terms.html">Terms</a>
+      </div>
     </div>
-    <p class="footer-copy">Made with love by <span>TechUpdates</span> &copy; 2026</p>
+    <div class="tu-footer-bottom">
+      <span>TechUpdates &copy; 2026</span>
+      <span>techupdates.me</span>
+    </div>
   </footer>
 
   <nav class="mobile-bottom-dock" aria-label="Mobile Navigation">
@@ -73,7 +553,7 @@
     <a href="/blog" class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>Blog</span></a>
   </nav>
 
-  <script src="/js/job-detail.js?v=6"></script>
-  <script src="/js/footer.js?v=2"></script>
+  <script src="/js/job-detail.js?v=7"></script>
+  <script src="/js/footer.js?v=4"></script>
 </body>
 </html>

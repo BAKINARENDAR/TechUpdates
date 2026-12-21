@@ -1,6 +1,33 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const container = document.getElementById('jobDetailContainer');
 
+  const ARROW_RIGHT_SVG =
+    '<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
+
+  const SKILL_MATCHERS = [
+    ['Python', /\bpython\b/i],
+    ['Java', /\bjava\b(?!script)/i],
+    ['C++', /(?:^|[\s,/(])c\+\+(?:$|[\s,/.)])/i],
+    ['JavaScript', /\b(?:javascript|js)\b/i],
+    ['TypeScript', /\b(?:typescript|ts)\b/i],
+    ['React', /\breact(?:\.?js)?\b/i],
+    ['Node.js', /\bnode(?:\.?js)?\b/i],
+    ['Next.js', /\bnext(?:\.?js)?\b/i],
+    ['SQL', /\b(?:sql|mysql|postgresql|postgres)\b/i],
+    ['MongoDB', /\bmongodb\b/i],
+    ['AWS', /\baws\b/i],
+    ['Docker', /\bdocker\b/i],
+    ['Kubernetes', /\b(?:kubernetes|k8s)\b/i],
+    ['Git', /\bgit\b/i],
+    ['Go', /\bgolang\b/i],
+    ['Spring Boot', /\bspring\s*boot\b/i],
+    ['GenAI / ML', /\b(?:genai|llm|machine learning|deep learning|pytorch|tensorflow|nlp|\bai\b)\b/i],
+    ['APIs', /\b(?:rest\s*api|graphql|apis?)\b/i],
+    ['DSA', /\b(?:dsa|data structures|algorithms)\b/i],
+    ['Cloud', /\b(?:gcp|azure|cloud)\b/i],
+    ['Testing', /\b(?:selenium|qa|automation testing|manual testing)\b/i]
+  ];
+
   const getJobId = () => {
     const pathMatch = window.location.pathname.match(/\/job\/.*?([a-f0-9]{24})\/?$/i);
     if (pathMatch) return pathMatch[1];
@@ -15,6 +42,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+
+  const formatRelativeAge = (dateStr) => {
+    const ts = new Date(dateStr).getTime();
+    if (isNaN(ts)) return 'New';
+    const diffMs = Math.max(0, Date.now() - ts);
+    const mins = Math.floor(diffMs / 60000);
+    if (mins < 60) return `${Math.max(1, mins)}m`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours}h`;
+    const days = Math.floor(hours / 24);
+    if (days < 30) return `${days}d`;
+    return `${Math.floor(days / 30)}mo`;
+  };
 
   const cleanJobContent = (rawContent, applyLink = '') => {
     const normalizedApply = String(applyLink || '').trim().replace(/\/+$/, '').toLowerCase();
@@ -41,23 +81,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         skipNextStandaloneUrl = false;
         continue;
       }
-      if (skipNextStandaloneUrl) {
-        skipNextStandaloneUrl = false;
-      }
+      if (skipNextStandaloneUrl) skipNextStandaloneUrl = false;
 
       const lowerTrimmed = trimmed.replace(/\/+$/, '').toLowerCase();
-      if (normalizedApply && lowerTrimmed.includes(normalizedApply)) {
-        continue;
-      }
+      if (normalizedApply && lowerTrimmed.includes(normalizedApply)) continue;
 
       if (
         /^(?:apply(?:\s*now|\s*here|\s*link)?|direct\s*apply(?:\s*link)?|official\s*apply(?:\s*link)?|application\s*link|registration\s*link)\s*[:\-–—]?\s*(?:https?:\/\/\S+)?$/i.test(
           cleaned
         )
       ) {
-        if (!/https?:\/\//i.test(cleaned)) {
-          skipNextStandaloneUrl = true;
-        }
+        if (!/https?:\/\//i.test(cleaned)) skipNextStandaloneUrl = true;
         continue;
       }
 
@@ -82,17 +116,89 @@ document.addEventListener('DOMContentLoaded', async () => {
       result.push(rawLine);
     }
 
-    return result
-      .join('\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
+    return result.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  };
+
+  const formatDescriptionHtml = (text) => {
+    const lines = String(text || '').split(/\r?\n/);
+    const out = [];
+    let inList = false;
+
+    const closeList = () => {
+      if (inList) {
+        out.push('</ul>');
+        inList = false;
+      }
+    };
+
+    const HEADING_RX =
+      /^(?:job\s*description|about\s*(?:the\s*)?(?:role|company|team|internship|job)|key\s*responsibilities|responsibilities|what\s*you(?:'ll|\s*will)\s*do|requirements|qualifications|basic\s*qualifications|preferred\s*qualifications|eligibility|skills(?:\s*required)?|perks|benefits|compensation|stipend|overview|how\s*to\s*apply)\s*:?$/i;
+
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) {
+        closeList();
+        continue;
+      }
+
+      if (HEADING_RX.test(line)) {
+        closeList();
+        out.push(`<h3 class="pane-desc-heading">${escapeHtml(line.replace(/:$/, ''))}</h3>`);
+        continue;
+      }
+
+      if (/^[•\-*▪▸]\s+/.test(line)) {
+        if (!inList) {
+          out.push('<ul class="pane-desc-list">');
+          inList = true;
+        }
+        out.push(`<li>${escapeHtml(line.replace(/^[•\-*▪▸]\s+/, ''))}</li>`);
+        continue;
+      }
+
+      closeList();
+      out.push(`<p class="pane-desc-p">${escapeHtml(line)}</p>`);
+    }
+
+    closeList();
+    return out.join('');
+  };
+
+  const extractMeta = (job, cleanedContent) => {
+    const title = String(job.title || '');
+    const loc = String(job.location || '');
+    const combined = `${title} ${loc} ${cleanedContent}`;
+
+    const isIntern =
+      typeof job.isIntern === 'boolean'
+        ? job.isIntern
+        : /\b(intern|internship|trainee|apprentice)\b/i.test(`${title} ${cleanedContent.slice(0, 260)}`);
+
+    let workMode = String(job.workMode || '').trim();
+    if (!workMode) {
+      if (/\b(remote|work from home|wfh)\b/i.test(combined)) workMode = 'Remote';
+      else if (/\bhybrid\b/i.test(combined)) workMode = 'Hybrid';
+      else if (/\b(on[\s-]?site|in[\s-]?office|office)\b/i.test(combined)) workMode = 'On-site';
+    }
+
+    let skills = Array.isArray(job.skills) ? job.skills.filter(Boolean) : [];
+    if (!skills.length) {
+      for (const [label, regex] of SKILL_MATCHERS) {
+        if (regex.test(combined)) {
+          skills.push(label);
+          if (skills.length >= 6) break;
+        }
+      }
+    }
+
+    return { isIntern, workMode, skills };
   };
 
   const jobId = getJobId();
 
   if (!jobId) {
     container.innerHTML =
-      '<p>Invalid job link. <a href="/jobs.html" style="color:#1d5ba7; text-decoration:underline;">View all jobs</a></p>';
+      '<div class="jd-content-inner"><p>Invalid job link. <a href="/" style="color:var(--blue); text-decoration:underline;">View all jobs</a></p></div>';
     return;
   }
 
@@ -103,68 +209,134 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     document.title = `${job.company} Hiring ${job.title} | TechUpdates`;
 
-    const logoBlock = job.companyImage
-      ? `<div class="detail-logo-wrap"><img src="${escapeHtml(job.companyImage)}" alt="${escapeHtml(job.company)}" /></div>`
-      : '';
-
+    const cleanedContent = cleanJobContent(job.content, job.applyLink);
+    const { isIntern, workMode, skills } = extractMeta(job, cleanedContent);
+    const age = formatRelativeAge(job.createdAt);
     const postedDate = new Date(job.createdAt).toLocaleDateString('en-IN', {
       day: 'numeric',
       month: 'long',
       year: 'numeric'
     });
 
-    const cleanedContent = cleanJobContent(job.content, job.applyLink);
+    const initial = escapeHtml((job.company || 'T').charAt(0).toUpperCase());
+    const logoHtml = job.companyImage
+      ? `<img src="${escapeHtml(job.companyImage)}" alt="${escapeHtml(job.company)}" onerror="this.parentElement.innerHTML='<span class=\\'jd-logo-fallback\\'>${initial}</span>'" />`
+      : `<span class="jd-logo-fallback">${initial}</span>`;
+
+    const metaParts = [job.location || 'India'];
+    if (workMode && !String(job.location || '').toLowerCase().includes(workMode.toLowerCase())) {
+      metaParts.push(workMode);
+    }
+    metaParts.push(isIntern ? 'Internship' : 'Full-time');
+    metaParts.push(`Posted ${age} ago`);
+
+    const skillsHtml = skills.length
+      ? `<div class="jd-skills">${skills.map((s) => `<span class="skill-chip">${escapeHtml(s)}</span>`).join('')}</div>`
+      : '';
+
+    const shareUrl = window.location.href;
 
     container.innerHTML = `
-      ${logoBlock}
-      <div class="detail-header">
-        <h1 style="font-size: 1.65rem; margin-bottom: 6px;">${escapeHtml(job.title)}</h1>
-        <p style="color: #1d5ba7; font-weight: 700;">${escapeHtml(job.company)} &bull; ${escapeHtml(job.location || 'India / Remote')}</p>
-        <p style="font-size: 0.85rem; color: #6b7280; margin-top: 4px;">Posted on ${escapeHtml(postedDate)}</p>
-      </div>
-
-      <div class="detail-content">${escapeHtml(cleanedContent)}</div>
-
-      <div class="apply-box">
-        <p style="font-weight: 600;">Ready to apply for this role at ${escapeHtml(job.company)}?</p>
-        <a id="applyNowBtn" href="${escapeHtml(job.applyLink)}" target="_blank" rel="noopener noreferrer" class="btn-apply">
-          Apply Now &rarr;
+      <div class="jd-topbar">
+        <a href="/" class="jd-back-link">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          <span>All roles</span>
         </a>
+        <div class="jd-top-actions">
+          <button type="button" class="jd-icon-btn" id="jdShareBtn" title="Copy job link" aria-label="Copy job link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          </button>
+        </div>
       </div>
 
-      <div class="community-box">
-        <div class="community-header">
-          <h3>Join TechUpdates for Daily Hiring Alerts</h3>
-          <p>Get instant off-campus drives, internship links, and placement updates directly on your favorite platform.</p>
+      <div class="jd-content-inner">
+        <div class="jd-head">
+          <div class="jd-identity">
+            <div class="jd-logo">${logoHtml}</div>
+            <div>
+              <div class="jd-company">${escapeHtml(job.company)}</div>
+              <h1 class="jd-title">${escapeHtml(job.title)}</h1>
+            </div>
+          </div>
+
+          <div class="jd-desktop-cta">
+            <a href="/prep?category=company-dsa" class="jd-btn-ghost">Practice DSA</a>
+            <a id="applyNowBtn" href="${escapeHtml(job.applyLink)}" target="_blank" rel="noopener noreferrer" class="jd-btn-apply" data-track-apply="1">
+              <span>Apply</span>${ARROW_RIGHT_SVG}
+            </a>
+          </div>
         </div>
-        <div class="community-actions">
-          <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="WhatsApp Channel">
-            <img src="/images/whatsapp.png" alt="WhatsApp Channel" />
-          </a>
-          <a href="https://t.me/TechUpdates949" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="Telegram Channel">
-            <img src="/images/telegram.png" alt="Telegram Channel" />
-          </a>
-          <a href="https://www.youtube.com/@techupdates-x2t" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="YouTube Channel">
-            <img src="/images/youtube.png" alt="YouTube Channel" />
-          </a>
-          <a href="https://www.linkedin.com/in/bakinarendar/" target="_blank" rel="noopener noreferrer" class="community-logo-link" title="LinkedIn">
-            <img src="/images/linkedin.png" alt="LinkedIn" />
-          </a>
+
+        <div class="jd-meta-line" title="Posted on ${escapeHtml(postedDate)}">
+          ${metaParts.map((m) => `<span>${escapeHtml(m)}</span>`).join('<span>&middot;</span>')}
         </div>
+
+        ${skillsHtml}
+
+        <div class="jd-prep-banner">
+          <div>
+            <strong>Preparing for ${escapeHtml(job.company)}?</strong>
+            <span>Practice company-wise DSA sheets &amp; OA questions.</span>
+          </div>
+          <div class="jd-prep-links">
+            <a href="/prep"><span>DSA Hub</span>${ARROW_RIGHT_SVG}</a>
+            <a href="/oa"><span>OA</span>${ARROW_RIGHT_SVG}</a>
+          </div>
+        </div>
+
+        <div class="jd-body">
+          ${formatDescriptionHtml(cleanedContent)}
+        </div>
+
+        <div class="jd-community">
+          <div>
+            <h3>Join TechUpdates for Daily Hiring Alerts</h3>
+            <p>Get instant internships, off-campus drives, and placement prep updates.</p>
+          </div>
+          <div class="jd-community-icons">
+            <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" title="WhatsApp Channel">
+              <img src="/images/whatsapp.png" alt="WhatsApp" />
+            </a>
+            <a href="https://t.me/TechUpdates949" target="_blank" rel="noopener noreferrer" title="Telegram Channel">
+              <img src="/images/telegram.png" alt="Telegram" />
+            </a>
+            <a href="https://www.youtube.com/@techupdates-x2t" target="_blank" rel="noopener noreferrer" title="YouTube Channel">
+              <img src="/images/youtube.png" alt="YouTube" />
+            </a>
+            <a href="https://www.linkedin.com/in/bakinarendar/" target="_blank" rel="noopener noreferrer" title="LinkedIn">
+              <img src="/images/linkedin.png" alt="LinkedIn" />
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="jd-mobile-sticky-bar">
+        <a href="/prep?category=company-dsa" class="jd-btn-ghost">Practice DSA</a>
+        <a href="${escapeHtml(job.applyLink)}" target="_blank" rel="noopener noreferrer" class="jd-btn-apply" data-track-apply="1">
+          <span>Apply</span>${ARROW_RIGHT_SVG}
+        </a>
       </div>
     `;
 
-    const applyBtn = document.getElementById('applyNowBtn');
-    if (applyBtn) {
-      applyBtn.addEventListener('click', () => {
+    const shareBtn = document.getElementById('jdShareBtn');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', () => {
+        navigator.clipboard?.writeText(shareUrl).catch(() => {});
+        shareBtn.classList.add('copied');
+        setTimeout(() => shareBtn.classList.remove('copied'), 1200);
+      });
+    }
+
+    container.querySelectorAll('[data-track-apply="1"]').forEach((btn) => {
+      btn.addEventListener('click', () => {
         fetch(`/api/jobs/${encodeURIComponent(jobId)}/click`, {
           method: 'POST',
           keepalive: true
         }).catch(() => {});
       });
-    }
-  } catch (err) {
+    });
+  } catch {
     container.innerHTML =
-      '<p>Job not found or has been removed. <a href="/jobs.html" style="color:#1d5ba7; text-decoration:underline;">View all jobs</a></p>';
+      '<div class="jd-content-inner"><p>Job not found or has been removed. <a href="/" style="color:var(--blue); text-decoration:underline;">View all jobs</a></p></div>';
   }
 });
