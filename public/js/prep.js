@@ -61,25 +61,48 @@
   const PAGE_SIZE = 20;
 
   const ARROW_RIGHT_SVG = `<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
+  const CHEVRON_SVG = `<svg class="pattern-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`;
 
-  const THITA_FAMILY_MAP = {
-    '1. converging': 'Two Pointer Patterns',
-    'converging': 'Two Pointer Patterns',
-    '2. string reversal': 'Two Pointer Patterns',
-    'string reversal': 'Two Pointer Patterns',
-    '3. in-place array modification': 'Two Pointer Patterns',
-    'in-place array modification': 'Two Pointer Patterns',
-    '4. fast and slow': 'Two Pointer Patterns',
-    'fast and slow': 'Two Pointer Patterns',
-    '5. fixed separation': 'Two Pointer Patterns',
-    'fixed separation': 'Two Pointer Patterns',
-    '6. string comparison with special characters': 'Two Pointer Patterns',
-    'string comparison with special characters': 'Two Pointer Patterns',
-    '7. expanding from center': 'Two Pointer Patterns',
-    'expanding from center': 'Two Pointer Patterns',
-    '23. recursive preorder': 'Tree Traversal Patterns (DFS & BFS)',
-    'recursive preorder traversal': 'Tree Traversal Patterns (DFS & BFS)'
-  };
+  const DSA_PATTERN_FAMILIES = [
+    { roman: 'I', name: 'Two Pointer Patterns', min: 1, max: 7 },
+    { roman: 'II', name: 'Array/Matrix Manipulation Patterns', min: 8, max: 17 },
+    { roman: 'III', name: 'Linked List Manipulation Patterns', min: 18, max: 22 },
+    { roman: 'IV', name: 'Tree Traversal Patterns (DFS & BFS)', min: 23, max: 28 },
+    { roman: 'V', name: 'Sliding Window Patterns', min: 29, max: 32 },
+    { roman: 'VI', name: 'Stack Patterns', min: 33, max: 38 },
+    { roman: 'VII', name: 'Heap (Priority Queue) Patterns', min: 39, max: 42 },
+    { roman: 'VIII', name: 'Binary Search Patterns', min: 43, max: 47 },
+    { roman: 'IX', name: 'Graph Traversal Patterns (DFS & BFS)', min: 48, max: 58 },
+    { roman: 'X', name: 'Greedy Patterns', min: 59, max: 65 },
+    { roman: 'XI', name: 'Backtracking Patterns', min: 66, max: 72 },
+    { roman: 'XII', name: 'Dynamic Programming (DP) Patterns', min: 73, max: 84 },
+    { roman: 'XIII', name: 'String Manipulation Patterns', min: 85, max: 90 },
+    { roman: 'XIV', name: 'Bit Manipulation Patterns', min: 91, max: 94 },
+    { roman: 'XV', name: 'Design Patterns', min: 95, max: 96 },
+    { roman: 'XVI', name: 'Segment Tree & Fenwick Tree Patterns', min: 97, max: 98 }
+  ];
+
+  const FAMILY_ORDER_MAP = new Map(DSA_PATTERN_FAMILIES.map((f, idx) => [f.name.toLowerCase(), idx]));
+  const FAMILY_ROMAN_MAP = new Map(DSA_PATTERN_FAMILIES.map((f) => [f.name.toLowerCase(), f.roman]));
+
+  const SUBTOPIC_KEYWORDS_TO_FAMILY = [
+    [/converging|string reversal|in-place array modification|fast and slow|fast & slow|fixed separation|special characters|backspaces|expanding from center/i, 'Two Pointer Patterns'],
+    [/plus one|merge sorted array|in-place rotation|spiral traversal|set matrix zeroes|product except self|hashing - frequency|hashing - seen|prefix sum|cyclic sort/i, 'Array/Matrix Manipulation Patterns'],
+    [/merge two sorted|merging two sorted|in-place reversal|intersection detection|addition of numbers|reordering and partitioning|reordering\/partitioning/i, 'Linked List Manipulation Patterns'],
+    [/recursive preorder|recursive inorder|recursive postorder|level order|lowest common ancestor|serialization and deserialization/i, 'Tree Traversal Patterns (DFS & BFS)'],
+    [/fixed size|variable size|character frequency matching|monotonic queue/i, 'Sliding Window Patterns'],
+    [/valid parentheses|min stack|simulation and backtracking|simulation \/ backtracking|expression evaluation|monotonic stack|largest rectangle/i, 'Stack Patterns'],
+    [/top k elements|k-way merge|two heaps|scheduling\/minimum cost|scheduling \/ minimum cost/i, 'Heap (Priority Queue) Patterns'],
+    [/sorted array search|first\/last occurrence|rotated array|binary search on answer|on answer|median\/kth|median and kth/i, 'Binary Search Patterns'],
+    [/connected components|island counting|deep copy|cloning|cycle detection|topological sort|union-find|dsu|bellman-ford|dijkstra|bidirectional bfs|minimum spanning tree|bridges|articulation|strongly connected/i, 'Graph Traversal Patterns (DFS & BFS)'],
+    [/sorting-based greedy|sorting based|interval merging|jump game|buy\/sell stock|task scheduling|gas station|line sweep/i, 'Greedy Patterns'],
+    [/subsets|permutations|combination sum|parentheses generation|word search|palindrome partitioning|n-queens|constraint satisfaction/i, 'Backtracking Patterns'],
+    [/fibonacci|kadane|unique paths|0\/1 knapsack|coin change|longest common subsequence|word break|longest increasing subsequence|stock problems|edit distance|interval dp|catalan/i, 'Dynamic Programming (DP) Patterns'],
+    [/anagram check|palindrome check|repeated substring|kmp|rabin-karp|integer and roman|multiply strings|atoi/i, 'String Manipulation Patterns'],
+    [/power of two|bitwise and|set bit|bitwise xor|single\/missing|bitwise dp|counting bits/i, 'Bit Manipulation Patterns'],
+    [/general design|design \(general|tries/i, 'Design Patterns'],
+    [/fenwick|segment tree/i, 'Segment Tree & Fenwick Tree Patterns']
+  ];
 
   let sidebarGroups = [];
   let categories = [];
@@ -138,14 +161,6 @@
     return m ? Number(m[1]) : null;
   };
 
-  const resolveProblemFamily = (p) => {
-    const explicit = String(p.family || '').trim();
-    if (explicit) return explicit;
-    const sub = String(p.subtopic || p.topic || '').trim().toLowerCase();
-    if (sub && THITA_FAMILY_MAP[sub]) return THITA_FAMILY_MAP[sub];
-    return 'DSA Patterns';
-  };
-
   const resolveProblemSubtopic = (p) => {
     const explicit = String(p.subtopic || '').trim();
     if (explicit) return explicit;
@@ -154,13 +169,32 @@
     return String(numbered || p.topic || 'General').trim() || 'General';
   };
 
+  const mapSubtopicToFamily = (subName) => {
+    const num = getLeadingPatternNum(subName);
+    if (num !== null) {
+      const found = DSA_PATTERN_FAMILIES.find((f) => num >= f.min && num <= f.max);
+      if (found) return found.name;
+    }
+    const clean = String(subName || '').trim();
+    for (const [rx, famName] of SUBTOPIC_KEYWORDS_TO_FAMILY) {
+      if (rx.test(clean)) return famName;
+    }
+    return 'Other Patterns';
+  };
+
+  const resolveProblemFamily = (p, subName) => {
+    const explicit = String(p.family || '').trim();
+    if (explicit && explicit.toLowerCase() !== 'dsa patterns') return explicit;
+    return mapSubtopicToFamily(subName);
+  };
+
   const buildPatternTree = (list) => {
     const families = [];
     const famMap = new Map();
 
     list.forEach((p) => {
-      const famName = resolveProblemFamily(p);
       const subName = resolveProblemSubtopic(p);
+      const famName = resolveProblemFamily(p, subName);
 
       if (!famMap.has(famName)) {
         const famObj = { family: famName, subMap: new Map(), subs: [], total: 0 };
@@ -176,6 +210,13 @@
         famObj.subs.push(subObj);
       }
       famObj.subMap.get(subName).items.push(p);
+    });
+
+    families.sort((a, b) => {
+      const idxA = FAMILY_ORDER_MAP.has(a.family.toLowerCase()) ? FAMILY_ORDER_MAP.get(a.family.toLowerCase()) : 999;
+      const idxB = FAMILY_ORDER_MAP.has(b.family.toLowerCase()) ? FAMILY_ORDER_MAP.get(b.family.toLowerCase()) : 999;
+      if (idxA !== idxB) return idxA - idxB;
+      return a.family.localeCompare(b.family);
     });
 
     families.forEach((fam) => {
@@ -596,38 +637,46 @@
 
   const renderNestedAccordionRows = (filteredList, solvedSet, state) => {
     const families = buildPatternTree(filteredList);
+
     return families
       .map((fam) => {
-        const famOpen = state.hasFilter || state.openFamilies.has(fam.family);
+        const famOpen = state.openFamilies.has(fam.family);
         const famSolved = fam.subs.reduce(
           (sum, s) => sum + s.items.filter((p) => solvedSet.has(p.pid)).length,
           0
         );
+        const roman = FAMILY_ROMAN_MAP.get(fam.family.toLowerCase()) || '';
+
         return `
           <div class="pattern-accordion-family ${famOpen ? 'is-open' : ''}" data-fam="${escapeHtml(fam.family)}">
             <button type="button" class="pattern-fam-trigger" aria-expanded="${famOpen}">
               <span class="pattern-trig-left">
-                <span class="pattern-chevron" aria-hidden="true">&#9662;</span>
+                ${CHEVRON_SVG}
+                ${roman ? `<span class="pattern-roman-tag">${escapeHtml(roman)}</span>` : ''}
                 <span class="pattern-fam-title">${escapeHtml(fam.family)}</span>
               </span>
-              <span class="pattern-fam-meta">${famSolved}/${fam.total}</span>
+              <span class="pattern-trig-right">
+                <span class="pattern-sub-count">${fam.subs.length} ${fam.subs.length === 1 ? 'pattern' : 'patterns'}</span>
+                <span class="pattern-fam-meta ${famSolved === fam.total && fam.total > 0 ? 'is-done' : ''}">${famSolved}/${fam.total}</span>
+              </span>
             </button>
-            <div class="pattern-fam-body" ${famOpen ? '' : 'hidden'}>
+            <div class="pattern-fam-body">
               ${fam.subs
                 .map((sub) => {
                   const subKey = `${fam.family}::${sub.subtopic}`;
-                  const subOpen = state.hasFilter || state.openSubs.has(subKey);
+                  const subOpen = state.openSubs.has(subKey);
                   const subSolved = sub.items.filter((p) => solvedSet.has(p.pid)).length;
+
                   return `
                     <div class="pattern-accordion-sub ${subOpen ? 'is-open' : ''}" data-sub-key="${escapeHtml(subKey)}">
                       <button type="button" class="pattern-sub-trigger" aria-expanded="${subOpen}">
                         <span class="pattern-trig-left">
-                          <span class="pattern-chevron" aria-hidden="true">&#9662;</span>
+                          ${CHEVRON_SVG}
                           <span class="pattern-sub-title">${escapeHtml(sub.subtopic)}</span>
                         </span>
-                        <span class="pattern-sub-meta">${subSolved}/${sub.items.length}</span>
+                        <span class="pattern-sub-meta ${subSolved === sub.items.length && sub.items.length > 0 ? 'is-done' : ''}">${subSolved}/${sub.items.length}</span>
                       </button>
-                      <div class="pattern-sub-body" ${subOpen ? '' : 'hidden'}>
+                      <div class="pattern-sub-body">
                         ${sub.items.map((p) => renderSingleRow(p, solvedSet)).join('')}
                       </div>
                     </div>
@@ -756,8 +805,8 @@
     const patternControlsHtml = isPatternWise
       ? `
           <div class="pattern-toolbar-actions">
-            <button type="button" id="${prefix}ExpandAllBtn" class="btn-pill-outline">Expand All</button>
-            <button type="button" id="${prefix}CollapseAllBtn" class="btn-pill-outline">Collapse All</button>
+            <button type="button" id="${prefix}ExpandAllBtn" class="pattern-ctrl-btn">Expand all</button>
+            <button type="button" id="${prefix}CollapseAllBtn" class="pattern-ctrl-btn">Collapse all</button>
           </div>
         `
       : '';
@@ -808,13 +857,16 @@
               <button type="button" class="diff-tab-btn" data-filter="Hard">Hard</button>
               <button type="button" class="diff-tab-btn" data-filter="Unsolved">Unsolved</button>
             </div>
-            ${patternControlsHtml}
           </div>
         </div>
 
         <div class="page-meta-row">
-          <span id="${prefix}PageInfo">Page 1 of 1</span>
-          <span id="${prefix}FilteredCount">${problems.length} questions</span>
+          <div class="page-meta-left">
+            <span id="${prefix}PageInfo">Page 1 of 1</span>
+            <span>&middot;</span>
+            <span id="${prefix}FilteredCount">${problems.length} questions</span>
+          </div>
+          ${patternControlsHtml}
         </div>
 
         <div class="${isPatternWise ? 'pattern-accordion-wrap' : 'questions-card'}" id="${prefix}QuestionsList"></div>
@@ -907,8 +959,7 @@
         initialTree[0] && initialTree[0].subs[0]
           ? [`${initialTree[0].family}::${initialTree[0].subs[0].subtopic}`]
           : []
-      ),
-      hasFilter: false
+      )
     };
 
     let activeDiff = 'All';
@@ -940,11 +991,33 @@
         }
         if (q) {
           const pTopics = Array.isArray(p.topics) ? p.topics.join(' ') : p.topic || '';
-          const hay = `${p.title} ${pTopics} ${p.family || ''} ${p.subtopic || ''}`.toLowerCase();
+          const sub = resolveProblemSubtopic(p);
+          const fam = resolveProblemFamily(p, sub);
+          const hay = `${p.title} ${pTopics} ${fam} ${sub}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
       });
+    };
+
+    const autoExpandForActiveFilter = () => {
+      if (!isPatternWise) return;
+      const q = (probSearchInput.value || '').trim();
+      const isFiltered = Boolean(q || activeDiff !== 'All' || activeTopic !== 'All');
+      if (isFiltered) {
+        const filteredTree = buildPatternTree(getFilteredProblems());
+        accordionState.openFamilies = new Set(filteredTree.map((f) => f.family));
+        accordionState.openSubs = new Set(
+          filteredTree.flatMap((f) => f.subs.map((s) => `${f.family}::${s.subtopic}`))
+        );
+      } else {
+        accordionState.openFamilies = new Set(initialTree[0] ? [initialTree[0].family] : []);
+        accordionState.openSubs = new Set(
+          initialTree[0] && initialTree[0].subs[0]
+            ? [`${initialTree[0].family}::${initialTree[0].subs[0].subtopic}`]
+            : []
+        );
+      }
     };
 
     const renderPagination = (totalPages) => {
@@ -970,12 +1043,11 @@
     const renderRows = () => {
       const solvedSet = getSolvedSet();
       const filtered = getFilteredProblems();
-      const q = (probSearchInput.value || '').trim();
-      accordionState.hasFilter = Boolean(q || activeDiff !== 'All' || activeTopic !== 'All');
 
       if (isPatternWise) {
         const tree = buildPatternTree(filtered);
-        pageInfoText.textContent = `${tree.length} ${tree.length === 1 ? 'Pattern Group' : 'Pattern Groups'}`;
+        const subCount = tree.reduce((acc, f) => acc + f.subs.length, 0);
+        pageInfoText.textContent = `${tree.length} ${tree.length === 1 ? 'Pattern Group' : 'Pattern Groups'} · ${subCount} Sub-patterns`;
         filteredCountText.textContent = `${filtered.length} ${filtered.length === 1 ? 'question' : 'questions'}`;
         paginationBar.innerHTML = '';
 
@@ -1018,8 +1090,6 @@
         else accordionState.openFamilies.delete(famName);
         famCard.classList.toggle('is-open', nextOpen);
         famTrig.setAttribute('aria-expanded', String(nextOpen));
-        const body = famCard.querySelector('.pattern-fam-body');
-        if (body) body.hidden = !nextOpen;
         return;
       }
 
@@ -1033,8 +1103,6 @@
         else accordionState.openSubs.delete(subKey);
         subCard.classList.toggle('is-open', nextOpen);
         subTrig.setAttribute('aria-expanded', String(nextOpen));
-        const body = subCard.querySelector('.pattern-sub-body');
-        if (body) body.hidden = !nextOpen;
       }
     });
 
@@ -1054,10 +1122,10 @@
     });
 
     expandAllBtn?.addEventListener('click', () => {
-      const allTree = buildPatternTree(problems);
-      accordionState.openFamilies = new Set(allTree.map((f) => f.family));
+      const tree = buildPatternTree(getFilteredProblems());
+      accordionState.openFamilies = new Set(tree.map((f) => f.family));
       accordionState.openSubs = new Set(
-        allTree.flatMap((f) => f.subs.map((s) => `${f.family}::${s.subtopic}`))
+        tree.flatMap((f) => f.subs.map((s) => `${f.family}::${s.subtopic}`))
       );
       renderRows();
     });
@@ -1083,6 +1151,7 @@
         btn.classList.add('active');
         activeDiff = btn.getAttribute('data-filter');
         currentPage = 1;
+        autoExpandForActiveFilter();
         renderRows();
       });
     });
@@ -1102,6 +1171,7 @@
       topicsDropdownBtn.classList.toggle('has-selection', activeTopic !== 'All');
       topicsMenu.classList.remove('open');
       currentPage = 1;
+      autoExpandForActiveFilter();
       renderRows();
     });
 
@@ -1118,6 +1188,7 @@
 
     probSearchInput.addEventListener('input', () => {
       currentPage = 1;
+      autoExpandForActiveFilter();
       renderRows();
     });
 
