@@ -31,7 +31,7 @@ const getAllBlogPosts = async () => {
 };
 
 const app = express();
-const BASE_URL = '[https://techupdates.me](https://techupdates.me)';
+const BASE_URL = 'https://techupdates.me';
 
 const INDEX_JOB_PAGES = process.env.INDEX_JOB_PAGES === 'true';
 const INDEX_OA_HUB = process.env.INDEX_OA_HUB === 'true';
@@ -227,7 +227,7 @@ app.get('/blog/:slug', async (req, res) => {
     const canonicalUrl = `${BASE_URL}/blog/${post.slug}`;
     const pageTitle = `${post.title} | TechUpdates Blog`;
     const schemaObj = {
-      '@context': '[https://schema.org](https://schema.org)',
+      '@context': 'https://schema.org',
       '@type': 'Article',
       headline: post.title,
       description: post.description,
@@ -476,7 +476,7 @@ const buildJobPostingSchema = (job, canonicalUrl, cleanContent) => {
   const absLogo = getJobLogoAbsoluteUrl(job);
 
   const schema = {
-    '@context': '[https://schema.org/](https://schema.org/)',
+    '@context': 'https://schema.org/',
     '@type': 'JobPosting',
     title: job.title,
     description: htmlDescription || `<p>${escapeHtml(job.title)} at ${escapeHtml(job.company)}</p>`,
@@ -666,7 +666,7 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
   ).slice(0, 158);
 
   const schemaObj = {
-    '@context': '[https://schema.org](https://schema.org)',
+    '@context': 'https://schema.org',
     '@type': 'TechArticle',
     headline: cleanTitle,
     description: metaDesc,
@@ -885,7 +885,7 @@ app.get('/sitemap.xml', async (req, res) => {
       return formatUrlEntry(`${BASE_URL}/job/${createJobSlug(job)}`, rawDate);
     });
 
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="[http://www.sitemaps.org/schemas/sitemap/0.9](http://www.sitemaps.org/schemas/sitemap/0.9)">\n${[
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[
       ...staticUrls,
       ...blogUrls,
       ...categoryUrls,
@@ -1342,7 +1342,7 @@ app.get('/experiences/:slug', async (req, res) => {
     const ogImage = item.ogImage || `${BASE_URL}/images/logo2.png`;
 
     const schemaObj = {
-      '@context': '[https://schema.org](https://schema.org)',
+      '@context': 'https://schema.org',
       '@type': 'CollectionPage',
       name: cleanTitle,
       description: metaDesc,
