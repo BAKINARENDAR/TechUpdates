@@ -978,7 +978,11 @@
         selectedId = String(doc._id);
         currentDoc = doc;
         slugTouched = true;
-        patternGroupedView = doc.category === 'dsa-pattern-wise';
+        patternGroupedView =
+  doc.category === 'dsa-pattern-wise' ||
+  (Array.isArray(doc.problems) &&
+    doc.problems.some((p) => String(p.family || '').trim() && String(p.subtopic || '').trim()));
+
         editorHeading.textContent = `Edit: ${doc.title}`;
         editorSub.textContent = `${Array.isArray(doc.problems) ? doc.problems.length : 0} questions · ${doc.itemType || 'sheet'}`;
         viewsPill.textContent = `${doc.views || 0} views`;
