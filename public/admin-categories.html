@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=13" />
-  <link rel="stylesheet" href="/css/admin.css?v=3" />
+  <link rel="stylesheet" href="/css/admin.css?v=6" />
   <script src="/js/theme.js?v=2"></script>
 </head>
 <body>
@@ -106,12 +106,41 @@
             <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
             <h1>Categories &amp; <span>SEO</span></h1>
           </div>
-          <p>Add, reorder, edit headings, slugs, SEO titles, OG tags, and Google preview for every Prep Hub category.</p>
+          <p>Manage Prep Hub sidebar headings, categories, slugs, SEO titles, OG tags, and Google preview.</p>
         </div>
         <div class="adm-topbar-actions">
           <button type="button" id="newCatBtn" class="adm-btn-primary">+ New Category</button>
         </div>
       </div>
+
+      <!-- SIDEBAR HEADINGS (GROUPS) MANAGER -->
+      <section class="adm-card" id="sidebarGroupsCard">
+        <div class="adm-card-head">
+          <div>
+            <h2>Sidebar Headings</h2>
+            <div class="adm-hint" style="margin-top:2px;">Add, rename, reorder, or remove the group headings shown on /prep (e.g. Sheets, Core CS &amp; AI, System Design).</div>
+          </div>
+          <span id="grpCountPill" class="adm-pill">0</span>
+        </div>
+
+        <div id="grpMsgBox" class="adm-status-box" role="status"></div>
+
+        <div class="adm-inline-row" style="margin-bottom:12px;">
+          <input
+            type="text"
+            id="newGroupName"
+            class="adm-input adm-input-sm"
+            placeholder="New heading name (e.g. System Design)"
+            maxlength="60"
+            autocomplete="off"
+          />
+          <button type="button" id="addGroupBtn" class="adm-btn-primary adm-btn-sm" style="height:36px;">+ Add Heading</button>
+        </div>
+
+        <div id="groupRowsList" class="adm-cat-list">
+          <p class="adm-hint">Loading sidebar headings...</p>
+        </div>
+      </section>
 
       <div class="adm-split">
         <section class="adm-card" style="margin-bottom:0;">
@@ -152,7 +181,7 @@
             <div class="adm-grid-2">
               <div class="adm-field">
                 <label class="adm-label" for="catName">Category Name *</label>
-                <input type="text" id="catName" class="adm-input" placeholder="e.g. System Design" required />
+                <input type="text" id="catName" class="adm-input" placeholder="e.g. Low-Level Design (LLD)" required />
               </div>
               <div class="adm-field">
                 <label class="adm-label" for="catGroup">Sidebar Group</label>
@@ -166,7 +195,7 @@
 
             <div class="adm-field">
               <label class="adm-label" for="catSlug">URL Slug *</label>
-              <input type="text" id="catSlug" class="adm-input" placeholder="e.g. system-design" required />
+              <input type="text" id="catSlug" class="adm-input" placeholder="e.g. lld" required />
               <div id="catSlugHint" class="adm-hint">Used in /prep?category=slug</div>
             </div>
 
@@ -261,7 +290,7 @@
     </main>
   </div>
 
-  <script src="/js/admin-core.js?v=3"></script>
+  <script src="/js/admin-core.js?v=6"></script>
   <script src="/js/footer.js?v=4"></script>
   <script>
     (() => {
@@ -270,10 +299,19 @@
       renderSidebar('categories');
 
       const BASE_URL = 'https://techupdates.me';
+      let sidebarGroups = [];
       let categories = [];
       let selectedId = null;
       let slugTouched = false;
 
+      // Sidebar Headings elements
+      const grpCountPill = document.getElementById('grpCountPill');
+      const grpMsgBox = document.getElementById('grpMsgBox');
+      const newGroupName = document.getElementById('newGroupName');
+      const addGroupBtn = document.getElementById('addGroupBtn');
+      const groupRowsList = document.getElementById('groupRowsList');
+
+      // Categories elements
       const catSearchInput = document.getElementById('catSearchInput');
       const catList = document.getElementById('catList');
       const catCountPill = document.getElementById('catCountPill');
@@ -307,6 +345,16 @@
       const catDeleteBtn = document.getElementById('catDeleteBtn');
       const catResetBtn = document.getElementById('catResetBtn');
 
+      const showGrpMsg = (text, isErr = false) => {
+        if (!text) {
+          grpMsgBox.style.display = 'none';
+          return;
+        }
+        grpMsgBox.textContent = text;
+        grpMsgBox.classList.toggle('is-err', Boolean(isErr));
+        grpMsgBox.style.display = 'block';
+      };
+
       const showMsg = (text, isErr = false) => {
         if (!text) {
           catMsgBox.style.display = 'none';
@@ -316,6 +364,198 @@
         catMsgBox.classList.toggle('is-err', Boolean(isErr));
         catMsgBox.style.display = 'block';
       };
+
+      // ---------------- SIDEBAR HEADINGS (GROUPS) ----------------
+
+      const syncCatGroupDropdown = (preferredValue = null) => {
+        const current = preferredValue !== null ? preferredValue : catGroup.value;
+        const names = sidebarGroups.length
+          ? sidebarGroups.map((g) => g.name)
+          : ['Sheets', 'Core CS & AI', 'Other'];
+
+        if (current && !names.includes(current)) {
+          names.push(current);
+        }
+
+        catGroup.innerHTML = names
+          .map((name) => `<option value="${esc(name)}">${esc(name)}</option>`)
+          .join('');
+
+        if (current && names.includes(current)) {
+          catGroup.value = current;
+        } else if (names.length) {
+          catGroup.value = names[0];
+        }
+      };
+
+      const renderGroups = () => {
+        grpCountPill.textContent = String(sidebarGroups.length);
+        syncCatGroupDropdown();
+
+        if (!sidebarGroups.length) {
+          groupRowsList.innerHTML = '<p class="adm-hint">No sidebar headings yet.</p>';
+          return;
+        }
+
+        groupRowsList.innerHTML = sidebarGroups
+          .map((g, idx) => `
+            <div class="adm-cat-item" style="cursor:default;" data-grp-id="${esc(g._id)}">
+              <div class="adm-cat-info" style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <input type="text" class="adm-input adm-input-sm" data-grp-name value="${esc(g.name)}" style="max-width:240px;" />
+                <span class="adm-pill">${esc(g.slug)}</span>
+              </div>
+              <div style="display:flex; gap:5px; align-items:center; flex-shrink:0;">
+                <button type="button" class="adm-mini-btn" data-grp-act="up" ${idx === 0 ? 'disabled' : ''} title="Move up">&uarr;</button>
+                <button type="button" class="adm-mini-btn" data-grp-act="down" ${idx === sidebarGroups.length - 1 ? 'disabled' : ''} title="Move down">&darr;</button>
+                <button type="button" class="adm-btn-ghost adm-btn-sm" data-grp-act="save">Save</button>
+                <button type="button" class="adm-mini-btn is-danger" data-grp-act="del" title="Remove heading">&times;</button>
+              </div>
+            </div>`)
+          .join('');
+      };
+
+      const loadGroups = async () => {
+        try {
+          const res = await apiFetch('/api/prep/groups');
+          if (!res.ok) throw new Error('Failed to load headings');
+          sidebarGroups = await res.json();
+          renderGroups();
+        } catch (err) {
+          if (err && err.authExpired) return;
+          groupRowsList.innerHTML = '<p class="adm-hint">Failed to load sidebar headings.</p>';
+        }
+      };
+
+      const handleAddGroup = async () => {
+        showGrpMsg('');
+        const name = newGroupName.value.trim();
+        if (!name) {
+          showGrpMsg('Enter a heading name first.', true);
+          newGroupName.focus();
+          return;
+        }
+
+        addGroupBtn.disabled = true;
+        try {
+          const res = await apiFetch('/api/prep/groups', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            showGrpMsg(data.message || 'Failed to add heading.', true);
+            return;
+          }
+          newGroupName.value = '';
+          await loadGroups();
+          showGrpMsg(`Heading "${data.name}" added.`);
+          toast('Heading added');
+        } catch (err) {
+          if (!err?.authExpired) showGrpMsg('Network error while adding heading.', true);
+        } finally {
+          addGroupBtn.disabled = false;
+        }
+      };
+
+      addGroupBtn.addEventListener('click', handleAddGroup);
+      newGroupName.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          handleAddGroup();
+        }
+      });
+
+      groupRowsList.addEventListener('click', async (e) => {
+        const row = e.target.closest('[data-grp-id]');
+        const btn = e.target.closest('[data-grp-act]');
+        if (!row || !btn || btn.disabled) return;
+
+        showGrpMsg('');
+        const id = row.dataset.grpId;
+        const idx = sidebarGroups.findIndex((g) => String(g._id) === String(id));
+        if (idx === -1) return;
+        const act = btn.dataset.grpAct;
+
+        try {
+          if (act === 'save') {
+            const name = row.querySelector('[data-grp-name]')?.value.trim();
+            if (!name) {
+              showGrpMsg('Heading name cannot be blank.', true);
+              return;
+            }
+            btn.disabled = true;
+            const res = await apiFetch(`/api/prep/groups/${encodeURIComponent(id)}`, {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ name })
+            });
+            const data = await res.json();
+            btn.disabled = false;
+            if (!res.ok) {
+              showGrpMsg(data.message || 'Update failed.', true);
+              return;
+            }
+            await loadGroups();
+            await loadCategories(selectedId);
+            showGrpMsg(`Heading updated to "${data.name}".`);
+            toast('Heading updated');
+          } else if (act === 'up' || act === 'down') {
+            const swapIdx = act === 'up' ? idx - 1 : idx + 1;
+            if (swapIdx < 0 || swapIdx >= sidebarGroups.length) return;
+            await Promise.all([
+              apiFetch(`/api/prep/groups/${encodeURIComponent(sidebarGroups[idx]._id)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ order: swapIdx + 1 })
+              }),
+              apiFetch(`/api/prep/groups/${encodeURIComponent(sidebarGroups[swapIdx]._id)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ order: idx + 1 })
+              })
+            ]);
+            await loadGroups();
+            toast('Heading order updated');
+          } else if (act === 'del') {
+            const target = sidebarGroups[idx];
+            const fallback = sidebarGroups.find((g) => String(g._id) !== String(id));
+            if (!fallback) {
+              showGrpMsg('Keep at least one sidebar heading.', true);
+              return;
+            }
+            if (!window.confirm(`Remove sidebar heading "${target.name}"?`)) return;
+
+            let res = await apiFetch(`/api/prep/groups/${encodeURIComponent(id)}`, { method: 'DELETE' });
+            let data = await res.json();
+
+            if (res.status === 409) {
+              const ok = window.confirm(
+                `${data.message}\n\nMove those categories to "${fallback.name}" and delete "${target.name}"?`
+              );
+              if (!ok) return;
+              res = await apiFetch(
+                `/api/prep/groups/${encodeURIComponent(id)}?reassignTo=${encodeURIComponent(fallback.name)}`,
+                { method: 'DELETE' }
+              );
+              data = await res.json();
+            }
+
+            if (!res.ok) {
+              showGrpMsg(data.message || 'Delete failed.', true);
+              return;
+            }
+            await loadGroups();
+            await loadCategories(selectedId);
+            showGrpMsg(`Heading "${target.name}" removed.`);
+            toast('Heading removed');
+          }
+        } catch (err) {
+          if (!err?.authExpired) showGrpMsg('Network error.', true);
+        }
+      });
+
+      // ---------------- CATEGORIES & SEO ----------------
 
       const updatePreviews = () => {
         const nameVal = catName.value.trim();
@@ -357,7 +597,7 @@
           editorHeading.textContent = 'New Category';
           editorSub.textContent = 'Create a new Prep Hub sidebar category with SEO tags.';
           catName.value = '';
-          catGroup.value = 'Sheets';
+          syncCatGroupDropdown(sidebarGroups[0] ? sidebarGroups[0].name : 'Sheets');
           catSlug.value = '';
           catH1.value = '';
           catIntro.value = '';
@@ -381,7 +621,7 @@
         editorHeading.textContent = `Edit: ${cat.name}`;
         editorSub.textContent = `${cat.itemCount || 0} linked ${(cat.itemCount || 0) === 1 ? 'sheet/guide' : 'sheets/guides'}`;
         catName.value = cat.name || '';
-        catGroup.value = cat.group || 'Sheets';
+        syncCatGroupDropdown(cat.group || 'Sheets');
         catSlug.value = cat.slug || '';
         catH1.value = cat.h1 || '';
         catIntro.value = cat.intro || '';
@@ -667,7 +907,10 @@
         }
       });
 
-      bindLockForm(() => loadCategories(null));
+      bindLockForm(async () => {
+        await loadGroups();
+        await loadCategories(null);
+      });
     })();
   </script>
 </body>

@@ -383,6 +383,10 @@ const resolveGithubUrl = async (rawInputUrl) => {
   throw new Error('Enter a valid GitHub file or folder URL (e.g., https://github.com/user/repo/blob/main/OS.md).');
 };
 
+// ---------------- SIDEBAR HEADINGS (GROUPS) ----------------
+
+router.use('/groups', require('./prepGroupRoutes'));
+
 // ---------------- CATEGORIES ----------------
 
 router.get('/categories', async (req, res) => {
@@ -411,9 +415,7 @@ router.post('/categories', checkAdmin, async (req, res) => {
   try {
     await ensureDefaultCategories();
     const name = String(req.body.name || '').trim();
-    const group = ['Sheets', 'Core CS & AI', 'Other'].includes(req.body.group)
-      ? req.body.group
-      : 'Sheets';
+    const group = String(req.body.group || '').trim().slice(0, 60) || 'Sheets';
 
     if (!name) {
       return res.status(400).json({ message: 'Category name is required.' });
@@ -457,9 +459,7 @@ router.put('/categories/:id', checkAdmin, async (req, res) => {
     }
 
     const name = String(req.body.name || existing.name).trim();
-    const group = ['Sheets', 'Core CS & AI', 'Other'].includes(req.body.group)
-      ? req.body.group
-      : existing.group;
+    const group = String(req.body.group || '').trim().slice(0, 60) || existing.group || 'Sheets';
 
     if (!name) {
       return res.status(400).json({ message: 'Category name is required.' });

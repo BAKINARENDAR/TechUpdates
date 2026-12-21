@@ -6,8 +6,9 @@ const prepCategorySchema = new mongoose.Schema(
     slug: { type: String, required: true, unique: true, lowercase: true, trim: true },
     group: {
       type: String,
-      enum: ['Sheets', 'Core CS & AI', 'Other'],
-      default: 'Sheets'
+      default: 'Sheets',
+      trim: true,
+      maxlength: 60
     },
     order: { type: Number, default: 100 },
     h1: { type: String, default: '', trim: true },

@@ -62,6 +62,7 @@
 
   const ARROW_RIGHT_SVG = `<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
 
+  let sidebarGroups = [];
   let categories = [];
   let allItems = [];
   const fullSheetCache = new Map();
@@ -565,7 +566,6 @@
       .join('');
   };
 
-  // Shared interactive sheet renderer (works in both Direct Single-Sheet mode & Right Split-Pane mode)
   const mountInteractiveSheet = (container, item, { prefix, inSplitPane = false } = {}) => {
     const problems = Array.isArray(item.problems) ? item.problems : [];
     const hasProblems = problems.length > 0;
@@ -1001,7 +1001,15 @@
       grouped[g].push(cat);
     });
 
-    const groupOrder = ['Sheets', 'Core CS & AI', 'Other'];
+    const orderedNames = sidebarGroups.length
+      ? sidebarGroups.map((g) => g.name)
+      : ['Sheets', 'Core CS & AI', 'Other'];
+
+    const groupOrder = [...orderedNames];
+    Object.keys(grouped).forEach((gName) => {
+      if (!groupOrder.includes(gName)) groupOrder.push(gName);
+    });
+
     const htmlParts = [];
 
     groupOrder.forEach((gName) => {
@@ -1126,7 +1134,6 @@
       return catMatch && searchMatch;
     });
 
-    // Direct full-width mode when a category has exactly 1 sheet (e.g., DSA Pattern Wise)
     if (!q && activeCategory !== 'all' && filtered.length === 1) {
       const onlyItem = filtered[0];
       if (hubStatsCard) hubStatsCard.style.display = 'none';
@@ -1208,7 +1215,8 @@
     }
   });
 
-  const hydrateAndRender = (cats, items, singleItem = null) => {
+  const hydrateAndRender = (cats, items, singleItem = null, groups = []) => {
+    sidebarGroups = Array.isArray(groups) ? groups : [];
     categories = Array.isArray(cats) ? cats : [];
     allItems = Array.isArray(items) ? items : [];
     if (singleItem && singleItem.slug) {
@@ -1251,11 +1259,29 @@
 
   const boot = window.__PREP_INITIAL_DATA__;
   if (boot && Array.isArray(boot.categories) && Array.isArray(boot.items)) {
-    hydrateAndRender(boot.categories, boot.items, boot.singleItem || null);
+    hydrateAndRender(boot.categories, boot.items, boot.singleItem || null, boot.groups || []);
+    if (!Array.isArray(boot.groups) || !boot.groups.length) {
+      fetch('/api/prep/groups')
+        .then((r) => (r.ok ? r.json() : []))
+        .then((grps) => {
+          if (Array.isArray(grps) && grps.length) {
+            sidebarGroups = grps;
+            renderSidebar();
+          }
+        })
+        .catch(() => {});
+    }
   } else {
-    Promise.all([fetch('/api/prep/categories'), fetch('/api/prep')])
-      .then(async ([catRes, itemsRes]) => {
-        hydrateAndRender(await catRes.json(), await itemsRes.json());
+    Promise.all([
+      fetch('/api/prep/categories'),
+      fetch('/api/prep'),
+      fetch('/api/prep/groups').catch(() => null)
+    ])
+      .then(async ([catRes, itemsRes, grpRes]) => {
+        const cats = await catRes.json();
+        const items = await itemsRes.json();
+        const grps = grpRes && grpRes.ok ? await grpRes.json() : [];
+        hydrateAndRender(cats, items, null, grps);
       })
       .catch(() => {
         prepGrid.innerHTML = '<div class="empty-feed-box"><p style="color:#dc2626;">Failed to load prep hub. Please refresh.</p></div>';
