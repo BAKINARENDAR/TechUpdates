@@ -1,5 +1,6 @@
 document.addEventListener('DOMContentLoaded', async () => {
   const container = document.getElementById('jobDetailContainer');
+  if (!container) return;
 
   const ARROW_RIGHT_SVG =
     '<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>';
@@ -194,7 +195,40 @@ document.addEventListener('DOMContentLoaded', async () => {
     return { isIntern, workMode, skills };
   };
 
+  const bindInteractiveControls = (jobId) => {
+    const shareBtn = document.getElementById('jdShareBtn');
+    if (shareBtn && shareBtn.dataset.bound !== '1') {
+      shareBtn.dataset.bound = '1';
+      shareBtn.addEventListener('click', () => {
+        navigator.clipboard?.writeText(window.location.href).catch(() => {});
+        shareBtn.classList.add('copied');
+        setTimeout(() => shareBtn.classList.remove('copied'), 1200);
+      });
+    }
+
+    container.querySelectorAll('[data-track-apply="1"]').forEach((btn) => {
+      if (btn.dataset.bound === '1') return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        fetch(`/api/jobs/${encodeURIComponent(jobId)}/click`, {
+          method: 'POST',
+          keepalive: true
+        }).catch(() => {});
+      });
+    });
+  };
+
   const jobId = getJobId();
+
+  // If SSR already rendered the exact popup-matched layout, bind immediately with zero flash/repaint
+  if (window.__JOB_DETAIL__ && container.querySelector('.jd-topbar')) {
+    const ssrId = String(window.__JOB_DETAIL__._id || jobId || '');
+    bindInteractiveControls(ssrId);
+    if (ssrId) {
+      fetch(`/api/jobs/${encodeURIComponent(ssrId)}`, { keepalive: true }).catch(() => {});
+    }
+    return;
+  }
 
   if (!jobId) {
     container.innerHTML =
@@ -233,8 +267,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     const skillsHtml = skills.length
       ? `<div class="jd-skills">${skills.map((s) => `<span class="skill-chip">${escapeHtml(s)}</span>`).join('')}</div>`
       : '';
-
-    const shareUrl = window.location.href;
 
     container.innerHTML = `
       <div class="jd-topbar">
@@ -288,26 +320,16 @@ document.addEventListener('DOMContentLoaded', async () => {
           ${formatDescriptionHtml(cleanedContent)}
         </div>
 
-        <div class="jd-community">
-          <div>
-            <h3>Join TechUpdates for Daily Hiring Alerts</h3>
-            <p>Get instant internships, off-campus drives, and placement prep updates.</p>
+        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="jd-whatsapp-row">
+          <div class="jd-whatsapp-left">
+            <span class="jd-whatsapp-icon"><img src="/images/whatsapp.png" alt="WhatsApp" /></span>
+            <div>
+              <strong>WhatsApp Job Alerts</strong>
+              <span class="jd-wa-sub">Daily verified tech internships &amp; off-campus drives</span>
+            </div>
           </div>
-          <div class="jd-community-icons">
-            <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" title="WhatsApp Channel">
-              <img src="/images/whatsapp.png" alt="WhatsApp" />
-            </a>
-            <a href="https://t.me/TechUpdates949" target="_blank" rel="noopener noreferrer" title="Telegram Channel">
-              <img src="/images/telegram.png" alt="Telegram" />
-            </a>
-            <a href="https://www.youtube.com/@techupdates-x2t" target="_blank" rel="noopener noreferrer" title="YouTube Channel">
-              <img src="/images/youtube.png" alt="YouTube" />
-            </a>
-            <a href="https://www.linkedin.com/in/bakinarendar/" target="_blank" rel="noopener noreferrer" title="LinkedIn">
-              <img src="/images/linkedin.png" alt="LinkedIn" />
-            </a>
-          </div>
-        </div>
+          <span class="jd-whatsapp-cta"><span>Join Channel</span>${ARROW_RIGHT_SVG}</span>
+        </a>
       </div>
 
       <div class="jd-mobile-sticky-bar">
@@ -318,23 +340,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       </div>
     `;
 
-    const shareBtn = document.getElementById('jdShareBtn');
-    if (shareBtn) {
-      shareBtn.addEventListener('click', () => {
-        navigator.clipboard?.writeText(shareUrl).catch(() => {});
-        shareBtn.classList.add('copied');
-        setTimeout(() => shareBtn.classList.remove('copied'), 1200);
-      });
-    }
-
-    container.querySelectorAll('[data-track-apply="1"]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        fetch(`/api/jobs/${encodeURIComponent(jobId)}/click`, {
-          method: 'POST',
-          keepalive: true
-        }).catch(() => {});
-      });
-    });
+    bindInteractiveControls(jobId);
   } catch {
     container.innerHTML =
       '<div class="jd-content-inner"><p>Job not found or has been removed. <a href="/" style="color:var(--blue); text-decoration:underline;">View all jobs</a></p></div>';

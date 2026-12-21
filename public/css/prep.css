@@ -269,6 +269,10 @@
   margin-bottom: 6px;
 }
 
+.prep-page-title span {
+  color: var(--orange);
+}
+
 .prep-page-subtitle {
   color: var(--muted);
   font-size: 0.95rem;
@@ -412,8 +416,8 @@
   position: absolute;
   right: 0;
   top: calc(100% + 8px);
-  width: 260px;
-  max-height: 290px;
+  width: min(300px, calc(100vw - 32px));
+  max-height: 340px;
   overflow-y: auto;
   background: var(--surface-glass-strong);
   backdrop-filter: blur(20px);
@@ -422,10 +426,26 @@
   border-radius: 16px;
   box-shadow: var(--shadow-md);
   padding: 8px;
-  z-index: 120;
+  z-index: 260;
 }
 
 .topics-menu.open { display: block; }
+
+.topic-menu-group-label {
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding: 10px 10px 4px;
+  border-top: 1px solid var(--border);
+  margin-top: 6px;
+}
+
+.topic-menu-group-label:first-of-type {
+  border-top: 0;
+  margin-top: 2px;
+}
 
 .topic-menu-item {
   width: 100%;
@@ -441,6 +461,7 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   font-family: inherit;
 }
 
@@ -685,7 +706,6 @@
   border-color: rgba(22, 163, 74, 0.28);
 }
 
-/* Explicit display toggle so CSS never conflicts with HTML hidden attribute */
 .pattern-fam-body {
   display: none;
   border-top: 1px solid var(--border);
@@ -952,4 +972,11 @@
   .question-row { padding: 12px 14px; flex-wrap: wrap; }
   .question-right { width: 100%; justify-content: space-between; padding-left: 32px; }
   .pattern-sub-count { display: none; }
+}
+
+@media (max-width: 640px) {
+  .topics-menu {
+    left: 0;
+    right: auto;
+  }
 }

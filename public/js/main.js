@@ -473,7 +473,7 @@
               <div class="jcard-actions-left">
                 <a href="/prep?category=company-dsa" class="btn-card-ghost" data-stop-bubble="1">Practice DSA</a>
               </div>
-              <a href="${esc(job.applyLink || jobUrl)}" target="_blank" rel="noopener noreferrer" class="btn-card-apply" data-stop-bubble="1" data-track-click="${esc(idStr)}"><span>Apply</span>${ARROW_RIGHT_SVG}</a>
+              <a href="${esc(jobUrl)}" class="btn-card-apply" data-stop-bubble="1"><span>Apply</span>${ARROW_RIGHT_SVG}</a>
             </div>
           </article>
         `;

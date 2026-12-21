@@ -11,26 +11,34 @@
   <link rel="stylesheet" href="/css/style.css?v=13" />
   <script src="/js/theme.js?v=2"></script>
   <style>
-    /* Job Detail Page — Wide Desktop Layout + Edge-to-Edge Mobile Popup Layout */
+    html,
+    body.job-detail-page {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+
     body.job-detail-page {
       background: var(--surface);
     }
 
     .jd-shell {
       max-width: 1160px;
+      width: 100%;
       margin: 0 auto;
       padding: 18px 24px 72px;
+      box-sizing: border-box;
     }
 
-    /* Reset legacy narrow boxed .detail-card so content uses full width cleanly */
     .jd-shell #jobDetailContainer.detail-card {
       max-width: none;
+      width: 100%;
       margin: 0;
       padding: 0;
       border: 0;
       border-radius: 0;
       background: transparent;
       box-shadow: none;
+      box-sizing: border-box;
     }
 
     .jd-topbar {
@@ -89,7 +97,6 @@
       color: #16a34a;
     }
 
-    /* Header: inline logo + title matching homepage popup, wide on desktop */
     .jd-head {
       display: flex;
       align-items: flex-start;
@@ -103,7 +110,7 @@
       align-items: center;
       gap: 14px;
       min-width: 0;
-      flex: 1 1 320px;
+      flex: 1 1 280px;
     }
 
     .jd-logo {
@@ -276,6 +283,7 @@
       color: var(--text);
       font-size: 0.96rem;
       line-height: 1.68;
+      overflow-wrap: anywhere;
     }
 
     .jd-body .pane-desc-heading {
@@ -304,63 +312,110 @@
       color: var(--text);
     }
 
-    /* Compact community bar */
-    .jd-community {
-      margin-top: 28px;
-      padding: 16px 18px;
+    /* WhatsApp-only alerts strip */
+    .jd-whatsapp-row {
+      margin-top: 24px;
+      padding: 14px 16px;
       border-radius: 14px;
       border: 1px solid var(--border);
       background: var(--bg-soft);
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 12px;
       flex-wrap: wrap;
+      text-decoration: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
     }
 
-    .jd-community h3 {
-      font-size: 0.94rem;
-      font-weight: 700;
-      color: var(--dark);
-      margin: 0 0 2px;
+    .jd-whatsapp-row:hover {
+      border-color: var(--blue);
+      background: var(--chip-bg);
     }
 
-    .jd-community p {
-      font-size: 0.83rem;
-      color: var(--muted);
-      margin: 0;
-    }
-
-    .jd-community-icons {
+    .jd-whatsapp-left {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
+      min-width: 0;
     }
 
-    .jd-community-icons a {
-      width: 36px;
-      height: 36px;
+    .jd-whatsapp-icon {
+      width: 38px;
+      height: 38px;
       border-radius: 10px;
       border: 1px solid var(--border);
       background: var(--surface);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      transition: border-color 0.15s ease, transform 0.15s ease;
+      flex-shrink: 0;
     }
 
-    .jd-community-icons a:hover {
-      border-color: var(--blue);
-      transform: translateY(-1px);
-    }
-
-    .jd-community-icons img {
-      width: 20px;
-      height: 20px;
+    .jd-whatsapp-icon img {
+      width: 22px;
+      height: 22px;
       object-fit: contain;
     }
 
-    /* Mobile fixed bottom CTA matching homepage popup 1:1 */
+    .jd-whatsapp-row strong {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--dark);
+    }
+
+    .jd-whatsapp-row span.jd-wa-sub {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .jd-whatsapp-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--blue);
+      white-space: nowrap;
+    }
+
+    .jd-related {
+      margin-top: 26px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .jd-related h2 {
+      font-size: 0.96rem;
+      font-weight: 800;
+      color: var(--dark);
+      margin: 0 0 10px;
+    }
+
+    .jd-related ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 16px;
+    }
+
+    .jd-related li a {
+      font-size: 0.86rem;
+      font-weight: 500;
+      color: var(--blue);
+      text-decoration: none;
+      line-height: 1.45;
+      display: inline-block;
+    }
+
+    .jd-related li a:hover {
+      text-decoration: underline;
+    }
+
     .jd-mobile-sticky-bar {
       display: none;
     }
@@ -423,12 +478,10 @@
         font-size: 0.94rem;
       }
 
-      .jd-community {
-        margin-top: 20px;
-        padding: 14px;
+      .jd-related ul {
+        grid-template-columns: 1fr;
       }
 
-      /* Hide generic mobile dock so sticky Apply / Practice DSA bar sits cleanly at bottom like the homepage popup */
       body.job-detail-page .mobile-bottom-dock {
         display: none !important;
       }
@@ -507,9 +560,11 @@
   </nav>
 
   <main class="jd-shell">
+    <!-- SSR_JOB_DETAIL_START -->
     <div id="jobDetailContainer" class="detail-card">
       <p style="padding:20px 16px; color:var(--muted);">Loading job details...</p>
     </div>
+    <!-- SSR_JOB_DETAIL_END -->
   </main>
 
   <footer id="tuCompactFooter" class="tu-footer">
@@ -553,7 +608,8 @@
     <a href="/blog" class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>Blog</span></a>
   </nav>
 
-  <script src="/js/job-detail.js?v=7"></script>
+  <!-- JOB_DETAIL_DATA -->
+  <script src="/js/job-detail.js?v=8"></script>
   <script src="/js/footer.js?v=4"></script>
 </body>
 </html>

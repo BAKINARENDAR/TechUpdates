@@ -156,6 +156,19 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
+  const formatAccentHeadingHtml = (text) => {
+    const clean = String(text || '').trim();
+    if (!clean) return '';
+    const dashMatch = clean.match(/^(.+?\s+[–—-]\s+)(.+)$/);
+    if (dashMatch) {
+      return `${escapeHtml(dashMatch[1])}<span>${escapeHtml(dashMatch[2])}</span>`;
+    }
+    const words = clean.split(/\s+/);
+    if (words.length < 2) return escapeHtml(clean);
+    const splitAt = Math.floor(words.length / 2);
+    return `${escapeHtml(words.slice(0, splitAt).join(' '))} <span>${escapeHtml(words.slice(splitAt).join(' '))}</span>`;
+  };
+
   const getLeadingPatternNum = (label) => {
     const m = String(label || '').trim().match(/^(\d+)\.\s+/);
     return m ? Number(m[1]) : null;
@@ -289,7 +302,7 @@
     const ogDescription = isAll ? seoDescription : catObj.ogDescription || seoDescription;
     const ogImage = (!isAll && catObj.ogImage) || `${SITE_ORIGIN}/images/logo2.png`;
 
-    prepHeading.textContent = h1;
+    prepHeading.innerHTML = formatAccentHeadingHtml(h1);
     prepSubtitle.textContent = intro;
     prepSubtitle.style.display = intro ? '' : 'none';
     document.title = seoTitle;
@@ -832,16 +845,36 @@
                   <span>All Topics</span>
                   <span>${problems.length}</span>
                 </button>
-                ${sortedTopics
-                  .map(
-                    ([topic, count]) => `
-                    <button type="button" class="topic-menu-item" data-topic="${escapeHtml(topic)}">
-                      <span>${escapeHtml(topic)}</span>
-                      <span>${count}</span>
-                    </button>
-                  `
-                  )
-                  .join('')}
+                ${
+                  isPatternWise
+                    ? buildPatternTree(problems)
+                        .map(
+                          (fam) => `
+                          <div class="topic-menu-group-label">${escapeHtml(fam.family)}</div>
+                          ${fam.subs
+                            .map(
+                              (sub) => `
+                              <button type="button" class="topic-menu-item" data-topic="${escapeHtml(sub.subtopic)}">
+                                <span>${escapeHtml(sub.subtopic)}</span>
+                                <span>${sub.items.length}</span>
+                              </button>
+                            `
+                            )
+                            .join('')}
+                        `
+                        )
+                        .join('')
+                    : sortedTopics
+                        .map(
+                          ([topic, count]) => `
+                          <button type="button" class="topic-menu-item" data-topic="${escapeHtml(topic)}">
+                            <span>${escapeHtml(topic)}</span>
+                            <span>${count}</span>
+                          </button>
+                        `
+                        )
+                        .join('')
+                }
               </div>
             </div>
             <button type="button" id="${prefix}RandomBtn" class="btn-pill-outline" title="Open a random question">
