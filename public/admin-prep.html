@@ -107,7 +107,7 @@
             <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
             <h1>Prep Hub &amp; <span>DSA</span></h1>
           </div>
-          <p>Edit every sheet, study guide, question link, difficulty tag, topic, and code explanation.</p>
+          <p>Edit every sheet, study guide, question link, difficulty tag, topic, pattern group, subtopic, and code explanation.</p>
         </div>
         <div class="adm-topbar-actions">
           <a href="/admin-categories.html" class="adm-btn-ghost">Categories</a>
@@ -272,7 +272,7 @@
                   <circle cx="11" cy="11" r="8"/>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
-                <input type="text" id="probSearchInput" placeholder="Filter questions by title, topic, or link..." autocomplete="off" />
+                <input type="text" id="probSearchInput" placeholder="Filter questions by title, topic, family, or subtopic..." autocomplete="off" />
               </div>
               <select id="probDiffFilter" class="adm-select adm-select-pill">
                 <option value="all">All Difficulties</option>
@@ -280,7 +280,13 @@
                 <option value="Medium">Medium</option>
                 <option value="Hard">Hard</option>
               </select>
+              <select id="probFamilyFilter" class="adm-select adm-select-pill">
+                <option value="all">All Pattern Groups</option>
+              </select>
             </div>
+
+            <datalist id="patternFamiliesList"></datalist>
+            <datalist id="patternSubtopicsList"></datalist>
 
             <div id="prepProblemsList" class="adm-prob-list">
               <p class="adm-hint">No questions yet. Paste LeetCode links above or click + Add Question.</p>
@@ -326,6 +332,136 @@
       const SVG_DOWN = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="6 13 12 19 18 13"/></svg>';
       const SVG_EXT = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>';
       const SVG_DEL = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+      const PATTERN_FAMILIES = [
+        'Array & Matrix Manipulation Patterns',
+        'Linked List Manipulation Patterns',
+        'Two Pointer Patterns',
+        'Sliding Window Patterns',
+        'Binary Search Patterns',
+        'Stack Patterns',
+        'String Manipulation Patterns',
+        'Heap (Priority Queue) Patterns',
+        'Tree Traversal Patterns (DFS & BFS)',
+        'Graph Traversal Patterns (DFS & BFS)',
+        'Greedy Patterns',
+        'Backtracking Patterns',
+        'Dynamic Programming (DP) Patterns',
+        'Bit Manipulation Patterns',
+        'Design Patterns',
+        'Segment Tree & Fenwick Tree Patterns'
+      ];
+
+      const PATTERN_SUBTOPICS = [
+        '1. Converging',
+        '2. String Reversal',
+        '3. In-place Array Modification',
+        '4. Fast and Slow',
+        '5. Fixed Separation',
+        '6. String Comparison with Special Characters',
+        '7. Expanding From Center',
+        'Merge Sorted Array (In-place from End)',
+        'Spiral Traversal',
+        'Set Matrix Zeroes (In-place Marking)',
+        'Hashing - Frequency Map / Counting',
+        'Prefix Sum - Subarray Sum / Range Query',
+        'Product Except Self (Prefix/Suffix Products)',
+        'Plus One (Handling Carry)',
+        'Array - Cyclic Sort',
+        'Hashing - Previously Seen / Existence Check',
+        'In-place Rotation',
+        'Reordering / Partitioning',
+        'In-place Reversal',
+        'Merging Two Sorted Lists',
+        'Addition of Numbers',
+        'Intersection Detection',
+        'Fixed Size (Subarray Calculation)',
+        'Monotonic Queue for Max/Min',
+        'Variable Size (Condition-Based)',
+        'Character Frequency Matching',
+        'On Sorted Array/List',
+        'Find First/Last Occurrence',
+        'Find Min/Max in Rotated Sorted Array',
+        'Median and Kth of Two Sorted Arrays',
+        'On Answer / Condition Function',
+        'Valid Parentheses Matching',
+        'Monotonic Stack',
+        'Largest Rectangle in Histogram',
+        'Stack - Min Stack Design',
+        'Simulation / Backtracking Helper',
+        'Expression Evaluation (RPN/Infix)',
+        'Repeated Substring Pattern Detection',
+        'Naive / KMP / Rabin-Karp',
+        'Palindrome Check (Two Pointers / Reverse)',
+        'Integer and Roman Conversion',
+        'Multiply Strings (Manual Simulation)',
+        'String to Integer (atoi)',
+        'Anagram Check (Frequency Count/Sort)',
+        'K-way Merge',
+        'Top K Elements (Selection/Frequency)',
+        'Scheduling / Minimum Cost (Greedy with Priority Queue)',
+        'Two Heaps for Median Finding',
+        'Recursive Preorder Traversal',
+        'Recursive Inorder Traversal',
+        'Level Order Traversal',
+        'Recursive Postorder Traversal',
+        'Serialization and Deserialization',
+        'Lowest Common Ancestor (LCA) Finding',
+        'Graph DFS - Connected Components / Island Counting',
+        'Graph BFS - Connected Components / Island Counting',
+        "Graph BFS - Topological Sort (Kahn's Algorithm)",
+        'Graph DFS - Cycle Detection (Directed Graph)',
+        'Shortest Path (Bellman-Ford / BFS+K)',
+        "Shortest Path (Dijkstra's Algorithm)",
+        'Deep Copy / Cloning',
+        'Bidirectional BFS',
+        'Bridges & Articulation Points (Tarjan low-link)',
+        'Union-Find (Disjoint Set Union - DSU)',
+        'Minimum Spanning Tree (Kruskal / Prim / DSU + heap)',
+        'Strongly Connected Components (Kosaraju / Tarjan)',
+        'Jump Game Reachability/Minimization',
+        'Sorting Based',
+        'Task Scheduling (Frequency Based)',
+        'Interval Merging/Scheduling',
+        'Line Sweep',
+        'Gas Station Circuit',
+        'Buy/Sell Stock',
+        'Word Search / Path Finding in Grid',
+        'N-Queens / Constraint Satisfaction',
+        'Permutations',
+        'Palindrome Partitioning',
+        'Combination Sum',
+        'Subsets (Include/Exclude)',
+        'Parentheses Generation',
+        '2D Array (Edit Distance / Levenshtein Distance)',
+        "1D Array (Kadane's Algorithm for Max/Min Subarray)",
+        'Interval DP',
+        '2D Array (Unique Paths on Grid)',
+        '1D Array (Fibonacci Style)',
+        '1D Array (0/1 Knapsack Subset Sum Style)',
+        '2D Array (Longest Common Subsequence - LCS)',
+        'Catalan Numbers',
+        '1D Array (Word Break Style)',
+        'Stock problems',
+        '1D Array (Coin Change / Unbounded Knapsack Style)',
+        'Longest Increasing Subsequence (LIS)',
+        'Bitwise Operations - Power of Two/Four Check',
+        'Bitwise XOR - Finding Single/Missing Number',
+        'Bitwise DP - Counting Bits Optimization',
+        'Bitwise AND - Counting Set Bits (Hamming Weight)',
+        'Tries',
+        'Design (General/Specific)',
+        'Fenwick Tree (BIT) - Prefix Queries / Inversions',
+        'Segment Tree - Range Sum with Point Update'
+      ];
+
+      const populateDatalists = () => {
+        const famDl = document.getElementById('patternFamiliesList');
+        const subDl = document.getElementById('patternSubtopicsList');
+        if (famDl) famDl.innerHTML = PATTERN_FAMILIES.map((f) => `<option value="${esc(f)}"></option>`).join('');
+        if (subDl) subDl.innerHTML = PATTERN_SUBTOPICS.map((s) => `<option value="${esc(s)}"></option>`).join('');
+      };
+      populateDatalists();
 
       const PAGE_SIZE = 20;
       let categories = [];
@@ -377,6 +513,7 @@
       const botQuickAddBtn = document.getElementById('botQuickAddBtn');
       const probSearchInput = document.getElementById('probSearchInput');
       const probDiffFilter = document.getElementById('probDiffFilter');
+      const probFamilyFilter = document.getElementById('probFamilyFilter');
       const prepProblemsList = document.getElementById('prepProblemsList');
       const probPagination = document.getElementById('probPagination');
 
@@ -459,6 +596,17 @@
         return arr.length ? arr : ['General'];
       };
 
+      const syncFamilyFilterOptions = () => {
+        if (!probFamilyFilter) return;
+        const prev = probFamilyFilter.value || 'all';
+        const used = [...new Set(problems.map((p) => String(p.family || '').trim()).filter(Boolean))];
+        const merged = [...new Set([...used, ...PATTERN_FAMILIES])];
+        probFamilyFilter.innerHTML =
+          '<option value="all">All Pattern Groups</option>' +
+          merged.map((f) => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+        probFamilyFilter.value = [...probFamilyFilter.options].some((o) => o.value === prev) ? prev : 'all';
+      };
+
       const updateProbCounts = () => {
         const easy = problems.filter((p) => p.difficulty === 'Easy').length;
         const med = problems.filter((p) => p.difficulty === 'Medium').length;
@@ -472,10 +620,12 @@
       const getFilteredEntries = () => {
         const q = probSearchInput.value.trim().toLowerCase();
         const diff = probDiffFilter.value;
+        const fam = probFamilyFilter ? probFamilyFilter.value : 'all';
         const out = [];
         for (let i = 0; i < problems.length; i++) {
           const p = problems[i];
           if (diff !== 'all' && p.difficulty !== diff) continue;
+          if (fam !== 'all' && String(p.family || '').trim() !== fam) continue;
           if (q) {
             const topicsStr = Array.isArray(p.topics) ? p.topics.join(' ') : p.topic || '';
             const hay = `${p.title || ''} ${topicsStr} ${p.link || ''} ${p.family || ''} ${p.subtopic || ''}`.toLowerCase();
@@ -488,8 +638,12 @@
 
       const renderProblems = () => {
         updateProbCounts();
+        syncFamilyFilterOptions();
         const filtered = getFilteredEntries();
-        const reorderDisabled = Boolean(probSearchInput.value.trim()) || probDiffFilter.value !== 'all';
+        const reorderDisabled =
+          Boolean(probSearchInput.value.trim()) ||
+          probDiffFilter.value !== 'all' ||
+          (probFamilyFilter && probFamilyFilter.value !== 'all');
 
         if (!problems.length) {
           prepProblemsList.innerHTML =
@@ -547,8 +701,8 @@
                 </div>
                 <div class="adm-prob-meta-row">
                   <input type="text" class="adm-input adm-input-sm" data-field="topics" value="${esc(topicsStr)}" placeholder="Topics (comma separated)" />
-                  <input type="text" class="adm-input adm-input-sm" data-field="family" value="${esc(p.family)}" placeholder="Family (optional)" />
-                  <input type="text" class="adm-input adm-input-sm" data-field="subtopic" value="${esc(p.subtopic)}" placeholder="Subtopic (optional)" />
+                  <input type="text" class="adm-input adm-input-sm" data-field="family" list="patternFamiliesList" value="${esc(p.family)}" placeholder="Pattern Group (editable)" />
+                  <input type="text" class="adm-input adm-input-sm" data-field="subtopic" list="patternSubtopicsList" value="${esc(p.subtopic)}" placeholder="Subtopic (editable)" />
                 </div>
                 ${
                   noteOpen
@@ -590,6 +744,7 @@
         probPage = 1;
         probSearchInput.value = '';
         probDiffFilter.value = 'all';
+        if (probFamilyFilter) probFamilyFilter.value = 'all';
 
         if (!doc) {
           selectedId = null;
@@ -1024,6 +1179,7 @@
       document.getElementById('addBlankProbBtn').addEventListener('click', () => {
         probSearchInput.value = '';
         probDiffFilter.value = 'all';
+        if (probFamilyFilter) probFamilyFilter.value = 'all';
         problems.push({
           pid: '',
           title: '',
@@ -1048,6 +1204,11 @@
       });
 
       probDiffFilter.addEventListener('change', () => {
+        probPage = 1;
+        renderProblems();
+      });
+
+      probFamilyFilter?.addEventListener('change', () => {
         probPage = 1;
         renderProblems();
       });
@@ -1088,12 +1249,21 @@
 
       prepProblemsList.addEventListener('change', (e) => {
         const row = e.target.closest('[data-prob-idx]');
-        if (!row || e.target.dataset.field !== 'difficulty') return;
+        if (!row) return;
         const p = problems[Number(row.dataset.probIdx)];
-        if (!p) return;
-        p.difficulty = e.target.value;
-        e.target.setAttribute('data-diff', p.difficulty);
-        updateProbCounts();
+        const field = e.target.dataset.field;
+        if (!p || !field) return;
+
+        if (field === 'difficulty') {
+          p.difficulty = e.target.value;
+          e.target.setAttribute('data-diff', p.difficulty);
+          updateProbCounts();
+        } else if (field === 'family') {
+          p.family = e.target.value;
+          syncFamilyFilterOptions();
+        } else if (field === 'subtopic') {
+          p.subtopic = e.target.value;
+        }
         setDirty(true);
       });
 
@@ -1111,7 +1281,7 @@
             subtitle: 'Analyze link tags OR switch to Explain Code to populate note',
             mode: 'analyze_dsa',
             defaultUrl: p.link || '',
-            context: `Current Title: ${p.title}\nDifficulty: ${p.difficulty}\nTopics: ${(p.topics || []).join(', ')}\nCompany: ${prepCompany.value}`,
+            context: `Current Title: ${p.title}\nDifficulty: ${p.difficulty}\nTopics: ${(p.topics || []).join(', ')}\nFamily: ${p.family || ''}\nSubtopic: ${p.subtopic || ''}\nCompany: ${prepCompany.value}`,
             defaultPrompt: 'Analyze this question link and return JSON with title, company, topic, difficulty, and platform.',
             onApply: (resp) => {
               if (resp?.data && typeof resp.data === 'object') {

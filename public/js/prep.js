@@ -62,6 +62,25 @@
 
   const ARROW_RIGHT_SVG = `<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
 
+  const THITA_FAMILY_MAP = {
+    '1. converging': 'Two Pointer Patterns',
+    'converging': 'Two Pointer Patterns',
+    '2. string reversal': 'Two Pointer Patterns',
+    'string reversal': 'Two Pointer Patterns',
+    '3. in-place array modification': 'Two Pointer Patterns',
+    'in-place array modification': 'Two Pointer Patterns',
+    '4. fast and slow': 'Two Pointer Patterns',
+    'fast and slow': 'Two Pointer Patterns',
+    '5. fixed separation': 'Two Pointer Patterns',
+    'fixed separation': 'Two Pointer Patterns',
+    '6. string comparison with special characters': 'Two Pointer Patterns',
+    'string comparison with special characters': 'Two Pointer Patterns',
+    '7. expanding from center': 'Two Pointer Patterns',
+    'expanding from center': 'Two Pointer Patterns',
+    '23. recursive preorder': 'Tree Traversal Patterns (DFS & BFS)',
+    'recursive preorder traversal': 'Tree Traversal Patterns (DFS & BFS)'
+  };
+
   let sidebarGroups = [];
   let categories = [];
   let allItems = [];
@@ -117,6 +136,60 @@
   const getLeadingPatternNum = (label) => {
     const m = String(label || '').trim().match(/^(\d+)\.\s+/);
     return m ? Number(m[1]) : null;
+  };
+
+  const resolveProblemFamily = (p) => {
+    const explicit = String(p.family || '').trim();
+    if (explicit) return explicit;
+    const sub = String(p.subtopic || p.topic || '').trim().toLowerCase();
+    if (sub && THITA_FAMILY_MAP[sub]) return THITA_FAMILY_MAP[sub];
+    return 'DSA Patterns';
+  };
+
+  const resolveProblemSubtopic = (p) => {
+    const explicit = String(p.subtopic || '').trim();
+    if (explicit) return explicit;
+    const topics = Array.isArray(p.topics) ? p.topics : [];
+    const numbered = topics.find((t) => getLeadingPatternNum(t) !== null);
+    return String(numbered || p.topic || 'General').trim() || 'General';
+  };
+
+  const buildPatternTree = (list) => {
+    const families = [];
+    const famMap = new Map();
+
+    list.forEach((p) => {
+      const famName = resolveProblemFamily(p);
+      const subName = resolveProblemSubtopic(p);
+
+      if (!famMap.has(famName)) {
+        const famObj = { family: famName, subMap: new Map(), subs: [], total: 0 };
+        famMap.set(famName, famObj);
+        families.push(famObj);
+      }
+      const famObj = famMap.get(famName);
+      famObj.total += 1;
+
+      if (!famObj.subMap.has(subName)) {
+        const subObj = { subtopic: subName, items: [] };
+        famObj.subMap.set(subName, subObj);
+        famObj.subs.push(subObj);
+      }
+      famObj.subMap.get(subName).items.push(p);
+    });
+
+    families.forEach((fam) => {
+      fam.subs.sort((a, b) => {
+        const numA = getLeadingPatternNum(a.subtopic);
+        const numB = getLeadingPatternNum(b.subtopic);
+        if (numA !== null && numB !== null) return numA - numB;
+        if (numA !== null) return -1;
+        if (numB !== null) return 1;
+        return a.subtopic.localeCompare(b.subtopic);
+      });
+    });
+
+    return families;
   };
 
   const LEETCODE_SVG = `
@@ -521,31 +594,61 @@
     `;
   };
 
+  const renderNestedAccordionRows = (filteredList, solvedSet, state) => {
+    const families = buildPatternTree(filteredList);
+    return families
+      .map((fam) => {
+        const famOpen = state.hasFilter || state.openFamilies.has(fam.family);
+        const famSolved = fam.subs.reduce(
+          (sum, s) => sum + s.items.filter((p) => solvedSet.has(p.pid)).length,
+          0
+        );
+        return `
+          <div class="pattern-accordion-family ${famOpen ? 'is-open' : ''}" data-fam="${escapeHtml(fam.family)}">
+            <button type="button" class="pattern-fam-trigger" aria-expanded="${famOpen}">
+              <span class="pattern-trig-left">
+                <span class="pattern-chevron" aria-hidden="true">&#9662;</span>
+                <span class="pattern-fam-title">${escapeHtml(fam.family)}</span>
+              </span>
+              <span class="pattern-fam-meta">${famSolved}/${fam.total}</span>
+            </button>
+            <div class="pattern-fam-body" ${famOpen ? '' : 'hidden'}>
+              ${fam.subs
+                .map((sub) => {
+                  const subKey = `${fam.family}::${sub.subtopic}`;
+                  const subOpen = state.hasFilter || state.openSubs.has(subKey);
+                  const subSolved = sub.items.filter((p) => solvedSet.has(p.pid)).length;
+                  return `
+                    <div class="pattern-accordion-sub ${subOpen ? 'is-open' : ''}" data-sub-key="${escapeHtml(subKey)}">
+                      <button type="button" class="pattern-sub-trigger" aria-expanded="${subOpen}">
+                        <span class="pattern-trig-left">
+                          <span class="pattern-chevron" aria-hidden="true">&#9662;</span>
+                          <span class="pattern-sub-title">${escapeHtml(sub.subtopic)}</span>
+                        </span>
+                        <span class="pattern-sub-meta">${subSolved}/${sub.items.length}</span>
+                      </button>
+                      <div class="pattern-sub-body" ${subOpen ? '' : 'hidden'}>
+                        ${sub.items.map((p) => renderSingleRow(p, solvedSet)).join('')}
+                      </div>
+                    </div>
+                  `;
+                })
+                .join('')}
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  };
+
   const renderGroupedRows = (pageItems, solvedSet) => {
     const hasHierarchy = pageItems.some((p) => p.family || p.subtopic);
     if (!hasHierarchy) {
       return pageItems.map((p) => renderSingleRow(p, solvedSet)).join('');
     }
-    const groups = [];
-    const familyMap = new Map();
-    pageItems.forEach((p) => {
-      const famName = p.family || 'DSA Patterns';
-      const subName = p.subtopic || p.topic || 'General';
-      if (!familyMap.has(famName)) {
-        const famObj = { family: famName, subMap: new Map(), subs: [] };
-        familyMap.set(famName, famObj);
-        groups.push(famObj);
-      }
-      const famObj = familyMap.get(famName);
-      if (!famObj.subMap.has(subName)) {
-        const subObj = { subtopic: subName, items: [] };
-        famObj.subMap.set(subName, subObj);
-        famObj.subs.push(subObj);
-      }
-      famObj.subMap.get(subName).items.push(p);
-    });
+    const families = buildPatternTree(pageItems);
 
-    return groups
+    return families
       .map(
         (g) => `
         <div class="pattern-family-block">
@@ -569,6 +672,10 @@
   const mountInteractiveSheet = (container, item, { prefix, inSplitPane = false } = {}) => {
     const problems = Array.isArray(item.problems) ? item.problems : [];
     const hasProblems = problems.length > 0;
+    const isPatternWise =
+      item.category === 'dsa-pattern-wise' ||
+      problems.some((p) => String(p.family || '').trim() && String(p.subtopic || '').trim());
+
     const guideHtml = renderMarkdown(item.content);
     const pageUrl = `/prep/${encodeURIComponent(item.slug)}`;
     const fullShareUrl = `${window.location.origin}${pageUrl}`;
@@ -646,6 +753,15 @@
       `
       : '';
 
+    const patternControlsHtml = isPatternWise
+      ? `
+          <div class="pattern-toolbar-actions">
+            <button type="button" id="${prefix}ExpandAllBtn" class="btn-pill-outline">Expand All</button>
+            <button type="button" id="${prefix}CollapseAllBtn" class="btn-pill-outline">Collapse All</button>
+          </div>
+        `
+      : '';
+
     const filterAndListHtml = hasProblems
       ? `
         <div class="filter-panel-card">
@@ -692,6 +808,7 @@
               <button type="button" class="diff-tab-btn" data-filter="Hard">Hard</button>
               <button type="button" class="diff-tab-btn" data-filter="Unsolved">Unsolved</button>
             </div>
+            ${patternControlsHtml}
           </div>
         </div>
 
@@ -700,7 +817,7 @@
           <span id="${prefix}FilteredCount">${problems.length} questions</span>
         </div>
 
-        <div class="questions-card" id="${prefix}QuestionsList"></div>
+        <div class="${isPatternWise ? 'pattern-accordion-wrap' : 'questions-card'}" id="${prefix}QuestionsList"></div>
         <div class="pagination-bar" id="${prefix}PaginationBar"></div>
       `
       : '';
@@ -776,10 +893,23 @@
     const topicsBtnLabel = document.getElementById(`${prefix}TopicsLabel`);
     const topicsMenu = document.getElementById(`${prefix}TopicsMenu`);
     const randomProbBtn = document.getElementById(`${prefix}RandomBtn`);
+    const expandAllBtn = document.getElementById(`${prefix}ExpandAllBtn`);
+    const collapseAllBtn = document.getElementById(`${prefix}CollapseAllBtn`);
     const sheetProgressText = document.getElementById(`${prefix}ProgressText`);
     const sheetProgressFill = document.getElementById(`${prefix}ProgressFill`);
     const detailStreakBadge = document.getElementById(`${prefix}StreakBadge`);
     const scrollBody = document.getElementById(`${prefix}ScrollBody`);
+
+    const initialTree = buildPatternTree(problems);
+    const accordionState = {
+      openFamilies: new Set(initialTree[0] ? [initialTree[0].family] : []),
+      openSubs: new Set(
+        initialTree[0] && initialTree[0].subs[0]
+          ? [`${initialTree[0].family}::${initialTree[0].subs[0].subtopic}`]
+          : []
+      ),
+      hasFilter: false
+    };
 
     let activeDiff = 'All';
     let activeTopic = 'All';
@@ -805,7 +935,8 @@
         if (['Easy', 'Medium', 'Hard'].includes(activeDiff) && p.difficulty !== activeDiff) return false;
         if (activeTopic !== 'All') {
           const pTopics = Array.isArray(p.topics) && p.topics.length ? p.topics : [p.topic || 'General'];
-          if (!pTopics.includes(activeTopic)) return false;
+          const sub = resolveProblemSubtopic(p);
+          if (!pTopics.includes(activeTopic) && sub !== activeTopic) return false;
         }
         if (q) {
           const pTopics = Array.isArray(p.topics) ? p.topics.join(' ') : p.topic || '';
@@ -839,6 +970,24 @@
     const renderRows = () => {
       const solvedSet = getSolvedSet();
       const filtered = getFilteredProblems();
+      const q = (probSearchInput.value || '').trim();
+      accordionState.hasFilter = Boolean(q || activeDiff !== 'All' || activeTopic !== 'All');
+
+      if (isPatternWise) {
+        const tree = buildPatternTree(filtered);
+        pageInfoText.textContent = `${tree.length} ${tree.length === 1 ? 'Pattern Group' : 'Pattern Groups'}`;
+        filteredCountText.textContent = `${filtered.length} ${filtered.length === 1 ? 'question' : 'questions'}`;
+        paginationBar.innerHTML = '';
+
+        if (!filtered.length) {
+          listWrap.innerHTML = '<div class="questions-card" style="text-align:center; color:var(--muted); padding:28px;">No matching questions found.</div>';
+          return;
+        }
+
+        listWrap.innerHTML = renderNestedAccordionRows(filtered, solvedSet, accordionState);
+        return;
+      }
+
       const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
       if (currentPage > totalPages) currentPage = totalPages;
 
@@ -858,6 +1007,37 @@
       renderPagination(totalPages);
     };
 
+    listWrap.addEventListener('click', (e) => {
+      const famTrig = e.target.closest('.pattern-fam-trigger');
+      if (famTrig) {
+        const famCard = famTrig.closest('.pattern-accordion-family');
+        const famName = famCard?.dataset.fam;
+        if (!famName) return;
+        const nextOpen = !accordionState.openFamilies.has(famName);
+        if (nextOpen) accordionState.openFamilies.add(famName);
+        else accordionState.openFamilies.delete(famName);
+        famCard.classList.toggle('is-open', nextOpen);
+        famTrig.setAttribute('aria-expanded', String(nextOpen));
+        const body = famCard.querySelector('.pattern-fam-body');
+        if (body) body.hidden = !nextOpen;
+        return;
+      }
+
+      const subTrig = e.target.closest('.pattern-sub-trigger');
+      if (subTrig) {
+        const subCard = subTrig.closest('.pattern-accordion-sub');
+        const subKey = subCard?.dataset.subKey;
+        if (!subKey) return;
+        const nextOpen = !accordionState.openSubs.has(subKey);
+        if (nextOpen) accordionState.openSubs.add(subKey);
+        else accordionState.openSubs.delete(subKey);
+        subCard.classList.toggle('is-open', nextOpen);
+        subTrig.setAttribute('aria-expanded', String(nextOpen));
+        const body = subCard.querySelector('.pattern-sub-body');
+        if (body) body.hidden = !nextOpen;
+      }
+    });
+
     listWrap.addEventListener('change', (e) => {
       if (!e.target.classList.contains('circle-check')) return;
       const pid = e.target.getAttribute('data-pid');
@@ -870,6 +1050,21 @@
       }
       saveSolvedSet(solvedSet);
       updateProgressUI();
+      renderRows();
+    });
+
+    expandAllBtn?.addEventListener('click', () => {
+      const allTree = buildPatternTree(problems);
+      accordionState.openFamilies = new Set(allTree.map((f) => f.family));
+      accordionState.openSubs = new Set(
+        allTree.flatMap((f) => f.subs.map((s) => `${f.family}::${s.subtopic}`))
+      );
+      renderRows();
+    });
+
+    collapseAllBtn?.addEventListener('click', () => {
+      accordionState.openFamilies.clear();
+      accordionState.openSubs.clear();
       renderRows();
     });
 
