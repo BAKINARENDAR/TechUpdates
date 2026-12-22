@@ -3,6 +3,11 @@ const mongoose = require('mongoose');
 const router = express.Router();
 const InterviewExperience = require('../models/InterviewExperience');
 const { verifyAdminToken } = require('./adminAgentRoutes');
+const {
+  cleanBatch,
+  detectSource,
+  normalizeSourceLabel
+} = require('../utils/experienceAnalyzer');
 
 const verifyAdmin = (req, res, next) => {
   const token = req.headers['x-admin-token'];
@@ -76,23 +81,8 @@ const resolveFavicon = (company, providedUrl) => {
   return domainGuess ? `https://www.google.com/s2/favicons?domain=${domainGuess}.com&sz=128` : '';
 };
 
-const detectSource = (url) => {
-  const u = String(url || '').toLowerCase();
-  if (!u) return 'TechUpdates';
-  if (u.includes('geeksforgeeks.org')) return 'GeeksforGeeks';
-  if (u.includes('leetcode.com')) return 'LeetCode Discuss';
-  if (u.includes('medium.com')) return 'Medium';
-  if (u.includes('linkedin.com')) return 'LinkedIn';
-  if (u.includes('reddit.com')) return 'Reddit';
-  if (u.includes('github.com')) return 'GitHub';
-  if (u.includes('takeuforward.org')) return 'TakeUforward';
-  if (u.includes('naukri.com') || u.includes('codingninjas.com')) return 'Code360';
-  if (u.includes('glassdoor.')) return 'Glassdoor';
-  if (u.includes('ambitionbox.com')) return 'AmbitionBox';
-  return 'External Source';
-};
-
 const extractHubSeoFields = (body = {}) => ({
+  h1: String(body.h1 || '').trim().slice(0, 200),
   seoTitle: String(body.seoTitle || '').trim().slice(0, 180),
   seoDescription: String(body.seoDescription || '').trim().slice(0, 300),
   seoCanonical: String(body.seoCanonical || '').trim().slice(0, 300),
@@ -102,23 +92,46 @@ const extractHubSeoFields = (body = {}) => ({
   targetKeyword: String(body.targetKeyword || '').trim().slice(0, 220)
 });
 
-const sanitizeLinkForPublic = (l) => {
+const sanitizeFaqs = (faqs) =>
+  Array.isArray(faqs)
+    ? faqs
+        .filter((f) => f && String(f.question || '').trim() && String(f.answer || '').trim())
+        .slice(0, 8)
+        .map((f) => ({
+          question: String(f.question).trim().slice(0, 260),
+          answer: String(f.answer).trim().slice(0, 1000)
+        }))
+    : [];
+
+const sanitizeLinkForPublic = (l, usedSlugs = null) => {
   const content = String(l.content || '').trim();
   const hasArticle = Boolean(content);
+  const baseSlug = toSlug(l.articleSlug || l.slug || l.title) || 'interview-experience';
+  let articleSlug = baseSlug;
+  if (usedSlugs) {
+    let n = 2;
+    while (usedSlugs.has(articleSlug)) {
+      articleSlug = `${baseSlug.slice(0, 94)}-${n}`;
+      n += 1;
+    }
+    usedSlugs.add(articleSlug);
+  }
   return {
     _id: l._id,
     title: l.title,
-    articleSlug: l.articleSlug || toSlug(l.title),
+    articleSlug,
+    summary: String(l.summary || '').trim(),
     content,
     hasArticle,
     role: l.role || 'SDE / Intern',
-    verdict: l.verdict || 'Selected',
-    offerType: l.offerType || 'Off-Campus',
-    batch: l.batch || '2026',
-    source: hasArticle ? 'TechUpdates' : 'TechUpdates',
+    verdict: ['Selected', 'Rejected', 'Pending'].includes(l.verdict) ? l.verdict : 'Selected',
+    offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(l.offerType) ? l.offerType : 'Off-Campus',
+    batch: cleanBatch(l.batch),
+    source: normalizeSourceLabel(l.source, l.url),
     seoTitle: l.seoTitle || '',
     seoDescription: l.seoDescription || '',
     targetKeyword: l.targetKeyword || '',
+    faqs: sanitizeFaqs(l.faqs),
     status: l.status || 'published'
   };
 };
@@ -142,12 +155,12 @@ async function findExistingHub(companyName) {
   return candidates.find((doc) => normalizeCompanyKey(doc.company) === targetKey) || null;
 }
 
-// Public: List all Company Experience Hubs (no outbound source URLs exposed)
+// Public: List all Company Experience Hubs (zero outbound source URLs exposed)
 router.get('/', async (req, res) => {
   try {
     const items = await InterviewExperience.find(
       {},
-      'company slug title summary logoUrl seoTitle seoDescription targetKeyword links views updatedAt'
+      'company slug title h1 summary logoUrl seoTitle seoDescription targetKeyword links views updatedAt'
     )
       .sort({ company: 1 })
       .limit(500)
@@ -162,12 +175,16 @@ router.get('/', async (req, res) => {
       const key = normalizeCompanyKey(item.company);
       if (!dedupedMap.has(key)) {
         const seenKeys = new Set();
+        const usedSlugs = new Set();
         const uniqueLinks = [];
         for (const l of pubLinks) {
           const dk = linkDedupeKey(l);
           if (seenKeys.has(dk)) continue;
           seenKeys.add(dk);
-          uniqueLinks.push(sanitizeLinkForPublic(l));
+          const pub = sanitizeLinkForPublic(l, usedSlugs);
+          delete pub.content;
+          delete pub.faqs;
+          uniqueLinks.push(pub);
         }
 
         dedupedMap.set(key, {
@@ -175,6 +192,7 @@ router.get('/', async (req, res) => {
           company: item.company,
           slug: item.slug,
           title: item.title,
+          h1: item.h1 || item.title,
           summary: item.summary,
           logoUrl: item.logoUrl,
           seoTitle: item.seoTitle || '',
@@ -183,7 +201,8 @@ router.get('/', async (req, res) => {
           experienceCount: uniqueLinks.length,
           articleCount: uniqueLinks.filter((x) => x.hasArticle).length,
           links: uniqueLinks,
-          _seenKeys: seenKeys
+          _seenKeys: seenKeys,
+          _usedSlugs: usedSlugs
         });
       } else {
         const existing = dedupedMap.get(key);
@@ -191,7 +210,10 @@ router.get('/', async (req, res) => {
           const dk = linkDedupeKey(l);
           if (!existing._seenKeys.has(dk)) {
             existing._seenKeys.add(dk);
-            existing.links.push(sanitizeLinkForPublic(l));
+            const pub = sanitizeLinkForPublic(l, existing._usedSlugs);
+            delete pub.content;
+            delete pub.faqs;
+            existing.links.push(pub);
           }
         }
         existing.experienceCount = existing.links.length;
@@ -200,7 +222,7 @@ router.get('/', async (req, res) => {
       }
     }
 
-    const formatted = Array.from(dedupedMap.values()).map(({ _seenKeys, ...rest }) => rest);
+    const formatted = Array.from(dedupedMap.values()).map(({ _seenKeys, _usedSlugs, ...rest }) => rest);
     res.set('Cache-Control', 'no-store');
     res.json(formatted);
   } catch (err) {
@@ -214,7 +236,7 @@ router.get('/admin/all', verifyAdmin, async (req, res) => {
   try {
     const items = await InterviewExperience.find(
       {},
-      'company slug title summary logoUrl views updatedAt links._id links.status links.content'
+      'company slug title h1 summary logoUrl views updatedAt links._id links.status links.content'
     )
       .sort({ company: 1 })
       .limit(500)
@@ -227,6 +249,7 @@ router.get('/admin/all', verifyAdmin, async (req, res) => {
         company: doc.company,
         slug: doc.slug,
         title: doc.title,
+        h1: doc.h1 || doc.title,
         summary: doc.summary,
         logoUrl: doc.logoUrl,
         views: doc.views || 0,
@@ -261,14 +284,55 @@ router.get('/admin/:id', verifyAdmin, async (req, res) => {
   }
 });
 
-// Public: Single Company Experience Hub (no outbound source URLs exposed)
+// Public: Single Experience Article by companySlug + articleSlug (zero outbound URLs)
+router.get('/:companySlug/:articleSlug', async (req, res) => {
+  try {
+    const companySlug = String(req.params.companySlug || '').trim().toLowerCase();
+    const articleSlug = String(req.params.articleSlug || '').trim().toLowerCase();
+    const item = await InterviewExperience.findOne({ slug: companySlug }).lean();
+    if (!item) return res.status(404).json({ message: 'Company interview experiences not found' });
+
+    const usedSlugs = new Set();
+    const pubLinks = (item.links || [])
+      .filter((l) => l.status !== 'pending')
+      .map((l) => sanitizeLinkForPublic(l, usedSlugs));
+
+    const article = pubLinks.find((l) => l.articleSlug === articleSlug && l.hasArticle);
+    if (!article) return res.status(404).json({ message: 'Interview experience article not found' });
+
+    const related = pubLinks
+      .filter((l) => l.hasArticle && l.articleSlug !== article.articleSlug)
+      .slice(0, 6)
+      .map(({ content, faqs, ...rest }) => rest);
+
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      hub: {
+        _id: item._id,
+        company: item.company,
+        slug: item.slug,
+        title: item.title,
+        h1: item.h1 || item.title,
+        logoUrl: item.logoUrl || ''
+      },
+      article,
+      related
+    });
+  } catch (err) {
+    console.error('GET /api/experiences/:companySlug/:articleSlug error:', err);
+    res.status(500).json({ message: 'Error loading interview experience article' });
+  }
+});
+
+// Public: Single Company Experience Hub (zero outbound source URLs exposed)
 router.get('/:slug', async (req, res) => {
   try {
     const item = await InterviewExperience.findOne({ slug: req.params.slug.toLowerCase() }).lean();
     if (!item) return res.status(404).json({ message: 'Company interview experiences not found' });
+    const usedSlugs = new Set();
     const pubLinks = (item.links || [])
       .filter((l) => l.status !== 'pending')
-      .map(sanitizeLinkForPublic);
+      .map((l) => sanitizeLinkForPublic(l, usedSlugs));
     res.set('Cache-Control', 'no-store');
     res.json({
       ...item,
@@ -296,12 +360,14 @@ router.post('/submit', async (req, res) => {
       title: cleanTitle,
       url: String(url).trim().slice(0, 500),
       articleSlug: toSlug(cleanTitle),
+      summary: '',
       content: '',
       role: String(role || 'SDE / Intern').trim().slice(0, 100),
       verdict: ['Selected', 'Rejected', 'Pending'].includes(verdict) ? verdict : 'Selected',
       offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(offerType) ? offerType : 'Off-Campus',
-      batch: String(batch || '2026').trim().slice(0, 40),
+      batch: cleanBatch(batch),
       source: detectSource(url),
+      faqs: [],
       status: 'pending'
     };
 
@@ -336,26 +402,37 @@ router.post('/submit', async (req, res) => {
 // Helper: Normalize an incoming link/article array for POST/PUT
 const normalizeLinks = (links, cleanCompany) => {
   if (!Array.isArray(links)) return [];
+  const usedSlugs = new Set();
   return links
     .filter((l) => l && (String(l.title || '').trim() || String(l.url || '').trim() || String(l.content || '').trim()))
     .map((l) => {
       const rawUrl = String(l.url || '').trim().slice(0, 500);
       const cleanTitle = String(l.title || `${cleanCompany} Interview Experience`).trim().slice(0, 220);
       const content = String(l.content || '');
-      const hasContent = Boolean(content.trim());
+      const baseSlug = toSlug(l.articleSlug || cleanTitle) || 'interview-experience';
+      let articleSlug = baseSlug;
+      let n = 2;
+      while (usedSlugs.has(articleSlug)) {
+        articleSlug = `${baseSlug.slice(0, 94)}-${n}`;
+        n += 1;
+      }
+      usedSlugs.add(articleSlug);
+
       const out = {
         title: cleanTitle,
         url: rawUrl,
-        articleSlug: toSlug(l.articleSlug || cleanTitle),
+        articleSlug,
+        summary: String(l.summary || '').trim().slice(0, 400),
         content,
         role: String(l.role || 'SDE / Intern').trim().slice(0, 100),
         verdict: ['Selected', 'Rejected', 'Pending'].includes(l.verdict) ? l.verdict : 'Selected',
         offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(l.offerType) ? l.offerType : 'Off-Campus',
-        batch: String(l.batch || '2026').trim().slice(0, 40),
-        source: String(l.source || (hasContent ? 'TechUpdates' : detectSource(rawUrl))).trim().slice(0, 60),
+        batch: cleanBatch(l.batch),
+        source: normalizeSourceLabel(l.source, rawUrl),
         seoTitle: String(l.seoTitle || '').trim().slice(0, 180),
         seoDescription: String(l.seoDescription || '').trim().slice(0, 300),
         targetKeyword: String(l.targetKeyword || '').trim().slice(0, 200),
+        faqs: sanitizeFaqs(l.faqs),
         status: l.status === 'pending' ? 'pending' : 'published'
       };
       if (l._id && mongoose.Types.ObjectId.isValid(l._id)) {

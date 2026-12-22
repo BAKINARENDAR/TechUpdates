@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interview Experience | TechUpdates</title>
+  <link rel="icon" type="image/png" href="/images/logo2.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <script src="/js/theme.js?v=2"></script>
+  <style>
+    html,
+    body.job-detail-page {
+      overflow-x: hidden;
+      max-width: 100%;
+    }
+
+    body.job-detail-page {
+      background: var(--surface);
+    }
+
+    .jd-shell {
+      max-width: 1160px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 18px 24px 72px;
+      box-sizing: border-box;
+    }
+
+    .jd-shell #expArticleContainer.detail-card {
+      max-width: none;
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      box-shadow: none;
+      box-sizing: border-box;
+    }
+
+    .jd-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .jd-back-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      color: var(--dark);
+      text-decoration: none;
+      transition: color 0.15s ease;
+    }
+
+    .jd-back-link:hover {
+      color: var(--blue);
+    }
+
+    .jd-top-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .jd-icon-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--dark);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .jd-icon-btn:hover {
+      border-color: var(--blue);
+      color: var(--blue);
+      background: var(--chip-bg);
+    }
+
+    .jd-icon-btn.copied {
+      border-color: #16a34a;
+      color: #16a34a;
+    }
+
+    .jd-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+
+    .jd-identity {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+      flex: 1 1 280px;
+    }
+
+    .jd-logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 6px;
+      flex-shrink: 0;
+    }
+
+    .jd-logo img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+    }
+
+    .jd-logo-fallback {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: var(--blue);
+    }
+
+    .jd-company {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+      line-height: 1.3;
+    }
+
+    .jd-company:hover {
+      color: var(--blue);
+      text-decoration: underline !important;
+    }
+
+    .jd-title {
+      font-size: 1.65rem;
+      font-weight: 900;
+      color: var(--dark);
+      letter-spacing: -0.35px;
+      line-height: 1.22;
+      margin: 2px 0 0;
+      word-break: break-word;
+    }
+
+    .jd-desktop-cta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .jd-btn-apply {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 42px;
+      padding: 0 22px;
+      border-radius: 999px;
+      background: var(--orange);
+      color: #ffffff !important;
+      font-size: 0.92rem;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, transform 0.15s ease, box-shadow 0.16s ease;
+    }
+
+    .jd-btn-apply:hover {
+      background: var(--orange-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(245, 146, 29, 0.28);
+    }
+
+    .jd-btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 42px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--dark) !important;
+      font-size: 0.88rem;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .jd-btn-ghost:hover {
+      border-color: var(--blue);
+      color: var(--blue) !important;
+      background: var(--chip-bg);
+    }
+
+    .exp-art-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-top: 14px;
+    }
+
+    .exp-badge {
+      display: inline-flex;
+      align-items: center;
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+
+    .exp-badge.selected {
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(34, 197, 94, 0.34);
+      color: #15803d;
+    }
+
+    .exp-badge.rejected {
+      background: rgba(220, 38, 38, 0.12);
+      border-color: rgba(220, 38, 38, 0.32);
+      color: #dc2626;
+    }
+
+    .exp-badge.pending {
+      background: rgba(245, 146, 29, 0.16);
+      border-color: rgba(245, 146, 29, 0.36);
+      color: #b45309;
+    }
+
+    .exp-badge.src {
+      background: var(--bg-soft);
+      color: var(--muted);
+    }
+
+    [data-theme="dark"] .exp-badge.selected { color: #4ade80; }
+    [data-theme="dark"] .exp-badge.rejected { color: #f87171; }
+    [data-theme="dark"] .exp-badge.pending { color: #fbbf24; }
+
+    .jd-meta-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: var(--muted);
+    }
+
+    .jd-prep-banner {
+      margin-top: 18px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .jd-prep-banner strong {
+      display: block;
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: var(--dark);
+      margin-bottom: 2px;
+    }
+
+    .jd-prep-banner span {
+      display: block;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .jd-prep-links {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .jd-prep-links a {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--blue);
+      text-decoration: none;
+    }
+
+    .jd-prep-links a:hover {
+      text-decoration: underline;
+    }
+
+    .exp-art-summary {
+      margin-top: 16px;
+      padding: 13px 16px;
+      border-radius: 14px;
+      background: var(--bg-soft);
+      border: 1px solid var(--border);
+      font-size: 0.95rem;
+      color: var(--muted);
+      line-height: 1.62;
+    }
+
+    .jd-body {
+      margin-top: 22px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+      color: var(--text);
+      font-size: 0.97rem;
+      line-height: 1.75;
+      overflow-wrap: anywhere;
+    }
+
+    .exp-art-body h2 {
+      font-size: 1.24rem;
+      font-weight: 800;
+      color: var(--dark);
+      margin: 26px 0 10px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .exp-art-body h2:first-child { margin-top: 0; }
+    .exp-art-body h3 { font-size: 1.04rem; font-weight: 700; color: var(--dark); margin: 18px 0 6px; }
+    .exp-art-body h4 { font-size: 0.96rem; font-weight: 700; color: var(--dark); margin: 14px 0 5px; }
+    .exp-art-body p { margin: 0 0 12px; }
+    .exp-art-body ul, .exp-art-body ol { margin: 6px 0 14px 22px; }
+    .exp-art-body li { margin-bottom: 6px; }
+    .exp-art-body a { color: var(--blue); font-weight: 600; text-decoration: underline; }
+    .exp-art-body blockquote {
+      margin: 12px 0 16px;
+      padding: 10px 14px;
+      border-left: 3px solid var(--blue);
+      background: var(--bg-soft);
+      border-radius: 0 10px 10px 0;
+      color: var(--muted);
+    }
+    .exp-art-body code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.86em;
+      background: var(--chip-bg);
+      padding: 1px 6px;
+      border-radius: 5px;
+    }
+
+    .exp-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      margin: 14px 0 18px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .exp-table { width: 100%; border-collapse: collapse; font-size: 0.88rem; text-align: left; }
+    .exp-table th, .exp-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); }
+    .exp-table th { background: var(--bg-soft); color: var(--dark); font-weight: 700; }
+    .exp-table tr:last-child td { border-bottom: none; }
+
+    /* VS Code Dark+ Code Blocks */
+    .tu-code-block {
+      margin: 14px 0 18px;
+      border-radius: 12px;
+      background: #1e1e1e;
+      border: 1px solid #30363d;
+      overflow: hidden;
+    }
+    .tu-code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 12px;
+      background: #252526;
+      border-bottom: 1px solid #30363d;
+      color: #cccccc;
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .tu-copy-btn {
+      border: 1px solid #3e3e42;
+      background: #2d2d30;
+      color: #f3f4f6;
+      font-family: inherit;
+      font-size: 0.72rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .tu-copy-btn:hover { background: #3e3e42; }
+    .tu-code-block pre {
+      margin: 0;
+      padding: 14px 16px;
+      overflow-x: auto;
+      color: #d4d4d4;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.84rem;
+      line-height: 1.58;
+    }
+    .tu-code-block pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
+    .tu-code-block .tok-kw { color: #569cd6; }
+    .tu-code-block .tok-ctrl { color: #c586c0; }
+    .tu-code-block .tok-type { color: #4ec9b0; }
+    .tu-code-block .tok-fn { color: #dcdcaa; }
+    .tu-code-block .tok-string { color: #ce9178; }
+    .tu-code-block .tok-num { color: #b5cea8; }
+    .tu-code-block .tok-comment { color: #6a9955; font-style: italic; }
+    .tu-code-block .tok-pre { color: #c586c0; }
+
+    .exp-faq-box { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); }
+    .exp-faq-box h2 { font-size: 1.12rem; font-weight: 800; color: var(--dark); margin: 0 0 12px; }
+    .exp-faq-item { border: 1px solid var(--border); border-radius: 12px; padding: 13px 16px; background: var(--bg-soft); margin-bottom: 10px; }
+    .exp-faq-q { font-weight: 700; color: var(--dark); font-size: 0.95rem; margin-bottom: 5px; }
+    .exp-faq-a { color: var(--text); font-size: 0.9rem; line-height: 1.6; }
+
+    /* WhatsApp-only alerts strip (1:1 match with job.html) */
+    .jd-whatsapp-row {
+      margin-top: 24px;
+      padding: 14px 16px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      text-decoration: none;
+      transition: border-color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .jd-whatsapp-row:hover {
+      border-color: var(--blue);
+      background: var(--chip-bg);
+    }
+
+    .jd-whatsapp-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .jd-whatsapp-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .jd-whatsapp-icon img { width: 22px; height: 22px; object-fit: contain; }
+    .jd-whatsapp-row strong { display: block; font-size: 0.92rem; font-weight: 700; color: var(--dark); }
+    .jd-whatsapp-row span.jd-wa-sub { display: block; font-size: 0.82rem; color: var(--muted); }
+    .jd-whatsapp-cta { display: inline-flex; align-items: center; gap: 5px; font-size: 0.85rem; font-weight: 700; color: var(--blue); white-space: nowrap; }
+
+    .jd-related {
+      margin-top: 26px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border);
+    }
+
+    .jd-related h2 { font-size: 0.96rem; font-weight: 800; color: var(--dark); margin: 0 0 10px; }
+    .jd-related ul {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 16px;
+    }
+    .jd-related li a { font-size: 0.86rem; font-weight: 500; color: var(--blue); text-decoration: none; line-height: 1.45; display: inline-block; }
+    .jd-related li a:hover { text-decoration: underline; }
+
+    .jd-mobile-sticky-bar { display: none; }
+
+    @media (max-width: 960px) {
+      .jd-shell { max-width: none; padding: 0 0 88px; }
+      .jd-topbar {
+        position: sticky;
+        top: 59px;
+        z-index: 90;
+        background: var(--surface);
+        padding: 10px 16px;
+        margin-bottom: 0;
+      }
+      .jd-content-inner { padding: 14px 16px 20px; }
+      .jd-logo { width: 44px; height: 44px; border-radius: 12px; }
+      .jd-company { font-size: 0.84rem; }
+      .jd-title { font-size: 1.24rem; }
+      .jd-desktop-cta { display: none; }
+      .jd-meta-line { margin-top: 10px; font-size: 0.85rem; }
+      .jd-prep-banner { margin-top: 14px; padding: 13px 14px; }
+      .jd-body { margin-top: 16px; padding-top: 14px; border-top: none; font-size: 0.94rem; }
+      .jd-related ul { grid-template-columns: 1fr; }
+      body.job-detail-page .mobile-bottom-dock { display: none !important; }
+      .jd-mobile-sticky-bar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 200;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+        padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+        background: var(--surface-glass-strong);
+        backdrop-filter: blur(18px);
+        -webkit-backdrop-filter: blur(18px);
+        border-top: 1px solid var(--border);
+      }
+      .jd-mobile-sticky-bar .jd-btn-ghost,
+      .jd-mobile-sticky-bar .jd-btn-apply {
+        width: 100%;
+        height: 44px;
+        padding: 0 14px;
+        font-size: 0.9rem;
+      }
+    }
+  </style>
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
+</head>
+<body class="job-detail-page">
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a href="/" class="brand"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <div class="nav-links">
+          <a href="/">Jobs</a>
+          <a href="/prep">Prep Hub</a>
+          <a href="/oa">OA Questions</a>
+          <a href="/experiences" class="active">Experiences</a>
+          <a href="/blog">Blog</a>
+        </div>
+      </div>
+      <div class="nav-right">
+        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="nav-icon-btn" title="WhatsApp Job Alerts" aria-label="WhatsApp Job Alerts">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+        </a>
+        <a href="/signin" class="nav-signin-pill">Sign in</a>
+        <div class="tu-menu-wrap">
+          <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="4" y1="7" x2="20" y2="7"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="17" x2="20" y2="17"/>
+            </svg>
+          </button>
+          <div id="tuMenuPopover" class="tu-menu-popover">
+            <a href="/blog">Blog</a>
+            <a href="/about.html">About</a>
+            <a href="/contact.html">Contact</a>
+            <a href="/privacy.html">Privacy policy</a>
+            <a href="/terms.html">Terms</a>
+            <div class="tu-menu-divider"></div>
+            <button type="button" data-theme-toggle class="tu-menu-action">
+              <span data-theme-icon></span>
+              <span data-theme-label>Switch theme</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="jd-shell">
+    <!-- SSR_EXP_ARTICLE_START -->
+    <div id="expArticleContainer" class="detail-card">
+      <div class="jd-content-inner">
+        <p style="color:var(--muted);">Experience article not found. <a href="/experiences" style="color:var(--blue); text-decoration:underline;">Browse all interview experiences</a></p>
+      </div>
+    </div>
+    <!-- SSR_EXP_ARTICLE_END -->
+  </main>
+
+  <footer id="tuCompactFooter" class="tu-footer">
+    <div class="tu-footer-inner">
+      <div class="tu-footer-brand">
+        <a href="/"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <p>Tech jobs, DSA sheets, OA questions, and interview notes.</p>
+      </div>
+      <div class="tu-footer-col">
+        <h4>Platform</h4>
+        <a href="/">Jobs</a>
+        <a href="/prep">Prep Hub</a>
+        <a href="/oa">OA Questions</a>
+        <a href="/experiences">Experiences</a>
+      </div>
+      <div class="tu-footer-col">
+        <h4>Resources</h4>
+        <a href="/blog">Blog</a>
+        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer">WhatsApp Alerts</a>
+        <a href="/signin">Sign in</a>
+      </div>
+      <div class="tu-footer-col">
+        <h4>Info</h4>
+        <a href="/about.html">About</a>
+        <a href="/contact.html">Contact</a>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/terms.html">Terms</a>
+      </div>
+    </div>
+    <div class="tu-footer-bottom">
+      <span>TechUpdates &copy; 2026</span>
+      <span>techupdates.me</span>
+    </div>
+  </footer>
+
+  <nav class="mobile-bottom-dock" aria-label="Mobile Navigation">
+    <a href="/" class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg><span>Jobs</span></a>
+    <a href="/prep" class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Prep</span></a>
+    <a href="/oa" class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span>OA</span></a>
+    <a href="/experiences" class="dock-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Exp</span></a>
+    <a href="/blog" class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg><span>Blog</span></a>
+  </nav>
+
+  <!-- EXP_ARTICLE_DATA -->
+  <script src="/js/experiences.js?v=8"></script>
+  <script src="/js/footer.js?v=4"></script>
+</body>
+</html>

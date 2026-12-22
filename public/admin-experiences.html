@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=13" />
-  <link rel="stylesheet" href="/css/admin.css?v=6" />
+  <link rel="stylesheet" href="/css/admin.css?v=7" />
   <script src="/js/theme.js?v=2"></script>
 </head>
 <body>
@@ -108,7 +108,7 @@
             <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
             <h1>Interview <span>Experiences</span></h1>
           </div>
-          <p>Write original on-platform articles, auto-analyze tags with TU Bot, and manage SEO — zero outbound source links shown to readers.</p>
+          <p>Extract objective facts, generate original SEO articles with dedicated slugs, auto-capture code blocks, and keep source labels plain-text with zero outbound links.</p>
         </div>
         <div class="adm-topbar-actions">
           <button type="button" id="newHubBtn" class="adm-btn-primary">+ New Company</button>
@@ -128,7 +128,7 @@
               <option value="all">All Companies</option>
               <option value="articles">With Written Articles</option>
               <option value="pending">Has Pending Review</option>
-              <option value="legacy">Needs Article Rewrite</option>
+              <option value="legacy">Needs Article Draft</option>
             </select>
           </div>
 
@@ -278,15 +278,15 @@
             </div>
 
             <div class="adm-toolbox">
-              <input type="url" id="quickExpUrl" class="adm-input adm-input-sm" placeholder="Paste an interview link (admin reference only) to analyze tags or rewrite into an original article..." autocomplete="off" />
+              <input type="url" id="quickExpUrl" class="adm-input adm-input-sm" placeholder="Optional reference link (admin only) — or click Generate Article &amp; Add to paste raw text &amp; auto-capture code..." autocomplete="off" />
               <div class="adm-toolbox-actions">
-                <span class="adm-hint" style="margin:0;">Users read strictly on TechUpdates — source links are never shown publicly.</span>
+                <span class="adm-hint" style="margin:0;">Source labels are plain text; outbound source URLs are never published.</span>
                 <div style="display:flex; gap:8px; flex-wrap:wrap;">
                   <button type="button" id="botQuickAnalyzeBtn" class="tu-bot-btn is-compact">
                     <img src="/images/logo2.png" alt="TU Bot" />
                     <span>Analyze Tags</span>
                   </button>
-                  <button type="button" id="botQuickRewriteBtn" class="adm-btn-primary adm-btn-sm" style="height:32px;">Rewrite &amp; Add</button>
+                  <button type="button" id="botQuickGenerateBtn" class="adm-btn-primary adm-btn-sm" style="height:32px;">Generate Article &amp; Add</button>
                 </div>
               </div>
             </div>
@@ -297,19 +297,19 @@
                   <circle cx="11" cy="11" r="8"/>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
-                <input type="text" id="entrySearchInput" placeholder="Filter by title, role, batch, or verdict..." autocomplete="off" />
+                <input type="text" id="entrySearchInput" placeholder="Filter by title, role, batch, source, or verdict..." autocomplete="off" />
               </div>
               <select id="entryFilterSelect" class="adm-select adm-select-pill">
                 <option value="all">All Entries</option>
                 <option value="written">Written Articles</option>
-                <option value="legacy">Needs Rewrite</option>
+                <option value="legacy">Needs Article Draft</option>
                 <option value="published">Published</option>
                 <option value="pending">Pending Review</option>
               </select>
             </div>
 
             <div id="entriesList" class="adm-prob-list">
-              <p class="adm-hint">No entries yet. Paste a link above or click + Add Article.</p>
+              <p class="adm-hint">No entries yet. Click Generate Article &amp; Add or + Add Article.</p>
             </div>
 
             <div id="entryPagination" class="adm-pager" style="display:none;"></div>
@@ -327,7 +327,7 @@
     </main>
   </div>
 
-  <script src="/js/admin-core.js?v=5"></script>
+  <script src="/js/admin-core.js?v=7"></script>
   <script src="/js/footer.js?v=4"></script>
   <script>
     (() => {
@@ -415,6 +415,11 @@
 
       bindCopyButtons(entriesList);
 
+      const cleanBatchVal = (v) => {
+        const s = String(v || '').trim();
+        return /^(?:-+|–|—|n\/?a|none|null|undefined|unknown)$/i.test(s) ? '' : s;
+      };
+
       const setDirty = (val) => {
         isDirty = Boolean(val);
         dirtyPill.style.display = isDirty ? 'inline-flex' : 'none';
@@ -498,7 +503,7 @@
         const reorderDisabled = Boolean(entrySearchInput.value.trim()) || entryFilterSelect.value !== 'all';
 
         if (!entries.length) {
-          entriesList.innerHTML = '<p class="adm-hint">No entries yet. Paste a link above or click + Add Article.</p>';
+          entriesList.innerHTML = '<p class="adm-hint">No entries yet. Click Generate Article &amp; Add or + Add Article.</p>';
           entryPagination.style.display = 'none';
           return;
         }
@@ -526,7 +531,7 @@
             const delayMs = Math.min(rowPos * 16, 160);
             const articlePreview = hasArticle
               ? formatRichText(item.content)
-              : '<p class="adm-hint" style="margin:0;">No article text yet — click TU Bot Rewrite or type structured Markdown.</p>';
+              : '<p class="adm-hint" style="margin:0;">No article text yet — click Generate Article or write structured Markdown.</p>';
 
             return `
               <div class="adm-prob-row" data-entry-idx="${idx}" style="animation-delay:${delayMs}ms;">
@@ -534,7 +539,7 @@
                   <span class="adm-prob-index">#${idx + 1}</span>
                   <input type="text" class="adm-input adm-input-sm adm-prob-title-input" data-field="title" value="${esc(item.title)}" placeholder="Article title (e.g. Amazon SDE Intern On-Campus Experience)" />
                   <div class="adm-prob-actions">
-                    ${botTriggerHtml({ iconOnly: true, title: 'TU Bot: Analyze tags or rewrite link into original article', className: 'js-entry-bot' })}
+                    ${botTriggerHtml({ iconOnly: true, title: 'TU Bot: Generate original SEO article or analyze tags', className: 'js-entry-bot' })}
                     <button type="button" class="adm-mini-btn ${isOpen || hasArticle ? 'is-active' : ''}" data-act="toggle" title="Edit Article, Code &amp; SEO">${SVG_NOTE}</button>
                     ${statusVal === 'pending' ? `<button type="button" class="adm-mini-btn is-active" data-act="approve" title="Approve to Published">${SVG_CHECK}</button>` : ''}
                     <button type="button" class="adm-mini-btn" data-act="up" title="Move up" ${upDis}>${SVG_UP}</button>
@@ -555,7 +560,7 @@
                     <option value="On-Campus" ${offerVal === 'On-Campus' ? 'selected' : ''}>On-Campus</option>
                     <option value="Referral" ${offerVal === 'Referral' ? 'selected' : ''}>Referral</option>
                   </select>
-                  <input type="text" class="adm-input adm-input-sm" data-field="batch" value="${esc(item.batch)}" placeholder="Batch" />
+                  <input type="text" class="adm-input adm-input-sm" data-field="batch" value="${esc(item.batch)}" placeholder="Year (opt)" />
                   <select class="adm-select adm-select-sm" data-field="status">
                     <option value="published" ${statusVal === 'published' ? 'selected' : ''}>Published</option>
                     <option value="pending" ${statusVal === 'pending' ? 'selected' : ''}>Pending</option>
@@ -563,36 +568,40 @@
                 </div>
 
                 <div class="adm-exp-src-row">
-                  <input type="text" class="adm-input adm-input-sm" data-field="source" value="${esc(item.source)}" placeholder="Origin (admin)" title="Admin-only origin label" />
-                  <input type="url" class="adm-input adm-input-sm" data-field="url" value="${esc(item.url)}" placeholder="Admin reference URL (never shown to users)" title="Admin-only link for TU Bot rewriting" />
+                  <input type="text" class="adm-input adm-input-sm" data-field="source" value="${esc(item.source)}" placeholder="Source (e.g. LeetCode)" title="Plain-text source label shown on public cards" />
+                  <input type="url" class="adm-input adm-input-sm" data-field="url" value="${esc(item.url)}" placeholder="Admin reference URL (never shown to users)" title="Admin-only link for TU Bot" />
                 </div>
 
                 ${
                   isOpen
                     ? `<div class="adm-exp-article-box">
                         <div class="adm-label" style="margin-bottom:8px; flex-wrap:wrap;">
-                          <span>Full On-Platform Article (Markdown + Dark Code Blocks)</span>
+                          <span>Full On-Platform Article (Markdown + VS Code Dark+ Blocks)</span>
                           <div style="display:flex; gap:6px; flex-wrap:wrap;">
                             <button type="button" class="adm-btn-ghost adm-btn-sm js-insert-code">+ Code Block</button>
                             <button type="button" class="tu-bot-btn is-compact js-explain-code">
                               <img src="/images/logo2.png" alt="TU Bot" />
                               <span>Explain Code</span>
                             </button>
-                            <button type="button" class="tu-bot-btn is-compact js-rewrite-art">
+                            <button type="button" class="tu-bot-btn is-compact js-generate-art">
                               <img src="/images/logo2.png" alt="TU Bot" />
-                              <span>Rewrite Link</span>
+                              <span>Generate Article</span>
                             </button>
                           </div>
                         </div>
 
-                        <textarea class="adm-textarea adm-textarea-mono" data-field="content" style="min-height:190px;" placeholder="Write structured rounds (## Overview, ## Hiring Rounds, ## Topics Asked, ## Tips) or paste &#96;&#96;&#96;cpp code blocks...">${esc(item.content)}</textarea>
+                        <div class="adm-field" style="margin-bottom:8px;">
+                          <input type="text" class="adm-input adm-input-sm" data-field="summary" value="${esc(item.summary)}" placeholder="Short 1–2 sentence article summary" />
+                        </div>
 
-                        <div class="adm-hint" style="margin:8px 0 6px;">Live Article Preview (dark code blocks include top-right Copy button):</div>
-                        <div class="adm-md-preview" style="max-height:320px;" data-art-preview="${idx}">${articlePreview}</div>
+                        <textarea class="adm-textarea adm-textarea-mono" data-field="content" style="min-height:190px;" placeholder="Write structured rounds (## Overview, ## Hiring Process Snapshot, ## Round-by-Round Breakdown, ## How to Prepare) or paste &#96;&#96;&#96;cpp code blocks...">${esc(item.content)}</textarea>
+
+                        <div class="adm-hint" style="margin:8px 0 6px;">Live Article Preview (VS Code Dark+ syntax + top-right Copy button):</div>
+                        <div class="adm-md-preview" style="max-height:340px;" data-art-preview="${idx}">${articlePreview}</div>
 
                         <div class="adm-exp-seo-panel">
                           <div class="adm-label" style="margin-bottom:8px;">
-                            <span>Article SEO Tags</span>
+                            <span>Article SEO &amp; Dedicated Slug</span>
                             <button type="button" class="tu-bot-btn is-compact js-entry-seo">
                               <img src="/images/logo2.png" alt="TU Bot" />
                               <span>TU Bot SEO</span>
@@ -748,15 +757,17 @@
               title: l.title || '',
               url: l.url || '',
               articleSlug: l.articleSlug || '',
+              summary: l.summary || '',
               content: l.content || '',
               role: l.role || 'SDE / Intern',
               verdict: ['Selected', 'Rejected', 'Pending'].includes(l.verdict) ? l.verdict : 'Selected',
               offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(l.offerType) ? l.offerType : 'Off-Campus',
-              batch: l.batch || '2026',
+              batch: cleanBatchVal(l.batch),
               source: l.source || 'TechUpdates',
               seoTitle: l.seoTitle || '',
               seoDescription: l.seoDescription || '',
               targetKeyword: l.targetKeyword || '',
+              faqs: Array.isArray(l.faqs) ? l.faqs : [],
               status: l.status === 'pending' ? 'pending' : 'published'
             }))
           : [];
@@ -801,6 +812,33 @@
           if (!err?.authExpired) {
             hubItemList.innerHTML = '<p class="adm-hint">Failed to load companies.</p>';
           }
+        }
+      };
+
+      const applyGeneratedArticleToEntry = (entry, resp, fallbackUrl = '') => {
+        const d = resp?.data && typeof resp.data === 'object' ? resp.data : null;
+        const usedUrl = (document.getElementById('tuBotUrl')?.value || '').trim() || fallbackUrl;
+        if (usedUrl) entry.url = usedUrl;
+
+        if (d && d.content) {
+          entry.title = String(d.title || entry.title || `${hubCompany.value || 'Company'} Interview Experience`).trim();
+          entry.articleSlug = toSlug(d.articleSlug || entry.title);
+          if (d.role) entry.role = String(d.role).trim();
+          if (['Selected', 'Rejected', 'Pending'].includes(d.verdict)) entry.verdict = d.verdict;
+          if (['Off-Campus', 'On-Campus', 'Referral'].includes(d.offerType)) entry.offerType = d.offerType;
+          entry.batch = cleanBatchVal(d.batch !== undefined ? d.batch : entry.batch);
+          if (d.source) entry.source = String(d.source).trim();
+          if (d.summary) entry.summary = String(d.summary).trim();
+          if (d.seoTitle) entry.seoTitle = String(d.seoTitle).trim();
+          if (d.seoDescription) entry.seoDescription = String(d.seoDescription).trim();
+          if (d.targetKeyword) entry.targetKeyword = String(d.targetKeyword).trim();
+          if (Array.isArray(d.faqs)) entry.faqs = d.faqs;
+          entry.content = String(d.content).trim();
+          return;
+        }
+        if (resp?.text) {
+          entry.content = String(resp.text).trim();
+          if (!entry.articleSlug && entry.title) entry.articleSlug = toSlug(entry.title);
         }
       };
 
@@ -908,7 +946,7 @@
           subtitle: 'Auto-fills title, meta description, keywords & social preview',
           mode: 'seo',
           context: `Company: ${hubCompany.value}\nSlug: ${hubSlug.value}\nCurrent Title: ${hubTitle.value}\nCurrent Summary: ${hubSummary.value}`,
-          defaultPrompt: 'Generate clean, search-friendly SEO and OG tags for this TechUpdates company interview experiences hub (no year numbers).',
+          defaultPrompt: 'Generate clean, search-friendly SEO and OG tags for this TechUpdates company interview experiences hub (no cycle year ranges).',
           onApply: (resp) => {
             const d = resp?.data;
             if (!d || typeof d !== 'object') {
@@ -934,12 +972,12 @@
       document.getElementById('botQuickAnalyzeBtn').addEventListener('click', () => {
         const refUrl = quickExpUrl.value.trim();
         openBotPopup({
-          title: 'TU Bot — Analyze Interview Link',
-          subtitle: 'Detects company, role, On-Campus/Off-Campus/Referral, verdict & batch',
+          title: 'TU Bot — Analyze Interview Tags',
+          subtitle: 'Detects company, role, On-Campus/Off-Campus/Referral, verdict, year & source',
           mode: 'analyze_experience',
           defaultUrl: refUrl,
           context: `Current Company: ${hubCompany.value}`,
-          defaultPrompt: 'Analyze this interview experience and return JSON with company, title, role, offerType, verdict, batch, and evidence.',
+          defaultPrompt: 'Analyze this interview experience and return JSON with company, title, role, offerType, verdict, batch, source, and evidence.',
           onApply: (resp) => {
             const d = resp?.data;
             if (!d || typeof d !== 'object') {
@@ -953,15 +991,17 @@
               title: entryTitle,
               url: usedUrl,
               articleSlug: toSlug(entryTitle),
+              summary: '',
               content: '',
               role: String(d.role || 'SDE / Intern').trim(),
               verdict: ['Selected', 'Rejected', 'Pending'].includes(d.verdict) ? d.verdict : 'Selected',
               offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(d.offerType) ? d.offerType : 'Off-Campus',
-              batch: String(d.batch || '2026').trim(),
-              source: 'TechUpdates',
+              batch: cleanBatchVal(d.batch),
+              source: String(d.source || 'TechUpdates').trim(),
               seoTitle: '',
               seoDescription: '',
               targetKeyword: '',
+              faqs: [],
               status: 'published'
             });
             if (!hubCompany.value.trim() && d.company) {
@@ -978,45 +1018,43 @@
             openArticles.add(0);
             setDirty(true);
             renderEntries();
-            toast('Entry added — write or rewrite article before saving');
+            toast('Entry added — generate or write article before saving');
             return true;
           }
         });
       });
 
-      // Quick Toolbox: Rewrite link into original article & add
-      document.getElementById('botQuickRewriteBtn').addEventListener('click', () => {
+      // Quick Toolbox: Generate original SEO article & add
+      document.getElementById('botQuickGenerateBtn').addEventListener('click', () => {
         const refUrl = quickExpUrl.value.trim();
         openBotPopup({
-          title: 'TU Bot — Rewrite into Original Article',
-          subtitle: 'Produces clean round-by-round Markdown with zero outbound source links',
-          mode: 'rewrite_experience',
+          title: 'TU Bot — Original Experience Article (SEO)',
+          subtitle: 'Two-step Fact Extraction -> Original SEO Article with zero outbound links',
+          mode: 'original_experience',
           defaultUrl: refUrl,
           context: `Company: ${hubCompany.value || 'Company'}`,
-          defaultPrompt: 'Rewrite this interview experience in original, structured English for TechUpdates (Overview, Hiring Rounds, Topics & Questions Asked, Key Takeaways). Do not include any link back to the original website.',
           onApply: (resp) => {
-            if (!resp?.text) return false;
-            const usedUrl = document.getElementById('tuBotUrl').value.trim() || refUrl;
-            const fetchedTitle = resp.fetchedMeta?.h1 || resp.fetchedMeta?.pageTitle || '';
-            const cleanTitle = fetchedTitle
-              ? fetchedTitle.replace(/\s*[|\-–]\s*(geeksforgeeks|medium|leetcode|linkedin).*$/i, '').trim()
-              : `${hubCompany.value || 'Company'} Interview Experience`;
-            entries.unshift({
+            if (!resp?.data?.content && !resp?.text) return false;
+            const newEntry = {
               _id: '',
-              title: cleanTitle,
-              url: usedUrl,
-              articleSlug: toSlug(cleanTitle),
-              content: resp.text.trim(),
+              title: `${hubCompany.value || 'Company'} Interview Experience`,
+              url: refUrl,
+              articleSlug: '',
+              summary: '',
+              content: '',
               role: 'SDE / Intern',
               verdict: 'Selected',
               offerType: 'Off-Campus',
-              batch: '2026',
+              batch: '',
               source: 'TechUpdates',
               seoTitle: '',
               seoDescription: '',
               targetKeyword: '',
+              faqs: [],
               status: 'published'
-            });
+            };
+            applyGeneratedArticleToEntry(newEntry, resp, refUrl);
+            entries.unshift(newEntry);
             quickExpUrl.value = '';
             entryPage = 1;
             openArticles.clear();
@@ -1037,15 +1075,17 @@
           title: '',
           url: '',
           articleSlug: '',
+          summary: '',
           content: '',
           role: 'SDE Intern',
           verdict: 'Selected',
           offerType: 'Off-Campus',
-          batch: '2026',
+          batch: '',
           source: 'TechUpdates',
           seoTitle: '',
           seoDescription: '',
           targetKeyword: '',
+          faqs: [],
           status: 'published'
         });
         entryPage = 1;
@@ -1073,7 +1113,6 @@
         renderEntries();
       });
 
-      // Inline field updates
       entriesList.addEventListener('input', (e) => {
         const row = e.target.closest('[data-entry-idx]');
         if (!row) return;
@@ -1088,7 +1127,7 @@
           if (prevBox) {
             prevBox.innerHTML = item.content.trim()
               ? formatRichText(item.content)
-              : '<p class="adm-hint" style="margin:0;">No article text yet — click TU Bot Rewrite or type structured Markdown.</p>';
+              : '<p class="adm-hint" style="margin:0;">No article text yet — click Generate Article or write structured Markdown.</p>';
           }
           updateBadges();
         }
@@ -1122,36 +1161,17 @@
         if (e.target.closest('.js-entry-bot')) {
           openBotPopup({
             title: `TU Bot — Entry #${idx + 1}`,
-            subtitle: 'Analyze tags (role/campus/verdict/batch) OR switch to Rewrite Experience Article',
-            mode: 'analyze_experience',
+            subtitle: 'Generate an original SEO article or analyze tags',
+            mode: 'original_experience',
             defaultUrl: item.url || '',
             context: `Company: ${hubCompany.value}\nCurrent Title: ${item.title}\nCurrent Role: ${item.role}\nCurrent Offer: ${item.offerType}\nCurrent Verdict: ${item.verdict}`,
-            defaultPrompt: 'Analyze this interview experience and return JSON with company, title, role, offerType, verdict, batch, and evidence.',
             onApply: (resp) => {
-              if (resp?.data && typeof resp.data === 'object') {
-                const d = resp.data;
-                if (d.title) item.title = String(d.title).trim();
-                if (d.role) item.role = String(d.role).trim();
-                if (['Selected', 'Rejected', 'Pending'].includes(d.verdict)) item.verdict = d.verdict;
-                if (['Off-Campus', 'On-Campus', 'Referral'].includes(d.offerType)) item.offerType = d.offerType;
-                if (d.batch) item.batch = String(d.batch).trim();
-                const usedUrl = document.getElementById('tuBotUrl').value.trim();
-                if (usedUrl) item.url = usedUrl;
-                setDirty(true);
-                renderEntries();
-                toast('Entry tags updated');
-                return true;
-              }
-              if (resp?.text) {
-                item.content = resp.text.trim();
-                item.source = 'TechUpdates';
-                openArticles.add(idx);
-                setDirty(true);
-                renderEntries();
-                toast('Article saved to entry');
-                return true;
-              }
-              return false;
+              applyGeneratedArticleToEntry(item, resp, item.url || '');
+              openArticles.add(idx);
+              setDirty(true);
+              renderEntries();
+              toast('Entry updated');
+              return true;
             }
           });
           return;
@@ -1161,7 +1181,7 @@
           const ta = row.querySelector('[data-field="content"]');
           if (!ta) return;
           const fence = '```';
-          const snippet = '\n' + fence + 'cpp\n// Paste your code here\n' + fence + '\n';
+          const snippet = '\n' + fence + 'cpp\n\n' + fence + '\n';
           const pos = ta.selectionStart ?? ta.value.length;
           ta.value = ta.value.slice(0, pos) + snippet + ta.value.slice(pos);
           item.content = ta.value;
@@ -1176,9 +1196,10 @@
         if (e.target.closest('.js-explain-code')) {
           openBotPopup({
             title: `TU Bot — Explain Code (#${idx + 1})`,
-            subtitle: 'Paste your solution code — outputs easy explanation + dark code block',
+            subtitle: 'Paste code in the Code tab — outputs clear walkthrough + VS Code block',
             mode: 'explain_code',
-            defaultPrompt: 'Analyse this code and write the explanation in easy way with edge cases and time/space complexity.',
+            defaultTab: 'code',
+            defaultPrompt: 'Analyze this code and write the explanation clearly with edge cases and time/space complexity.',
             onApply: (resp) => {
               if (!resp?.text) return false;
               item.content = item.content.trim()
@@ -1194,20 +1215,15 @@
           return;
         }
 
-        if (e.target.closest('.js-rewrite-art')) {
+        if (e.target.closest('.js-generate-art')) {
           openBotPopup({
-            title: `TU Bot — Rewrite Entry #${idx + 1}`,
-            subtitle: 'Converts the reference link or pasted write-up into an original on-platform article',
-            mode: 'rewrite_experience',
+            title: `TU Bot — Generate Original Article (#${idx + 1})`,
+            subtitle: 'Two-step Fact Extraction -> Original SEO Article with zero outbound links',
+            mode: 'original_experience',
             defaultUrl: item.url || '',
             context: `Company: ${hubCompany.value}\nRole: ${item.role}\nTitle: ${item.title}`,
-            defaultPrompt: 'Rewrite this interview experience in original, structured Markdown for TechUpdates (Overview, Hiring Rounds, Topics & Questions Asked, Key Takeaways). Do not include any link back to the original site.',
             onApply: (resp) => {
-              if (!resp?.text) return false;
-              const usedUrl = document.getElementById('tuBotUrl').value.trim();
-              if (usedUrl) item.url = usedUrl;
-              item.content = resp.text.trim();
-              item.source = 'TechUpdates';
+              applyGeneratedArticleToEntry(item, resp, item.url || '');
               openArticles.add(idx);
               setDirty(true);
               renderEntries();
@@ -1224,7 +1240,7 @@
             subtitle: 'Auto-fills SEO title, description & keyword for this experience',
             mode: 'seo',
             context: `Company: ${hubCompany.value}\nTitle: ${item.title}\nRole: ${item.role}\nOffer: ${item.offerType}\nVerdict: ${item.verdict}`,
-            defaultPrompt: 'Generate clean SEO title, meta description, and keywords for this interview experience article (no year numbers).',
+            defaultPrompt: 'Generate clean SEO title, meta description, and keywords for this interview experience article (no cycle years).',
             onApply: (resp) => {
               const d = resp?.data;
               if (!d || typeof d !== 'object') {
@@ -1299,7 +1315,9 @@
           ogTitle: hubOgTitle.value.trim(),
           ogImage: hubOgImage.value.trim(),
           ogDescription: hubOgDesc.value.trim(),
-          links: entries.filter((x) => String(x.title || '').trim() || String(x.content || '').trim())
+          links: entries
+            .filter((x) => String(x.title || '').trim() || String(x.content || '').trim())
+            .map((x) => ({ ...x, batch: cleanBatchVal(x.batch) }))
         };
 
         if (!payload.company || !payload.slug || !payload.title) {

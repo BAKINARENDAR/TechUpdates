@@ -1,0 +1,1795 @@
+const mongoose = require('mongoose');
+const Job = require('../models/Job');
+const PrepCategory = require('../models/PrepCategory');
+const PrepItem = require('../models/PrepItem');
+const OAQuestion = require('../models/OAQuestion');
+const InterviewExperience = require('../models/InterviewExperience');
+const { resolveCompanyFavicon } = require('./companyLogo');
+const {
+  normalizeOfferType,
+  normalizeVerdict,
+  cleanBatch,
+  detectSource,
+  fetchWebpageText,
+  analyzeExperienceSignals
+} = require('./experienceAnalyzer');
+
+const GITHUB_PAT = process.env.GITHUB_PAT || '';
+const GITHUB_REPO = process.env.GITHUB_REPO || 'BAKINARENDAR/TechUpdates';
+const GITHUB_BRANCH = process.env.GITHUB_BRANCH || 'main';
+
+const toSlug = (str) =>
+  String(str || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 90);
+
+const resolveLogo = async (company, referenceUrl = '') => {
+  const cleanCompany = String(company || '').trim();
+  const cleanUrl = String(referenceUrl || '').trim();
+  try {
+    const resolved = await resolveCompanyFavicon(cleanCompany, cleanUrl);
+    if (resolved && resolved.logoUrl) return resolved.logoUrl;
+  } catch {}
+  const domainGuess = cleanCompany.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return domainGuess ? `https://www.google.com/s2/favicons?domain=${domainGuess}.com&sz=128` : '';
+};
+
+const getEnumValues = (Model, subPath, fallback) => {
+  const pathObj =
+    Model.schema.path(subPath) ||
+    Model.schema.path(subPath.split('.')[0])?.schema?.path(subPath.split('.').slice(1).join('.'));
+  return Array.isArray(pathObj?.enumValues) && pathObj.enumValues.length ? pathObj.enumValues : fallback;
+};
+
+// ---------------- GITHUB API HELPERS ----------------
+
+const sanitizeRepoPath = (rawPath) => {
+  const cleaned = String(rawPath || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '').trim();
+  if (cleaned.includes('..')) throw new Error('Invalid repository path.');
+  return cleaned;
+};
+
+const ghFetch = async (apiPath, options = {}) => {
+  if (!GITHUB_PAT) {
+    throw new Error('GITHUB_PAT is not configured in server environment variables.');
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${GITHUB_REPO}${apiPath}`, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${GITHUB_PAT}`,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'TechUpdates-Admin-Agent',
+        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(options.headers || {})
+      }
+    });
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) {
+      const err = new Error(`GitHub API ${resp.status}: ${data.message || 'Request failed'}`);
+      err.status = resp.status;
+      throw err;
+    }
+    return data;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+// ---------------- TOOL DEFINITIONS (ALL 38 TOOLS) ----------------
+
+const TOOL_DECLARATIONS = [
+  {
+    name: 'get_site_stats',
+    description: 'Get counts of Jobs, Prep Categories, Prep Sheets/Guides, OA Hubs, and Interview Experiences.',
+    parameters: { type: 'OBJECT', properties: {} }
+  },
+  {
+    name: 'fetch_webpage_text',
+    description: 'Fetch and extract clean text, title, h1, and description from an HTTP/HTTPS URL.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        url: { type: 'STRING' },
+        maxChars: { type: 'INTEGER' },
+        articleOnly: { type: 'BOOLEAN' }
+      },
+      required: ['url']
+    }
+  },
+  {
+    name: 'update_company_logo',
+    description: 'Update or auto-resolve a company logo across Jobs, Prep Sheets, OA Hubs, and Interview Experiences.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        company: { type: 'STRING' },
+        logoUrl: { type: 'STRING' },
+        referenceUrl: { type: 'STRING' }
+      },
+      required: ['company']
+    }
+  },
+  {
+    name: 'list_jobs',
+    description: 'Search or list recent job postings.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { search: { type: 'STRING' }, limit: { type: 'INTEGER' } }
+    }
+  },
+  {
+    name: 'get_job',
+    description: 'Fetch full details of a single job by MongoDB _id.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { id: { type: 'STRING' } },
+      required: ['id']
+    }
+  },
+  {
+    name: 'create_job',
+    description: 'Publish a new job or internship listing. Auto-resolves company logo if omitted.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        title: { type: 'STRING' },
+        company: { type: 'STRING' },
+        location: { type: 'STRING' },
+        applyLink: { type: 'STRING' },
+        content: { type: 'STRING' },
+        logoUrl: { type: 'STRING' }
+      },
+      required: ['title', 'company', 'applyLink', 'content']
+    }
+  },
+  {
+    name: 'update_job',
+    description: 'Update an existing job listing by MongoDB _id.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        id: { type: 'STRING' },
+        title: { type: 'STRING' },
+        company: { type: 'STRING' },
+        location: { type: 'STRING' },
+        applyLink: { type: 'STRING' },
+        content: { type: 'STRING' },
+        logoUrl: { type: 'STRING' },
+        refreshLogo: { type: 'BOOLEAN' }
+      },
+      required: ['id']
+    }
+  },
+  {
+    name: 'delete_job',
+    description: 'Delete a job listing by MongoDB _id.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { id: { type: 'STRING' } },
+      required: ['id']
+    }
+  },
+  {
+    name: 'list_prep_categories',
+    description: 'List all Prep Hub categories.',
+    parameters: { type: 'OBJECT', properties: {} }
+  },
+  {
+    name: 'create_prep_category',
+    description: 'Create a new Prep Hub category.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        name: { type: 'STRING' },
+        group: { type: 'STRING' },
+        h1: { type: 'STRING' },
+        intro: { type: 'STRING' }
+      },
+      required: ['name']
+    }
+  },
+  {
+    name: 'update_prep_category',
+    description: 'Update an existing Prep Hub category by slug or _id.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        slugOrId: { type: 'STRING' },
+        name: { type: 'STRING' },
+        group: { type: 'STRING' },
+        h1: { type: 'STRING' },
+        intro: { type: 'STRING' }
+      },
+      required: ['slugOrId']
+    }
+  },
+  {
+    name: 'delete_prep_category',
+    description: 'Delete a Prep Hub category by slug or _id.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { slugOrId: { type: 'STRING' } },
+      required: ['slugOrId']
+    }
+  },
+  {
+    name: 'list_prep_items',
+    description: 'List Prep Sheets and Study Guides.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { category: { type: 'STRING' }, search: { type: 'STRING' } }
+    }
+  },
+  {
+    name: 'get_prep_item',
+    description: 'Inspect a Prep Sheet or Study Guide by slug or _id.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { slugOrId: { type: 'STRING' } },
+      required: ['slugOrId']
+    }
+  },
+  {
+    name: 'create_prep_item',
+    description: 'Create a new Prep Sheet or Study Guide.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        title: { type: 'STRING' },
+        category: { type: 'STRING' },
+        companyName: { type: 'STRING' },
+        logoUrl: { type: 'STRING' },
+        summary: { type: 'STRING' },
+        content: { type: 'STRING' },
+        problems: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              difficulty: { type: 'STRING' },
+              topic: { type: 'STRING' },
+              link: { type: 'STRING' }
+            },
+            required: ['title']
+          }
+        }
+      },
+      required: ['title', 'category']
+    }
+  },
+  {
+    name: 'update_prep_item',
+    description: 'Update metadata, content, or logo of an existing Prep Sheet or Study Guide.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        slugOrId: { type: 'STRING' },
+        title: { type: 'STRING' },
+        category: { type: 'STRING' },
+        companyName: { type: 'STRING' },
+        summary: { type: 'STRING' },
+        content: { type: 'STRING' },
+        logoUrl: { type: 'STRING' },
+        refreshLogo: { type: 'BOOLEAN' }
+      },
+      required: ['slugOrId']
+    }
+  },
+  {
+    name: 'append_prep_problems',
+    description: 'Append new DSA problems to an existing Prep Sheet.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        slugOrId: { type: 'STRING' },
+        problems: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              difficulty: { type: 'STRING' },
+              topic: { type: 'STRING' },
+              family: { type: 'STRING' },
+              subtopic: { type: 'STRING' },
+              link: { type: 'STRING' }
+            },
+            required: ['title']
+          }
+        }
+      },
+      required: ['slugOrId', 'problems']
+    }
+  },
+  {
+    name: 'delete_prep_problem',
+    description: 'Delete a single problem from a Prep Sheet by pid or title.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { slugOrId: { type: 'STRING' }, pidOrTitle: { type: 'STRING' } },
+      required: ['slugOrId', 'pidOrTitle']
+    }
+  },
+  {
+    name: 'delete_prep_item',
+    description: 'Delete an entire Prep Sheet or Study Guide.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { slugOrId: { type: 'STRING' } },
+      required: ['slugOrId']
+    }
+  },
+  {
+    name: 'list_oa_hubs',
+    description: 'List Company OA Question hubs.',
+    parameters: { type: 'OBJECT', properties: { search: { type: 'STRING' } } }
+  },
+  {
+    name: 'get_oa_hub',
+    description: 'Inspect all question links inside an OA company hub.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { slugOrId: { type: 'STRING' } },
+      required: ['slugOrId']
+    }
+  },
+  {
+    name: 'upsert_oa_hub',
+    description: 'Create or append OA question links for a company.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        company: { type: 'STRING' },
+        summary: { type: 'STRING' },
+        logoUrl: { type: 'STRING' },
+        links: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              url: { type: 'STRING' },
+              examName: { type: 'STRING' },
+              topic: { type: 'STRING' },
+              difficulty: { type: 'STRING' },
+              batch: { type: 'STRING' }
+            },
+            required: ['title', 'url']
+          }
+        }
+      },
+      required: ['company', 'links']
+    }
+  },
+  {
+    name: 'update_oa_link',
+    description: 'Update an existing OA question link inside a company hub.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        slugOrId: { type: 'STRING' },
+        linkIdentifier: { type: 'STRING' },
+        title: { type: 'STRING' },
+        url: { type: 'STRING' },
+        examName: { type: 'STRING' },
+        topic: { type: 'STRING' },
+        difficulty: { type: 'STRING' },
+        batch: { type: 'STRING' }
+      },
+      required: ['slugOrId', 'linkIdentifier']
+    }
+  },
+  {
+    name: 'delete_oa_link',
+    description: 'Delete a single OA question link from a company hub.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { slugOrId: { type: 'STRING' }, linkIdentifier: { type: 'STRING' } },
+      required: ['slugOrId', 'linkIdentifier']
+    }
+  },
+  {
+    name: 'delete_oa_hub',
+    description: 'Delete an entire OA company hub.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { slugOrId: { type: 'STRING' } },
+      required: ['slugOrId']
+    }
+  },
+  {
+    name: 'list_experiences',
+    description: 'List Company Interview Experience hubs.',
+    parameters: { type: 'OBJECT', properties: { search: { type: 'STRING' } } }
+  },
+  {
+    name: 'get_experience_hub',
+    description: 'Inspect all interview experience links and tags (role, verdict, offerType, batch, source) inside a hub.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { slugOrId: { type: 'STRING' } },
+      required: ['slugOrId']
+    }
+  },
+  {
+    name: 'upsert_experience',
+    description: 'Create or update Interview Experience links for a company. Always analyze the link first to pass accurate offerType (On-Campus/Off-Campus/Referral), verdict, role, and batch.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        company: { type: 'STRING' },
+        summary: { type: 'STRING' },
+        logoUrl: { type: 'STRING' },
+        updateExisting: { type: 'BOOLEAN' },
+        links: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              title: { type: 'STRING' },
+              url: { type: 'STRING' },
+              role: { type: 'STRING' },
+              verdict: { type: 'STRING' },
+              offerType: { type: 'STRING' },
+              batch: { type: 'STRING' }
+            },
+            required: ['title', 'url']
+          }
+        }
+      },
+      required: ['company', 'links']
+    }
+  },
+  {
+    name: 'update_experience_link',
+    description: 'Update tags/metadata of an existing interview experience link in place by _id, url, or title.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        slugOrId: { type: 'STRING' },
+        linkIdentifier: { type: 'STRING' },
+        title: { type: 'STRING' },
+        role: { type: 'STRING' },
+        verdict: { type: 'STRING' },
+        offerType: { type: 'STRING' },
+        batch: { type: 'STRING' },
+        source: { type: 'STRING' },
+        status: { type: 'STRING' }
+      },
+      required: ['slugOrId', 'linkIdentifier']
+    }
+  },
+  {
+    name: 'bulk_update_experiences',
+    description: 'Update multiple existing interview experience links in one call.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        updates: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: {
+              slugOrId: { type: 'STRING' },
+              linkIdentifier: { type: 'STRING' },
+              title: { type: 'STRING' },
+              role: { type: 'STRING' },
+              verdict: { type: 'STRING' },
+              offerType: { type: 'STRING' },
+              batch: { type: 'STRING' },
+              source: { type: 'STRING' }
+            },
+            required: ['slugOrId', 'linkIdentifier']
+          }
+        }
+      },
+      required: ['updates']
+    }
+  },
+  {
+    name: 'analyze_and_update_experience_links',
+    description: 'Fetch article body of stored Interview Experience links in batches and accurately update offerType, verdict, batch, role, and source with matched evidence quotes.',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        slugOrId: { type: 'STRING' },
+        offset: { type: 'INTEGER' },
+        limit: { type: 'INTEGER' },
+        dryRun: { type: 'BOOLEAN' },
+        fetchPages: { type: 'BOOLEAN' }
+      }
+    }
+  },
+  {
+    name: 'delete_experience_link',
+    description: 'Delete a single interview experience link from a company hub.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { slugOrId: { type: 'STRING' }, linkIdentifier: { type: 'STRING' } },
+      required: ['slugOrId', 'linkIdentifier']
+    }
+  },
+  {
+    name: 'clear_all_experience_links',
+    description: 'Remove all interview experience links from every company hub while keeping company cards.',
+    parameters: { type: 'OBJECT', properties: {} }
+  },
+  {
+    name: 'delete_experience',
+    description: 'Delete an entire Company Interview Experience hub.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { slugOrId: { type: 'STRING' } },
+      required: ['slugOrId']
+    }
+  },
+  {
+    name: 'github_list_files',
+    description: 'List files and folders inside the TechUpdates GitHub repository.',
+    parameters: { type: 'OBJECT', properties: { path: { type: 'STRING' } } }
+  },
+  {
+    name: 'github_read_file',
+    description: 'Read a file from the TechUpdates GitHub repository (up to 28,000 chars).',
+    parameters: {
+      type: 'OBJECT',
+      properties: { path: { type: 'STRING' } },
+      required: ['path']
+    }
+  },
+  {
+    name: 'github_commit_file',
+    description: 'Create or update a complete file in the TechUpdates GitHub repository (triggers live deploy).',
+    parameters: {
+      type: 'OBJECT',
+      properties: {
+        path: { type: 'STRING' },
+        content: { type: 'STRING' },
+        commitMessage: { type: 'STRING' }
+      },
+      required: ['path', 'content', 'commitMessage']
+    }
+  },
+  {
+    name: 'github_delete_file',
+    description: 'Delete a file from the TechUpdates GitHub repository.',
+    parameters: {
+      type: 'OBJECT',
+      properties: { path: { type: 'STRING' }, commitMessage: { type: 'STRING' } },
+      required: ['path', 'commitMessage']
+    }
+  }
+];
+
+const WRITE_TOOLS = new Set([
+  'update_company_logo',
+  'create_job',
+  'update_job',
+  'delete_job',
+  'create_prep_category',
+  'update_prep_category',
+  'delete_prep_category',
+  'create_prep_item',
+  'update_prep_item',
+  'append_prep_problems',
+  'delete_prep_problem',
+  'delete_prep_item',
+  'upsert_oa_hub',
+  'update_oa_link',
+  'delete_oa_link',
+  'delete_oa_hub',
+  'upsert_experience',
+  'update_experience_link',
+  'bulk_update_experiences',
+  'analyze_and_update_experience_links',
+  'delete_experience_link',
+  'clear_all_experience_links',
+  'delete_experience',
+  'github_commit_file',
+  'github_delete_file'
+]);
+
+const toJsonSchema = (schema) => {
+  if (!schema || typeof schema !== 'object') return schema;
+  const out = {};
+  for (const [k, v] of Object.entries(schema)) {
+    if (k === 'type' && typeof v === 'string') {
+      out[k] = v.toLowerCase();
+    } else if (k === 'properties' && v && typeof v === 'object') {
+      out.properties = {};
+      for (const [pk, pv] of Object.entries(v)) out.properties[pk] = toJsonSchema(pv);
+    } else if (k === 'items' && v && typeof v === 'object') {
+      out.items = toJsonSchema(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+};
+
+const OPENAI_TOOLS = TOOL_DECLARATIONS.map((t) => ({
+  type: 'function',
+  function: {
+    name: t.name,
+    description: t.description,
+    parameters: toJsonSchema(t.parameters)
+  }
+}));
+
+const COMPACT_OPENAI_TOOLS = TOOL_DECLARATIONS.map((t) => ({
+  type: 'function',
+  function: {
+    name: t.name,
+    description: t.description.slice(0, 90),
+    parameters: toJsonSchema(t.parameters)
+  }
+}));
+
+// ---------------- TOOL EXECUTOR ----------------
+
+const findBySlugOrId = async (Model, slugOrId, lean = false) => {
+  const key = String(slugOrId || '').trim();
+  if (!key) return null;
+  const query = mongoose.Types.ObjectId.isValid(key) ? { _id: key } : { slug: key.toLowerCase() };
+  const q = Model.findOne(query);
+  return lean ? q.lean() : q;
+};
+
+const matchLink = (link, target) =>
+  String(link._id || '').toLowerCase() === target ||
+  String(link.url || '').toLowerCase().trim() === target ||
+  String(link.title || '').toLowerCase().trim() === target;
+
+const executeTool = async (name, args = {}, { allowCodeEdits = false } = {}) => {
+  switch (name) {
+    case 'get_site_stats': {
+      const [jobs, categories, prepItems, oaHubs, experiences] = await Promise.all([
+        Job.countDocuments(),
+        PrepCategory.countDocuments(),
+        PrepItem.countDocuments(),
+        OAQuestion.countDocuments(),
+        InterviewExperience.countDocuments()
+      ]);
+      return { jobs, categories, prepItems, oaHubs, experiences };
+    }
+
+    case 'fetch_webpage_text':
+      return fetchWebpageText(args.url, args.maxChars || 5500, 10000, Boolean(args.articleOnly));
+
+    case 'update_company_logo': {
+      const company = String(args.company || '').trim();
+      if (!company) return { error: 'company is required.' };
+      const nextLogo =
+        String(args.logoUrl || '').trim() || (await resolveLogo(company, args.referenceUrl || ''));
+      if (!nextLogo) return { error: 'Could not resolve a logo URL.' };
+      const rx = new RegExp(`^${company.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
+      const [jobsRes, prepRes, oaRes, expRes] = await Promise.all([
+        Job.updateMany({ company: rx }, { $set: { logoUrl: nextLogo } }),
+        PrepItem.updateMany({ companyName: rx }, { $set: { logoUrl: nextLogo } }),
+        OAQuestion.updateMany({ company: rx }, { $set: { logoUrl: nextLogo } }),
+        InterviewExperience.updateMany({ company: rx }, { $set: { logoUrl: nextLogo } })
+      ]);
+      const matched = {
+        jobs: jobsRes.matchedCount || 0,
+        prepSheets: prepRes.matchedCount || 0,
+        oaHubs: oaRes.matchedCount || 0,
+        experiences: expRes.matchedCount || 0
+      };
+      const updated = {
+        jobs: jobsRes.modifiedCount || 0,
+        prepSheets: prepRes.modifiedCount || 0,
+        oaHubs: oaRes.modifiedCount || 0,
+        experiences: expRes.modifiedCount || 0
+      };
+      const totalModified = updated.jobs + updated.prepSheets + updated.oaHubs + updated.experiences;
+      return { success: true, company, logoUrl: nextLogo, matched, updated, totalModified, noChange: totalModified === 0 };
+    }
+
+    case 'list_jobs': {
+      const q = String(args.search || '').trim();
+      const limit = Math.min(Math.max(Number(args.limit) || 15, 1), 40);
+      const filter = q
+        ? { $or: [{ company: { $regex: q, $options: 'i' } }, { title: { $regex: q, $options: 'i' } }] }
+        : {};
+      const jobs = await Job.find(filter)
+        .select('_id title company location applyLink logoUrl createdAt')
+        .sort({ createdAt: -1 })
+        .limit(limit)
+        .lean();
+      return { count: jobs.length, jobs };
+    }
+
+    case 'get_job': {
+      if (!mongoose.Types.ObjectId.isValid(args.id)) return { error: 'Invalid job ID.' };
+      const job = await Job.findById(args.id).lean();
+      return job ? { job } : { error: 'Job not found.' };
+    }
+
+    case 'create_job': {
+      const title = String(args.title || '').trim();
+      const company = String(args.company || '').trim();
+      const location = String(args.location || 'India').trim();
+      const applyLink = String(args.applyLink || '').trim();
+      const content = String(args.content || '').trim();
+      if (!title || !company || !applyLink) return { error: 'title, company, and applyLink are required.' };
+      const logoUrl = String(args.logoUrl || '').trim() || (await resolveLogo(company, applyLink));
+      const created = await Job.create({ title, company, location, applyLink, content, logoUrl });
+      return {
+        success: true,
+        id: String(created._id),
+        title: created.title,
+        company: created.company,
+        logoUrl: created.logoUrl,
+        url: `/job/${toSlug(`${company} ${title}`)}-${created._id}`
+      };
+    }
+
+    case 'update_job': {
+      if (!mongoose.Types.ObjectId.isValid(args.id)) return { error: 'Invalid job ID.' };
+      const existing = await Job.findById(args.id);
+      if (!existing) return { error: 'Job not found.' };
+      const changed = [];
+      ['title', 'company', 'location', 'applyLink', 'content', 'logoUrl'].forEach((k) => {
+        if (args[k] !== undefined && String(args[k]).trim() !== String(existing[k] || '').trim()) {
+          existing[k] = String(args[k]).trim();
+          changed.push(k);
+        }
+      });
+      if (args.refreshLogo) {
+        const nextLogo = await resolveLogo(existing.company, existing.applyLink);
+        if (nextLogo !== existing.logoUrl) {
+          existing.logoUrl = nextLogo;
+          changed.push('logoUrl');
+        }
+      }
+      if (changed.length) await existing.save();
+      return {
+        success: true,
+        id: String(existing._id),
+        title: existing.title,
+        changedFields: changed,
+        noChange: changed.length === 0
+      };
+    }
+
+    case 'delete_job': {
+      if (!mongoose.Types.ObjectId.isValid(args.id)) return { error: 'Invalid job ID.' };
+      const deleted = await Job.findByIdAndDelete(args.id).lean();
+      return deleted ? { success: true, deletedTitle: deleted.title } : { error: 'Job not found.' };
+    }
+
+    case 'list_prep_categories': {
+      const cats = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
+      return {
+        count: cats.length,
+        categories: cats.map((c) => ({ id: String(c._id), name: c.name, slug: c.slug, group: c.group }))
+      };
+    }
+
+    case 'create_prep_category': {
+      const name = String(args.name || '').trim();
+      if (!name) return { error: 'Category name is required.' };
+      const slug = toSlug(name);
+      if (await PrepCategory.findOne({ slug }).lean()) return { error: `Category "${name}" already exists.` };
+      const group = String(args.group || 'Sheets').trim() || 'Sheets';
+      const count = await PrepCategory.countDocuments();
+      const created = await PrepCategory.create({
+        name,
+        slug,
+        group,
+        order: count + 1,
+        h1: String(args.h1 || '').trim(),
+        intro: String(args.intro || '').trim()
+      });
+      return { success: true, id: String(created._id), slug: created.slug };
+    }
+
+    case 'update_prep_category': {
+      const cat = await findBySlugOrId(PrepCategory, args.slugOrId);
+      if (!cat) return { error: 'Category not found.' };
+      if (args.name) cat.name = String(args.name).trim();
+      if (args.group) cat.group = String(args.group).trim();
+      if (args.h1 !== undefined) cat.h1 = String(args.h1).trim();
+      if (args.intro !== undefined) cat.intro = String(args.intro).trim();
+      await cat.save();
+      return { success: true, slug: cat.slug };
+    }
+
+    case 'delete_prep_category': {
+      const key = String(args.slugOrId || '').trim();
+      const query = mongoose.Types.ObjectId.isValid(key) ? { _id: key } : { slug: key.toLowerCase() };
+      const deleted = await PrepCategory.findOneAndDelete(query).lean();
+      return deleted ? { success: true, deletedSlug: deleted.slug } : { error: 'Category not found.' };
+    }
+
+    case 'list_prep_items': {
+      const filter = {};
+      if (args.category) filter.category = String(args.category).toLowerCase();
+      if (args.search) {
+        filter.$or = [
+          { title: { $regex: String(args.search), $options: 'i' } },
+          { companyName: { $regex: String(args.search), $options: 'i' } }
+        ];
+      }
+      const items = await PrepItem.find(filter)
+        .select('_id title slug category companyName itemType problems.pid')
+        .sort({ createdAt: -1 })
+        .limit(40)
+        .lean();
+      return {
+        count: items.length,
+        items: items.map((i) => ({
+          id: String(i._id),
+          title: i.title,
+          slug: i.slug,
+          category: i.category,
+          problemCount: Array.isArray(i.problems) ? i.problems.length : 0
+        }))
+      };
+    }
+
+    case 'get_prep_item': {
+      const item = await findBySlugOrId(PrepItem, args.slugOrId, true);
+      if (!item) return { error: 'Prep item not found.' };
+      return {
+        id: String(item._id),
+        title: item.title,
+        slug: item.slug,
+        category: item.category,
+        companyName: item.companyName,
+        logoUrl: item.logoUrl,
+        summary: item.summary,
+        contentPreview: String(item.content || '').slice(0, 1500),
+        problemCount: Array.isArray(item.problems) ? item.problems.length : 0,
+        problems: (item.problems || []).slice(0, 80).map((p) => ({
+          pid: p.pid,
+          title: p.title,
+          difficulty: p.difficulty,
+          topic: p.topic,
+          link: p.link
+        }))
+      };
+    }
+
+    case 'create_prep_item': {
+      const title = String(args.title || '').trim();
+      const category = String(args.category || '').trim().toLowerCase();
+      const slug = toSlug(title);
+      if (!title || !category || !slug) return { error: 'title and category are required.' };
+      if (await PrepItem.findOne({ slug }).lean()) return { error: `Prep item "${slug}" already exists.` };
+      const companyName = String(args.companyName || '').trim();
+      const problems = Array.isArray(args.problems)
+        ? args.problems
+            .filter((p) => p && p.title)
+            .map((p, idx) => ({
+              pid: `${slug}-${toSlug(p.title) || idx + 1}`,
+              title: String(p.title).trim(),
+              topic: String(p.topic || 'General').trim(),
+              topics: [String(p.topic || 'General').trim()],
+              difficulty: ['Easy', 'Medium', 'Hard'].includes(p.difficulty) ? p.difficulty : 'Medium',
+              link: String(p.link || '').trim()
+            }))
+        : [];
+      const logoUrl = String(args.logoUrl || '').trim() || (companyName ? await resolveLogo(companyName) : '');
+      const created = await PrepItem.create({
+        title,
+        slug,
+        category,
+        itemType: problems.length ? 'sheet' : 'guide',
+        companyName,
+        logoUrl,
+        summary: String(args.summary || `Curated ${title} on TechUpdates.`).trim(),
+        content: String(args.content || ''),
+        problems,
+        order: 100
+      });
+      return { success: true, id: String(created._id), slug: created.slug, url: `/prep/${created.slug}` };
+    }
+
+    case 'update_prep_item': {
+      const item = await findBySlugOrId(PrepItem, args.slugOrId);
+      if (!item) return { error: 'Prep item not found.' };
+      ['title', 'category', 'companyName', 'summary', 'content', 'logoUrl'].forEach((k) => {
+        if (args[k] !== undefined) item[k] = String(args[k]);
+      });
+      if (args.refreshLogo && item.companyName) item.logoUrl = await resolveLogo(item.companyName);
+      await item.save();
+      return { success: true, slug: item.slug };
+    }
+
+    case 'append_prep_problems': {
+      const item = await findBySlugOrId(PrepItem, args.slugOrId);
+      if (!item) return { error: 'Prep sheet not found.' };
+      const incoming = Array.isArray(args.problems) ? args.problems.filter((p) => p && p.title) : [];
+      if (!incoming.length) return { error: 'Provide at least one problem.' };
+      const seenTitles = new Set((item.problems || []).map((p) => String(p.title || '').toLowerCase().trim()));
+      const seenLinks = new Set(
+        (item.problems || []).map((p) => String(p.link || '').toLowerCase().trim()).filter(Boolean)
+      );
+      let added = 0;
+      let skipped = 0;
+      incoming.forEach((p, idx) => {
+        const cleanTitle = String(p.title).trim();
+        const cleanLink = String(p.link || '').trim();
+        if (seenTitles.has(cleanTitle.toLowerCase()) || (cleanLink && seenLinks.has(cleanLink.toLowerCase()))) {
+          skipped += 1;
+          return;
+        }
+        const topic = String(p.topic || 'General').trim();
+        item.problems.push({
+          pid: `${item.slug}-${toSlug(cleanTitle) || Date.now() + idx}`,
+          title: cleanTitle,
+          topic,
+          topics: [topic],
+          family: p.family ? String(p.family).trim() : undefined,
+          subtopic: p.subtopic ? String(p.subtopic).trim() : undefined,
+          difficulty: ['Easy', 'Medium', 'Hard'].includes(p.difficulty) ? p.difficulty : 'Medium',
+          link: cleanLink
+        });
+        seenTitles.add(cleanTitle.toLowerCase());
+        if (cleanLink) seenLinks.add(cleanLink.toLowerCase());
+        added += 1;
+      });
+      if (added > 0) {
+        item.itemType = 'sheet';
+        await item.save();
+      }
+      return {
+        success: true,
+        slug: item.slug,
+        added,
+        skipped,
+        totalProblems: item.problems.length,
+        url: `/prep/${item.slug}`,
+        noChange: added === 0
+      };
+    }
+
+    case 'delete_prep_problem': {
+      const item = await findBySlugOrId(PrepItem, args.slugOrId);
+      if (!item) return { error: 'Prep sheet not found.' };
+      const target = String(args.pidOrTitle || '').trim().toLowerCase();
+      const before = item.problems.length;
+      item.problems = item.problems.filter(
+        (p) =>
+          String(p.pid || '').toLowerCase() !== target &&
+          String(p.title || '').toLowerCase().trim() !== target
+      );
+      const removed = before - item.problems.length;
+      if (!removed) return { error: `No problem matched "${args.pidOrTitle}".` };
+      await item.save();
+      return { success: true, slug: item.slug, removed, remainingProblems: item.problems.length };
+    }
+
+    case 'delete_prep_item': {
+      const key = String(args.slugOrId || '').trim();
+      const query = mongoose.Types.ObjectId.isValid(key) ? { _id: key } : { slug: key.toLowerCase() };
+      const deleted = await PrepItem.findOneAndDelete(query).lean();
+      return deleted ? { success: true, deletedSlug: deleted.slug } : { error: 'Prep item not found.' };
+    }
+
+    case 'list_oa_hubs': {
+      const q = String(args.search || '').trim();
+      const filter = q ? { company: { $regex: q, $options: 'i' } } : {};
+      const items = await OAQuestion.find(filter)
+        .select('_id company slug links')
+        .sort({ company: 1 })
+        .limit(40)
+        .lean();
+      return {
+        count: items.length,
+        hubs: items.map((o) => ({
+          id: String(o._id),
+          company: o.company,
+          slug: o.slug,
+          questionCount: (o.links || []).length
+        }))
+      };
+    }
+
+    case 'get_oa_hub': {
+      const hub = await findBySlugOrId(OAQuestion, args.slugOrId, true);
+      if (!hub) return { error: 'OA hub not found.' };
+      return {
+        id: String(hub._id),
+        company: hub.company,
+        slug: hub.slug,
+        logoUrl: hub.logoUrl,
+        links: (hub.links || []).map((l) => ({
+          id: String(l._id),
+          title: l.title,
+          url: l.url,
+          examName: l.examName,
+          difficulty: l.difficulty,
+          topic: l.topic,
+          batch: l.batch,
+          source: l.source
+        }))
+      };
+    }
+
+    case 'upsert_oa_hub': {
+      const company = String(args.company || '').trim();
+      const cleanLinks = (Array.isArray(args.links) ? args.links : [])
+        .filter((l) => l && l.url && /^https?:\/\//i.test(String(l.url).trim()))
+        .map((l) => ({
+          title: String(l.title || 'OA Coding Problem').trim().slice(0, 200),
+          url: String(l.url).trim().slice(0, 500),
+          source: detectSource(l.url),
+          examName: String(l.examName || 'Online Assessment').trim(),
+          topic: String(l.topic || 'DSA').trim(),
+          difficulty: ['Easy', 'Medium', 'Hard'].includes(l.difficulty) ? l.difficulty : 'Medium',
+          batch: String(l.batch || '2026 / 2027').trim()
+        }));
+      if (!company || !cleanLinks.length) return { error: 'company and at least one valid link are required.' };
+      const slug = `${toSlug(company)}-oa-questions`;
+      const existing = await OAQuestion.findOne({ slug });
+      if (existing) {
+        const seen = new Set(existing.links.map((x) => x.url.toLowerCase()));
+        let added = 0;
+        let skipped = 0;
+        cleanLinks.forEach((nl) => {
+          if (!seen.has(nl.url.toLowerCase())) {
+            existing.links.push(nl);
+            seen.add(nl.url.toLowerCase());
+            added += 1;
+          } else {
+            skipped += 1;
+          }
+        });
+        let metaChanged = false;
+        if (args.logoUrl && args.logoUrl !== existing.logoUrl) {
+          existing.logoUrl = String(args.logoUrl).trim();
+          metaChanged = true;
+        } else if (!existing.logoUrl) {
+          existing.logoUrl = await resolveLogo(company);
+          metaChanged = true;
+        }
+        if (added > 0 || metaChanged) await existing.save();
+        return {
+          success: true,
+          slug,
+          added,
+          updated: 0,
+          skipped,
+          total: existing.links.length,
+          url: `/oa/${slug}`,
+          noChange: added === 0 && !metaChanged
+        };
+      }
+      const logoUrl = String(args.logoUrl || '').trim() || (await resolveLogo(company));
+      const created = await OAQuestion.create({
+        company,
+        slug,
+        title: `${company} Online Assessment (OA) Questions`,
+        summary: String(args.summary || `Curated ${company} OA coding questions.`).trim(),
+        logoUrl,
+        links: cleanLinks
+      });
+      return {
+        success: true,
+        slug: created.slug,
+        added: cleanLinks.length,
+        updated: 0,
+        skipped: 0,
+        total: cleanLinks.length,
+        url: `/oa/${created.slug}`
+      };
+    }
+
+    case 'update_oa_link': {
+      const hub = await findBySlugOrId(OAQuestion, args.slugOrId);
+      if (!hub) return { error: 'OA hub not found.' };
+      const target = String(args.linkIdentifier || '').trim().toLowerCase();
+      const link = (hub.links || []).find((l) => matchLink(l, target));
+      if (!link) return { error: `No OA link matched "${args.linkIdentifier}".` };
+      const changed = [];
+      ['title', 'url', 'examName', 'topic', 'difficulty', 'batch'].forEach((k) => {
+        if (args[k] !== undefined && String(args[k]).trim() !== String(link[k] || '').trim()) {
+          link[k] = String(args[k]).trim();
+          changed.push(k);
+        }
+      });
+      if (args.url !== undefined) link.source = detectSource(link.url);
+      if (changed.length) {
+        hub.markModified('links');
+        await hub.save();
+      }
+      return { success: true, slug: hub.slug, updated: changed.length > 0, changedFields: changed, noChange: changed.length === 0 };
+    }
+
+    case 'delete_oa_link': {
+      const hub = await findBySlugOrId(OAQuestion, args.slugOrId);
+      if (!hub) return { error: 'OA hub not found.' };
+      const target = String(args.linkIdentifier || '').trim().toLowerCase();
+      const before = hub.links.length;
+      hub.links = hub.links.filter((l) => !matchLink(l, target));
+      const removed = before - hub.links.length;
+      if (!removed) return { error: `No OA link matched "${args.linkIdentifier}".` };
+      await hub.save();
+      return { success: true, slug: hub.slug, removed, remainingLinks: hub.links.length };
+    }
+
+    case 'delete_oa_hub': {
+      const key = String(args.slugOrId || '').trim();
+      const query = mongoose.Types.ObjectId.isValid(key) ? { _id: key } : { slug: key.toLowerCase() };
+      const deleted = await OAQuestion.findOneAndDelete(query).lean();
+      return deleted ? { success: true, deletedSlug: deleted.slug } : { error: 'OA hub not found.' };
+    }
+
+    case 'list_experiences': {
+      const q = String(args.search || '').trim();
+      const filter = q ? { company: { $regex: q, $options: 'i' } } : {};
+      const items = await InterviewExperience.find(filter)
+        .select('_id company slug links')
+        .sort({ company: 1 })
+        .limit(60)
+        .lean();
+      return {
+        count: items.length,
+        hubs: items.map((e) => ({
+          id: String(e._id),
+          company: e.company,
+          slug: e.slug,
+          count: (e.links || []).length
+        }))
+      };
+    }
+
+    case 'get_experience_hub': {
+      const hub = await findBySlugOrId(InterviewExperience, args.slugOrId, true);
+      if (!hub) return { error: 'Experience hub not found.' };
+      return {
+        id: String(hub._id),
+        company: hub.company,
+        slug: hub.slug,
+        logoUrl: hub.logoUrl,
+        links: (hub.links || []).map((l) => ({
+          id: String(l._id),
+          title: l.title,
+          url: l.url,
+          articleSlug: l.articleSlug || '',
+          role: l.role,
+          verdict: l.verdict,
+          offerType: l.offerType,
+          batch: l.batch,
+          source: l.source,
+          status: l.status
+        }))
+      };
+    }
+
+    case 'upsert_experience': {
+      const company = String(args.company || '').trim();
+      const updateExisting = args.updateExisting !== false;
+      const offerEnum = getEnumValues(InterviewExperience, 'links.offerType', ['Off-Campus', 'On-Campus', 'Referral']);
+      const verdictEnum = getEnumValues(InterviewExperience, 'links.verdict', ['Selected', 'Rejected', 'Pending']);
+      const rawLinks = (Array.isArray(args.links) ? args.links : []).filter(
+        (l) => l && l.url && /^https?:\/\//i.test(String(l.url).trim())
+      );
+      if (!company || !rawLinks.length) return { error: 'company and at least one valid link are required.' };
+
+      const needsOfferReview = [];
+      const cleanLinks = rawLinks.map((l) => {
+        const cleanUrl = String(l.url).trim().slice(0, 500);
+        const cleanTitle = String(l.title || `${company} Interview Experience`).trim().slice(0, 220);
+        const explicitOffer = normalizeOfferType(l.offerType);
+        const guessed = analyzeExperienceSignals({ url: cleanUrl, title: cleanTitle, fetchFailed: true });
+        const resolvedOffer =
+          (explicitOffer && offerEnum.includes(explicitOffer) ? explicitOffer : null) ||
+          (guessed.offerType && offerEnum.includes(guessed.offerType) ? guessed.offerType : null);
+        if (!resolvedOffer) needsOfferReview.push(cleanUrl);
+
+        const explicitVerdict = normalizeVerdict(l.verdict);
+        const resolvedVerdict =
+          (explicitVerdict && verdictEnum.includes(explicitVerdict) ? explicitVerdict : null) ||
+          (guessed.verdict && verdictEnum.includes(guessed.verdict) ? guessed.verdict : verdictEnum[0]);
+
+        return {
+          title: cleanTitle,
+          url: cleanUrl,
+          articleSlug: toSlug(cleanTitle),
+          role: String(l.role || guessed.role || 'SDE / Intern').trim().slice(0, 100),
+          verdict: resolvedVerdict,
+          offerType: resolvedOffer || (offerEnum.includes('Off-Campus') ? 'Off-Campus' : offerEnum[0]),
+          offerTypeExplicit: Boolean(resolvedOffer),
+          batch: cleanBatch(l.batch || guessed.batch || ''),
+          source: detectSource(cleanUrl),
+          status: 'published',
+          _hasExplicitRole: Boolean(l.role),
+          _hasExplicitVerdict: Boolean(explicitVerdict),
+          _hasExplicitBatch: Boolean(cleanBatch(l.batch))
+        };
+      });
+
+      const slug = `${toSlug(company)}-interview-experiences`;
+      const existing = await InterviewExperience.findOne({ slug });
+      if (existing) {
+        const byUrl = new Map(existing.links.map((x) => [String(x.url || '').toLowerCase().trim(), x]));
+        let added = 0;
+        let updated = 0;
+        let skipped = 0;
+        cleanLinks.forEach((nl) => {
+          const match = byUrl.get(nl.url.toLowerCase());
+          const payload = {
+            title: nl.title,
+            url: nl.url,
+            articleSlug: nl.articleSlug,
+            role: nl.role,
+            verdict: nl.verdict,
+            offerType: nl.offerType,
+            batch: nl.batch,
+            source: nl.source,
+            status: nl.status
+          };
+          if (!match) {
+            existing.links.push(payload);
+            byUrl.set(nl.url.toLowerCase(), existing.links[existing.links.length - 1]);
+            added += 1;
+          } else if (updateExisting) {
+            let changed = false;
+            if (nl.offerTypeExplicit && match.offerType !== nl.offerType) {
+              match.offerType = nl.offerType;
+              changed = true;
+            }
+            if (nl._hasExplicitRole && match.role !== nl.role) {
+              match.role = nl.role;
+              changed = true;
+            }
+            if (nl._hasExplicitVerdict && match.verdict !== nl.verdict) {
+              match.verdict = nl.verdict;
+              changed = true;
+            }
+            if (nl._hasExplicitBatch && match.batch !== nl.batch) {
+              match.batch = nl.batch;
+              changed = true;
+            }
+            if (match.source !== nl.source) {
+              match.source = nl.source;
+              changed = true;
+            }
+            if (changed) updated += 1;
+            else skipped += 1;
+          } else {
+            skipped += 1;
+          }
+        });
+        let metaChanged = false;
+        if (args.logoUrl && args.logoUrl !== existing.logoUrl) {
+          existing.logoUrl = String(args.logoUrl).trim();
+          metaChanged = true;
+        } else if (!existing.logoUrl) {
+          existing.logoUrl = await resolveLogo(company);
+          metaChanged = true;
+        }
+        if (added > 0 || updated > 0 || metaChanged) {
+          existing.markModified('links');
+          await existing.save();
+        }
+        return {
+          success: true,
+          slug,
+          added,
+          updated,
+          skipped,
+          total: existing.links.length,
+          needsOfferReview: needsOfferReview.slice(0, 10),
+          url: `/experiences/${slug}`,
+          noChange: added === 0 && updated === 0 && !metaChanged
+        };
+      }
+
+      const logoUrl = String(args.logoUrl || '').trim() || (await resolveLogo(company));
+      const docs = cleanLinks.map(
+        ({ offerTypeExplicit, _hasExplicitRole, _hasExplicitVerdict, _hasExplicitBatch, ...rest }) => rest
+      );
+      const created = await InterviewExperience.create({
+        company,
+        slug,
+        title: `${company} Interview Experiences`,
+        summary: String(args.summary || `Curated ${company} interview experiences.`).trim(),
+        logoUrl,
+        links: docs
+      });
+      return {
+        success: true,
+        slug: created.slug,
+        added: docs.length,
+        updated: 0,
+        skipped: 0,
+        total: docs.length,
+        needsOfferReview: needsOfferReview.slice(0, 10),
+        url: `/experiences/${created.slug}`
+      };
+    }
+
+    case 'update_experience_link': {
+      const hub = await findBySlugOrId(InterviewExperience, args.slugOrId);
+      if (!hub) return { error: 'Experience hub not found.' };
+      const target = String(args.linkIdentifier || '').trim().toLowerCase();
+      const link = (hub.links || []).find((l) => matchLink(l, target));
+      if (!link) return { error: `No experience link matched "${args.linkIdentifier}".` };
+
+      const offerEnum = getEnumValues(InterviewExperience, 'links.offerType', ['Off-Campus', 'On-Campus', 'Referral']);
+      const verdictEnum = getEnumValues(InterviewExperience, 'links.verdict', ['Selected', 'Rejected', 'Pending']);
+      const before = {
+        offerType: link.offerType,
+        role: link.role,
+        verdict: link.verdict,
+        batch: link.batch,
+        source: link.source
+      };
+      const changed = [];
+
+      if (args.title !== undefined && String(args.title).trim() !== String(link.title || '').trim()) {
+        link.title = String(args.title).trim().slice(0, 220);
+        changed.push('title');
+      }
+      if (args.role !== undefined && String(args.role).trim() !== String(link.role || '').trim()) {
+        link.role = String(args.role).trim().slice(0, 100);
+        changed.push('role');
+      }
+      if (args.batch !== undefined) {
+        const nextBatch = cleanBatch(args.batch);
+        if (nextBatch !== String(link.batch || '').trim()) {
+          link.batch = nextBatch;
+          changed.push('batch');
+        }
+      }
+      if (args.source !== undefined && String(args.source).trim() !== String(link.source || '').trim()) {
+        link.source = String(args.source).trim();
+        changed.push('source');
+      }
+      if (args.status !== undefined && String(args.status).trim() !== String(link.status || '').trim()) {
+        link.status = String(args.status).trim();
+        changed.push('status');
+      }
+      if (args.offerType !== undefined) {
+        const norm = normalizeOfferType(args.offerType);
+        if (!norm || !offerEnum.includes(norm)) {
+          return { error: `Invalid offerType "${args.offerType}". Allowed: ${offerEnum.join(', ')}` };
+        }
+        if (link.offerType !== norm) {
+          link.offerType = norm;
+          changed.push('offerType');
+        }
+      }
+      if (args.verdict !== undefined) {
+        const norm = normalizeVerdict(args.verdict);
+        if (!norm || !verdictEnum.includes(norm)) {
+          return { error: `Invalid verdict "${args.verdict}". Allowed: ${verdictEnum.join(', ')}` };
+        }
+        if (link.verdict !== norm) {
+          link.verdict = norm;
+          changed.push('verdict');
+        }
+      }
+
+      if (changed.length) {
+        hub.markModified('links');
+        await hub.save();
+      }
+      return {
+        success: true,
+        slug: hub.slug,
+        title: link.title,
+        updated: changed.length > 0,
+        changedFields: changed,
+        before,
+        after: {
+          offerType: link.offerType,
+          role: link.role,
+          verdict: link.verdict,
+          batch: link.batch,
+          source: link.source
+        },
+        noChange: changed.length === 0
+      };
+    }
+
+    case 'bulk_update_experiences': {
+      const updates = Array.isArray(args.updates) ? args.updates : [];
+      if (!updates.length) return { error: 'Provide at least one update item.' };
+      const offerEnum = getEnumValues(InterviewExperience, 'links.offerType', ['Off-Campus', 'On-Campus', 'Referral']);
+      const verdictEnum = getEnumValues(InterviewExperience, 'links.verdict', ['Selected', 'Rejected', 'Pending']);
+      const hubCache = new Map();
+      const dirtyHubs = new Set();
+      let updated = 0;
+      let unchanged = 0;
+      let notFound = 0;
+      const errors = [];
+
+      for (const u of updates) {
+        const hubKey = String(u.slugOrId || '').trim();
+        let hub = hubCache.get(hubKey);
+        if (hub === undefined) {
+          hub = await findBySlugOrId(InterviewExperience, hubKey);
+          hubCache.set(hubKey, hub || null);
+        }
+        if (!hub) {
+          notFound += 1;
+          errors.push(`Hub not found: ${hubKey}`);
+          continue;
+        }
+        const target = String(u.linkIdentifier || '').trim().toLowerCase();
+        const link = (hub.links || []).find((l) => matchLink(l, target));
+        if (!link) {
+          notFound += 1;
+          errors.push(`Link not found in ${hub.slug}: ${u.linkIdentifier}`);
+          continue;
+        }
+        let changed = false;
+        if (u.title !== undefined && String(u.title).trim() !== String(link.title || '').trim()) {
+          link.title = String(u.title).trim().slice(0, 220);
+          changed = true;
+        }
+        if (u.role !== undefined && String(u.role).trim() !== String(link.role || '').trim()) {
+          link.role = String(u.role).trim().slice(0, 100);
+          changed = true;
+        }
+        if (u.batch !== undefined) {
+          const nb = cleanBatch(u.batch);
+          if (nb !== String(link.batch || '').trim()) {
+            link.batch = nb;
+            changed = true;
+          }
+        }
+        if (u.source !== undefined && String(u.source).trim() !== String(link.source || '').trim()) {
+          link.source = String(u.source).trim();
+          changed = true;
+        }
+        if (u.offerType !== undefined) {
+          const norm = normalizeOfferType(u.offerType);
+          if (norm && offerEnum.includes(norm) && link.offerType !== norm) {
+            link.offerType = norm;
+            changed = true;
+          }
+        }
+        if (u.verdict !== undefined) {
+          const norm = normalizeVerdict(u.verdict);
+          if (norm && verdictEnum.includes(norm) && link.verdict !== norm) {
+            link.verdict = norm;
+            changed = true;
+          }
+        }
+        if (changed) {
+          updated += 1;
+          dirtyHubs.add(hub);
+        } else {
+          unchanged += 1;
+        }
+      }
+
+      for (const hub of dirtyHubs) {
+        hub.markModified('links');
+        await hub.save();
+      }
+      return {
+        success: true,
+        updated,
+        unchanged,
+        notFound,
+        savedHubs: dirtyHubs.size,
+        errors: errors.slice(0, 15),
+        noChange: updated === 0
+      };
+    }
+
+    case 'analyze_and_update_experience_links': {
+      const dryRun = Boolean(args.dryRun);
+      const fetchPages = args.fetchPages !== false;
+      const offset = Math.max(Number(args.offset) || 0, 0);
+      const limit = Math.min(Math.max(Number(args.limit) || 15, 1), 30);
+      const offerEnum = getEnumValues(InterviewExperience, 'links.offerType', ['Off-Campus', 'On-Campus', 'Referral']);
+      const verdictEnum = getEnumValues(InterviewExperience, 'links.verdict', ['Selected', 'Rejected', 'Pending']);
+
+      const hubs = args.slugOrId
+        ? [await findBySlugOrId(InterviewExperience, args.slugOrId)].filter(Boolean)
+        : await InterviewExperience.find({}).sort({ company: 1 });
+
+      if (!hubs.length) return { error: 'No matching experience hubs found.' };
+
+      const flatLinks = [];
+      for (const hub of hubs) {
+        for (const link of hub.links || []) {
+          flatLinks.push({ hub, link });
+        }
+      }
+
+      const slice = flatLinks.slice(offset, offset + limit);
+      const dirtyHubs = new Set();
+      let updated = 0;
+      let unchanged = 0;
+      let skipped = 0;
+      let failedFetches = 0;
+      const changes = [];
+      const skippedList = [];
+
+      const analyzeOne = async ({ hub, link }) => {
+        let pageData = { h1: '', pageTitle: '', metaDesc: '', text: '', usedFallbackBody: true };
+        let fetchFailed = false;
+        if (fetchPages && /^https?:\/\//i.test(String(link.url || ''))) {
+          try {
+            pageData = await fetchWebpageText(link.url, 12000, 7500, true);
+            if (!pageData.ok) fetchFailed = true;
+          } catch {
+            fetchFailed = true;
+          }
+        }
+        const analysis = analyzeExperienceSignals({
+          url: link.url,
+          title: link.title,
+          h1: pageData.h1,
+          pageTitle: pageData.pageTitle,
+          metaDesc: pageData.metaDesc,
+          text: pageData.text,
+          fetchFailed,
+          usedFallbackBody: pageData.usedFallbackBody
+        });
+        return { hub, link, analysis, fetchFailed };
+      };
+
+      const CONCURRENCY = 3;
+      const results = [];
+      for (let i = 0; i < slice.length; i += CONCURRENCY) {
+        const chunk = slice.slice(i, i + CONCURRENCY);
+        const batchOut = await Promise.all(chunk.map(analyzeOne));
+        results.push(...batchOut);
+      }
+
+      for (const { hub, link, analysis, fetchFailed } of results) {
+        if (fetchFailed) failedFetches += 1;
+
+        const diff = {};
+        const evidence = {};
+
+        if (analysis.offerType && offerEnum.includes(analysis.offerType) && link.offerType !== analysis.offerType) {
+          diff.offerType = { from: link.offerType, to: analysis.offerType };
+          evidence.offerType = `${analysis.offerConfidence} (${analysis.evidence.offerType || 'matched'})`;
+          if (!dryRun) link.offerType = analysis.offerType;
+        }
+        if (analysis.verdict && verdictEnum.includes(analysis.verdict) && link.verdict !== analysis.verdict) {
+          diff.verdict = { from: link.verdict, to: analysis.verdict };
+          evidence.verdict = analysis.evidence.verdict;
+          if (!dryRun) link.verdict = analysis.verdict;
+        }
+        if (analysis.batch && link.batch !== analysis.batch) {
+          diff.batch = { from: link.batch, to: analysis.batch };
+          evidence.batch = analysis.evidence.batch;
+          if (!dryRun) link.batch = analysis.batch;
+        }
+
+        const existingRole = String(link.role || '').trim();
+        const isGenericRole =
+          !existingRole ||
+          /^sde\s*\/\s*intern$/i.test(existingRole) ||
+          /^intern$/i.test(existingRole);
+        const isMissingInternTag =
+          Boolean(analysis.role) &&
+          /\bintern\b/i.test(analysis.role) &&
+          !/\b(?:intern|co[\s-]?op|summer\s+analyst)\b/i.test(existingRole);
+
+        if (analysis.role && (isGenericRole || isMissingInternTag) && existingRole !== analysis.role) {
+          diff.role = { from: existingRole, to: analysis.role };
+          evidence.role = analysis.evidence.role;
+          if (!dryRun) link.role = analysis.role;
+        }
+        if (analysis.source && link.source !== analysis.source) {
+          diff.source = { from: link.source, to: analysis.source };
+          if (!dryRun) link.source = analysis.source;
+        }
+
+        if (Object.keys(diff).length > 0) {
+          updated += 1;
+          dirtyHubs.add(hub);
+          if (changes.length < 20) {
+            changes.push({
+              company: hub.company,
+              title: String(link.title || '').slice(0, 75),
+              url: link.url,
+              diff,
+              evidence,
+              fetchFailed
+            });
+          }
+        } else if (!analysis.offerType) {
+          skipped += 1;
+          if (skippedList.length < 15) {
+            skippedList.push({
+              company: hub.company,
+              title: String(link.title || '').slice(0, 70),
+              reason: fetchFailed ? 'fetch_blocked_and_ambiguous_url' : 'ambiguous_offer_type'
+            });
+          }
+        } else {
+          unchanged += 1;
+        }
+      }
+
+      if (!dryRun) {
+        for (const hub of dirtyHubs) {
+          hub.markModified('links');
+          await hub.save();
+        }
+      }
+
+      const nextOffset = offset + slice.length;
+      return {
+        success: true,
+        dryRun,
+        totalLinksInScope: flatLinks.length,
+        analyzed: slice.length,
+        offset,
+        nextOffset: nextOffset < flatLinks.length ? nextOffset : null,
+        updated,
+        unchanged,
+        skipped,
+        failedFetches,
+        savedHubs: dryRun ? 0 : dirtyHubs.size,
+        changes,
+        changesTruncated: updated > changes.length,
+        skippedSample: skippedList
+      };
+    }
+
+    case 'delete_experience_link': {
+      const hub = await findBySlugOrId(InterviewExperience, args.slugOrId);
+      if (!hub) return { error: 'Experience hub not found.' };
+      const target = String(args.linkIdentifier || '').trim().toLowerCase();
+      const before = hub.links.length;
+      hub.links = hub.links.filter((l) => !matchLink(l, target));
+      const removed = before - hub.links.length;
+      if (!removed) return { error: `No experience link matched "${args.linkIdentifier}".` };
+      await hub.save();
+      return { success: true, slug: hub.slug, removed, remainingLinks: hub.links.length };
+    }
+
+    case 'clear_all_experience_links': {
+      const result = await InterviewExperience.updateMany({}, { $set: { links: [] } });
+      return {
+        success: true,
+        companiesKept: result.matchedCount || 0,
+        companiesCleared: result.modifiedCount || 0,
+        noChange: (result.modifiedCount || 0) === 0
+      };
+    }
+
+    case 'delete_experience': {
+      const key = String(args.slugOrId || '').trim();
+      const query = mongoose.Types.ObjectId.isValid(key) ? { _id: key } : { slug: key.toLowerCase() };
+      const deleted = await InterviewExperience.findOneAndDelete(query).lean();
+      return deleted ? { success: true, deletedSlug: deleted.slug } : { error: 'Experience hub not found.' };
+    }
+
+    case 'github_list_files': {
+      const dir = sanitizeRepoPath(args.path || '');
+      const entries = await ghFetch(`/contents${dir ? `/${dir}` : ''}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
+      const list = Array.isArray(entries) ? entries : [entries];
+      return {
+        repo: GITHUB_REPO,
+        branch: GITHUB_BRANCH,
+        count: list.length,
+        files: list.map((f) => ({ name: f.name, path: f.path, type: f.type, size: f.size }))
+      };
+    }
+
+    case 'github_read_file': {
+      const filePath = sanitizeRepoPath(args.path);
+      if (!filePath) return { error: 'path is required.' };
+      const data = await ghFetch(`/contents/${filePath}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
+      const decoded = data.content ? Buffer.from(data.content, 'base64').toString('utf8') : '';
+      const limit = 28000;
+      return {
+        path: data.path,
+        sha: data.sha,
+        totalChars: decoded.length,
+        truncated: decoded.length > limit,
+        content: decoded.slice(0, limit)
+      };
+    }
+
+    case 'github_commit_file': {
+      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "GitHub Edits" first.' };
+      const filePath = sanitizeRepoPath(args.path);
+      const content = String(args.content || '');
+      const commitMessage = String(args.commitMessage || `Update ${filePath} via Admin AI Agent`).trim();
+      if (!filePath || !content.trim()) return { error: 'path and non-empty complete content are required.' };
+      let existingSha;
+      try {
+        const existing = await ghFetch(`/contents/${filePath}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
+        existingSha = existing.sha;
+      } catch (err) {
+        if (err.status !== 404) throw err;
+      }
+      const payload = {
+        message: commitMessage,
+        content: Buffer.from(content, 'utf8').toString('base64'),
+        branch: GITHUB_BRANCH
+      };
+      if (existingSha) payload.sha = existingSha;
+      const result = await ghFetch(`/contents/${filePath}`, { method: 'PUT', body: JSON.stringify(payload) });
+      return {
+        success: true,
+        path: filePath,
+        sizeBytes: Buffer.byteLength(content, 'utf8'),
+        commitSha: result.commit?.sha || '',
+        commitUrl: result.commit?.html_url || ''
+      };
+    }
+
+    case 'github_delete_file': {
+      if (!allowCodeEdits) return { error: 'Code edits are locked. Enable "GitHub Edits" first.' };
+      const filePath = sanitizeRepoPath(args.path);
+      const commitMessage = String(args.commitMessage || `Delete ${filePath} via Admin AI Agent`).trim();
+      if (!filePath) return { error: 'path is required.' };
+      const existing = await ghFetch(`/contents/${filePath}?ref=${encodeURIComponent(GITHUB_BRANCH)}`);
+      const result = await ghFetch(`/contents/${filePath}`, {
+        method: 'DELETE',
+        body: JSON.stringify({ message: commitMessage, sha: existing.sha, branch: GITHUB_BRANCH })
+      });
+      return { success: true, deletedPath: filePath, commitSha: result.commit?.sha || '' };
+    }
+
+    default:
+      return { error: `Unknown tool: ${name}` };
+  }
+};
+
+// ---------------- VERIFIED RECEIPT SUMMARIES ----------------
+
+const summarizeToolResult = (name, res) => {
+  if (!res || typeof res !== 'object') return 'Done';
+  if (res.error) return `Error: ${res.error}`;
+
+  switch (name) {
+    case 'analyze_and_update_experience_links':
+      return `${res.dryRun ? '[DRY RUN] ' : ''}Analyzed ${res.analyzed}/${res.totalLinksInScope}: updated ${res.updated}, unchanged ${res.unchanged}, skipped ${res.skipped}${res.nextOffset !== null ? ` (nextOffset=${res.nextOffset})` : ''}`;
+    case 'bulk_update_experiences':
+      return `Updated ${res.updated}, unchanged ${res.unchanged}, not found ${res.notFound}`;
+    case 'update_experience_link':
+    case 'update_oa_link':
+      return `${res.slug}: ${res.updated ? `updated [${(res.changedFields || []).join(', ')}]` : 'no change'}`;
+    case 'upsert_experience':
+    case 'upsert_oa_hub': {
+      const reviewNote =
+        Array.isArray(res.needsOfferReview) && res.needsOfferReview.length
+          ? `, needsOfferReview: ${res.needsOfferReview.length}`
+          : '';
+      return `${res.slug}: added ${res.added || 0}, updated ${res.updated || 0}, skipped ${res.skipped || 0} (total ${res.total ?? res.added ?? 0}${reviewNote})`;
+    }
+    case 'append_prep_problems':
+      return `${res.slug}: added ${res.added || 0}, skipped ${res.skipped || 0} (total ${res.totalProblems || 0})`;
+    case 'update_company_logo':
+      return `${res.company}: modified ${res.totalModified || 0} docs`;
+    case 'clear_all_experience_links':
+      return `Matched ${res.companiesKept || 0} hubs, cleared ${res.companiesCleared || 0}`;
+    case 'github_commit_file':
+      return `Committed ${res.path} (${String(res.commitSha || '').slice(0, 7)})`;
+    case 'github_delete_file':
+      return `Deleted ${res.deletedPath} (${String(res.commitSha || '').slice(0, 7)})`;
+    case 'github_read_file':
+      return `Read ${res.path} (${res.totalChars || 0} chars${res.truncated ? ', TRUNCATED' : ''})`;
+    case 'github_list_files':
+      return `Listed ${res.count || 0} entries in ${res.repo}`;
+    default:
+      if (res.noChange) return 'No change (already matched)';
+      return res.url || res.slug || res.path || (res.count !== undefined ? `${res.count} items` : 'Done');
+  }
+};
+
+module.exports = {
+  TOOL_DECLARATIONS,
+  WRITE_TOOLS,
+  OPENAI_TOOLS,
+  COMPACT_OPENAI_TOOLS,
+  executeTool,
+  summarizeToolResult
+};

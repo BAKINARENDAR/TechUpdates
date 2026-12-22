@@ -137,7 +137,7 @@
       transition: border-color 0.16s ease;
     }
     .q-row:hover {
-      border-color: var(--dark);
+      border-color: var(--blue);
     }
     .q-row-title {
       font-size: 1rem;
@@ -149,6 +149,7 @@
     }
     .q-row-title:hover {
       text-decoration: underline;
+      color: var(--blue);
     }
     .q-badges {
       display: flex;
@@ -165,21 +166,77 @@
       color: var(--text);
       border: 1px solid var(--border);
     }
-    .q-tag.src,
     .q-tag.selected {
-      color: var(--dark);
-      border-color: var(--muted);
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(34, 197, 94, 0.34);
+      color: #15803d;
     }
-    .q-tag.rejected,
+    .q-tag.rejected {
+      background: rgba(220, 38, 38, 0.12);
+      border-color: rgba(220, 38, 38, 0.32);
+      color: #dc2626;
+    }
     .q-tag.pending {
+      background: rgba(245, 146, 29, 0.16);
+      border-color: rgba(245, 146, 29, 0.36);
+      color: #b45309;
+    }
+    .q-tag.src {
       background: var(--bg-soft);
+      border-color: var(--border);
       color: var(--muted);
+    }
+    [data-theme="dark"] .q-tag.selected {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(74, 222, 128, 0.32);
+      color: #4ade80;
+    }
+    [data-theme="dark"] .q-tag.rejected {
+      background: rgba(248, 113, 113, 0.14);
+      border-color: rgba(248, 113, 113, 0.32);
+      color: #f87171;
+    }
+    [data-theme="dark"] .q-tag.pending {
+      background: rgba(245, 146, 29, 0.18);
+      border-color: rgba(251, 146, 60, 0.34);
+      color: #fbbf24;
     }
     .exp-row-actions {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+    }
+    .exp-read-btn {
+      border: none;
+      background: var(--orange);
+      color: #ffffff !important;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .exp-read-btn:hover {
+      background: var(--orange-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 5px 14px rgba(245, 146, 29, 0.28);
+    }
+    .exp-soon-pill {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
     }
     .exp-row-actions .btn-card-apply,
     .exp-row-actions .btn-card-ghost {
@@ -306,7 +363,7 @@
   </nav>
 
   <!-- EXP_DETAIL_DATA -->
-  <script src="/js/experiences.js?v=6"></script>
+  <script src="/js/experiences.js?v=8"></script>
   <script src="/js/footer.js?v=4"></script>
 </body>
 </html>

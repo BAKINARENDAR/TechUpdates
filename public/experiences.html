@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Company-Wise Interview Experiences | TechUpdates</title>
-  <meta name="description" content="Browse curated company-wise software engineering interview experiences gathered from GeeksforGeeks, LeetCode Discuss, Medium, and verified candidates." />
+  <meta name="description" content="Browse original company-wise software engineering interview experiences with round-by-round breakdowns, verdicts, and preparation guides on TechUpdates." />
   <link rel="canonical" href="https://techupdates.me/experiences" />
   <link rel="icon" type="image/png" href="/images/logo2.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -118,7 +118,7 @@
       transition: border-color 0.16s ease;
     }
     .hub-q-row:hover {
-      border-color: var(--dark);
+      border-color: var(--blue);
     }
     .hub-q-title {
       font-size: 0.95rem;
@@ -130,6 +130,7 @@
     }
     .hub-q-title:hover {
       text-decoration: underline;
+      color: var(--blue);
     }
     .hub-q-badges {
       display: flex;
@@ -146,21 +147,78 @@
       color: var(--text);
       border: 1px solid var(--border);
     }
-    .hub-q-tag.src,
     .hub-q-tag.selected {
-      color: var(--dark);
-      border-color: var(--muted);
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(34, 197, 94, 0.34);
+      color: #15803d;
     }
-    .hub-q-tag.rejected,
+    .hub-q-tag.rejected {
+      background: rgba(220, 38, 38, 0.12);
+      border-color: rgba(220, 38, 38, 0.32);
+      color: #dc2626;
+    }
     .hub-q-tag.pending {
+      background: rgba(245, 146, 29, 0.16);
+      border-color: rgba(245, 146, 29, 0.36);
+      color: #b45309;
+    }
+    .hub-q-tag.src {
       background: var(--bg-soft);
+      border-color: var(--border);
       color: var(--muted);
+    }
+    [data-theme="dark"] .hub-q-tag.selected {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(74, 222, 128, 0.32);
+      color: #4ade80;
+    }
+    [data-theme="dark"] .hub-q-tag.rejected {
+      background: rgba(248, 113, 113, 0.14);
+      border-color: rgba(248, 113, 113, 0.32);
+      color: #f87171;
+    }
+    [data-theme="dark"] .hub-q-tag.pending {
+      background: rgba(245, 146, 29, 0.18);
+      border-color: rgba(251, 146, 60, 0.34);
+      color: #fbbf24;
     }
     .exp-row-actions {
       display: flex;
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+    }
+    .exp-read-btn {
+      border: none;
+      background: var(--orange);
+      color: #ffffff !important;
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: background-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .exp-read-btn:hover {
+      background: var(--orange-hover);
+      transform: translateY(-1px);
+      box-shadow: 0 5px 14px rgba(245, 146, 29, 0.28);
+    }
+    .exp-soon-pill {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: var(--chip-bg);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
     }
     .exp-row-actions .btn-card-apply,
     .exp-row-actions .btn-card-ghost {
@@ -274,7 +332,7 @@
   <header class="feed-hero">
     <h1>Company-wise <span>interview experiences</span></h1>
     <p class="feed-hero-sub">
-      Curated real candidate interview stories gathered from GeeksforGeeks, LeetCode Discuss, Medium, and LinkedIn—organized by company.
+      Original round-by-round interview breakdowns, verdicts, and preparation guides organized by company on TechUpdates.
     </p>
   </header>
 
@@ -285,7 +343,7 @@
           <circle cx="11" cy="11" r="8"/>
           <line x1="21" y1="21" x2="16.65" y2="16.65"/>
         </svg>
-        <input type="text" id="expCompanySearch" placeholder="Search company (e.g., Juspay, Amazon, Google, TCS, Infosys)..." autocomplete="off" />
+        <input type="text" id="expCompanySearch" placeholder="Search company (e.g., Zscaler, Atlassian, Amazon, Google)..." autocomplete="off" />
       </div>
     </div>
     <div class="feed-meta-strip">
@@ -309,7 +367,7 @@
       <aside id="expDetailPane" class="job-detail-pane" aria-live="polite">
         <div class="job-detail-placeholder">
           <strong>Select a company on the left</strong>
-          <span>Click any company card to read curated interview experiences here.</span>
+          <span>Click any company card to read interview experiences here.</span>
         </div>
       </aside>
     </div>
@@ -357,7 +415,7 @@
   </nav>
 
   <!-- EXP_INITIAL_DATA -->
-  <script src="/js/experiences.js?v=6"></script>
+  <script src="/js/experiences.js?v=8"></script>
   <script src="/js/footer.js?v=4"></script>
 </body>
 </html>

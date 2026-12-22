@@ -18,8 +18,11 @@ const adminAgentRoutes = require('./routes/adminAgentRoutes');
 const OAQuestion = require('./models/OAQuestion');
 const InterviewExperience = require('./models/InterviewExperience');
 const { resolveCompanyFavicon } = require('./utils/companyLogo');
+const { renderArticleMarkdown } = require('./utils/codeHighlight');
+const { cleanBatch, normalizeSourceLabel } = require('./utils/experienceAnalyzer');
 const BLOG_POSTS = require('./data/blogPosts');
 const BlogPost = require('./models/BlogPost');
+
 const getAllBlogPosts = async () => {
   try {
     const docs = await BlogPost.find().sort({ order: 1, createdAt: -1 }).lean();
@@ -95,9 +98,50 @@ const toSimpleSlug = (str) =>
     .replace(/^-+|-+$/g, '')
     .slice(0, 120);
 
+const getPublicExpEntries = (exp) => {
+  const used = new Set();
+  return (exp?.links || [])
+    .filter((l) => l && l.status !== 'pending')
+    .map((l) => {
+      const content = String(l.content || '').trim();
+      const hasArticle = content.length > 0;
+      const base = toSimpleSlug(l.articleSlug || l.slug || l.title) || 'interview-experience';
+      let articleSlug = base;
+      let n = 2;
+      while (used.has(articleSlug)) {
+        articleSlug = `${base.slice(0, 114)}-${n}`;
+        n += 1;
+      }
+      used.add(articleSlug);
+      return {
+        _id: l._id,
+        title: stripCycleYears(l.title || 'Interview Experience'),
+        articleSlug,
+        slug: articleSlug,
+        summary: stripCycleYears(l.summary || ''),
+        content,
+        hasArticle,
+        hasContent: hasArticle,
+        role: String(l.role || 'SDE / Intern').trim(),
+        verdict: ['Selected', 'Rejected', 'Pending'].includes(l.verdict) ? l.verdict : 'Selected',
+        offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(l.offerType) ? l.offerType : 'Off-Campus',
+        batch: cleanBatch(l.batch),
+        source: normalizeSourceLabel(l.source, l.url),
+        seoTitle: stripCycleYears(l.seoTitle || ''),
+        seoDescription: String(l.seoDescription || '').trim(),
+        targetKeyword: String(l.targetKeyword || '').trim(),
+        faqs: Array.isArray(l.faqs)
+          ? l.faqs.filter((f) => f && String(f.question || '').trim() && String(f.answer || '').trim())
+          : []
+      };
+    });
+};
+
+const getPublishedExpArticles = (exp) =>
+  getPublicExpEntries(exp).filter((entry) => entry.hasArticle);
+
 const hasPublishedExpArticle = (exp) =>
-  Array.isArray(exp?.links) &&
-  exp.links.some((l) => l && l.status !== 'pending' && String(l.content || '').trim().length > 0);
+  getPublishedExpArticles(exp).length > 0;
 
 const DEFAULT_PREP_CATEGORIES = [
   { name: 'Company Wise DSA', slug: 'company-dsa', group: 'Sheets', order: 1 },
@@ -287,10 +331,13 @@ app.get(['/jobs', '/jobs.html'], (req, res) => {
 app.get(['/blog', '/blog.html'], async (req, res) => {
   try {
     const templatePath = path.join(__dirname, 'public', 'blog.html');
-    const rawHtml = await fs.promises.readFile(templatePath, 'utf8');
+    const [rawHtml, allBlogs] = await Promise.all([
+      fs.promises.readFile(templatePath, 'utf8'),
+      getAllBlogPosts()
+    ]);
     const html = rawHtml.replace(
       /<!-- SSR_BLOG_LIST_START -->[\s\S]*?<!-- SSR_BLOG_LIST_END -->/,
-      () => `<!-- SSR_BLOG_LIST_START -->${renderBlogCardsHtml(BLOG_POSTS)}<!-- SSR_BLOG_LIST_END -->`
+      () => `<!-- SSR_BLOG_LIST_START -->${renderBlogCardsHtml(allBlogs)}<!-- SSR_BLOG_LIST_END -->`
     );
     res.set('Cache-Control', 'no-cache');
     res.send(html);
@@ -304,7 +351,8 @@ app.get(['/blog', '/blog.html'], async (req, res) => {
 app.get('/blog/:slug', async (req, res) => {
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
-    const post = BLOG_POSTS.find((p) => p.slug === slug);
+    const allBlogs = await getAllBlogPosts();
+    const post = allBlogs.find((p) => p.slug === slug);
     const templatePath = path.join(__dirname, 'public', 'blog-post.html');
     let html = await fs.promises.readFile(templatePath, 'utf8');
 
@@ -343,25 +391,25 @@ app.get('/blog/:slug', async (req, res) => {
   <script type="application/ld+json">${JSON.stringify(schemaObj).replace(/</g, '\\u003c')}</script>
 </head>`;
 
-    const sectionsHtml = post.sections
+    const sectionsHtml = (post.sections || [])
       .map((sec) => {
         const paras = (sec.paragraphs || []).map((p) => `<p>${escapeHtml(p)}</p>`).join('');
         const list =
           Array.isArray(sec.bullets) && sec.bullets.length
             ? `<ul>${sec.bullets.map((b) => `<li>${escapeHtml(b)}</li>`).join('')}</ul>`
             : '';
-        const cta = sec.cta
+        const cta = sec.cta && sec.cta.label && sec.cta.href
           ? `<p style="margin-top:12px;"><a href="${escapeHtml(sec.cta.href)}" class="inline-arrow-link"><span>${escapeHtml(sec.cta.label)}</span>${BLOG_ARROW_RIGHT}</a></p>`
           : '';
         return `<section class="tu-doc-section" id="${escapeHtml(sec.id)}"><h2>${escapeHtml(sec.heading)}</h2>${paras}${list}${cta}</section>`;
       })
       .join('');
 
-    const tocHtml = post.sections
+    const tocHtml = (post.sections || [])
       .map((sec) => `<a href="#${escapeHtml(sec.id)}">${escapeHtml(sec.heading)}</a>`)
       .join('');
 
-    const morePosts = BLOG_POSTS.filter((p) => p.slug !== post.slug);
+    const morePosts = allBlogs.filter((p) => p.slug !== post.slug);
     const moreHtml = morePosts.length
       ? `<div style="margin-top:34px;padding-top:24px;border-top:1px solid var(--border);">
           <div class="tu-section-label">More articles</div>
@@ -429,6 +477,9 @@ app.use(express.static(path.join(__dirname, 'public'), {
         'admin-categories.html',
         'admin-prep.html',
         'admin-experiences.html',
+        'admin-jobs.html',
+        'admin-oa.html',
+        'admin-blog.html',
         'signin.html',
         'blog-post.html'
       ].includes(baseName)
@@ -436,7 +487,10 @@ app.use(express.static(path.join(__dirname, 'public'), {
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     } else if (!INDEX_OA_HUB && ['oa.html', 'oa-detail.html'].includes(baseName)) {
       res.setHeader('X-Robots-Tag', 'noindex, follow');
-    } else if (!INDEX_EXPERIENCES && ['experiences.html', 'experiences-detail.html'].includes(baseName)) {
+    } else if (
+      !INDEX_EXPERIENCES &&
+      ['experiences.html', 'experiences-detail.html', 'experience-article.html'].includes(baseName)
+    ) {
       res.setHeader('X-Robots-Tag', 'noindex, follow');
     } else if (!INDEX_JOB_PAGES && baseName === 'job.html') {
       res.setHeader('X-Robots-Tag', 'noindex, follow');
@@ -941,7 +995,13 @@ app.get('/llms.txt', async (req, res) => {
       getPrepCategories(),
       PrepItem.find({}, 'title slug category').sort({ order: 1, createdAt: -1 }).limit(120).lean(),
       OAQuestion.find({}, 'title slug company').sort({ company: 1 }).limit(100).lean(),
-      InterviewExperience.find({}, 'title slug company links.status links.content').sort({ company: 1 }).limit(100).lean()
+      InterviewExperience.find(
+        {},
+        'title slug company links.title links.articleSlug links.status links.content'
+      )
+        .sort({ company: 1 })
+        .limit(100)
+        .lean()
     ]);
 
     const catLines = cats.map(
@@ -949,9 +1009,16 @@ app.get('/llms.txt', async (req, res) => {
     );
     const itemLines = items.map((i) => `- [${stripCycleYears(i.title)}](${BASE_URL}/prep/${i.slug})`);
     const oaLines = oaItems.map((o) => `- [${stripCycleYears(o.title)}](${BASE_URL}/oa/${o.slug})`);
-    const expLines = expItems
-      .filter((e) => hasPublishedExpArticle(e))
-      .map((e) => `- [${stripCycleYears(e.title)}](${BASE_URL}/experiences/${e.slug})`);
+
+    const expLines = [];
+    for (const e of expItems) {
+      const arts = getPublishedExpArticles(e);
+      if (!arts.length) continue;
+      expLines.push(`- [${stripCycleYears(e.title)}](${BASE_URL}/experiences/${e.slug})`);
+      for (const a of arts) {
+        expLines.push(`  - [${a.title}](${BASE_URL}/experiences/${e.slug}/${a.articleSlug})`);
+      }
+    }
 
     const body = [
       '# TechUpdates',
@@ -1005,7 +1072,8 @@ app.get('/sitemap.xml', async (req, res) => {
       staticPages.push('/oa');
     }
 
-    const [jobs, prepItems, prepCategories, oaItems, expItems] = await Promise.all([
+    const [allBlogs, jobs, prepItems, prepCategories, oaItems, expItems] = await Promise.all([
+      getAllBlogPosts(),
       INDEX_JOB_PAGES
         ? Job.find({}, '_id title company updatedAt createdAt').sort({ _id: -1 }).limit(35000).lean()
         : Promise.resolve([]),
@@ -1015,7 +1083,13 @@ app.get('/sitemap.xml', async (req, res) => {
         ? OAQuestion.find({}, 'slug updatedAt createdAt').sort({ company: 1 }).limit(3000).lean()
         : Promise.resolve([]),
       INDEX_EXPERIENCES
-        ? InterviewExperience.find({}, 'slug links.status links.content updatedAt createdAt').sort({ company: 1 }).limit(3000).lean()
+        ? InterviewExperience.find(
+            {},
+            'slug links.title links.articleSlug links.status links.content updatedAt createdAt'
+          )
+            .sort({ company: 1 })
+            .limit(3000)
+            .lean()
         : Promise.resolve([])
     ]);
 
@@ -1035,7 +1109,7 @@ app.get('/sitemap.xml', async (req, res) => {
 
     const staticUrls = staticPages.map((page) => formatUrlEntry(`${BASE_URL}${page}`, null));
 
-    const blogUrls = BLOG_POSTS.map((post) =>
+    const blogUrls = allBlogs.map((post) =>
       formatUrlEntry(`${BASE_URL}/blog/${post.slug}`, post.updatedAt || post.publishedAt)
     );
 
@@ -1053,9 +1127,14 @@ app.get('/sitemap.xml', async (req, res) => {
       formatUrlEntry(`${BASE_URL}/oa/${oa.slug}`, oa.updatedAt || oa.createdAt)
     );
 
-    const expUrls = publishedExpHubs.map((exp) =>
-      formatUrlEntry(`${BASE_URL}/experiences/${exp.slug}`, exp.updatedAt || exp.createdAt)
-    );
+    const expUrls = [];
+    for (const exp of publishedExpHubs) {
+      const rawDate = exp.updatedAt || exp.createdAt;
+      expUrls.push(formatUrlEntry(`${BASE_URL}/experiences/${exp.slug}`, rawDate));
+      for (const art of getPublishedExpArticles(exp)) {
+        expUrls.push(formatUrlEntry(`${BASE_URL}/experiences/${exp.slug}/${art.articleSlug}`, rawDate));
+      }
+    }
 
     const jobUrls = jobs.map((job) => {
       const rawDate =
@@ -1407,7 +1486,7 @@ app.get('/oa/:slug', async (req, res) => {
   }
 });
 
-// Company-Wise Interview Experiences Hub (only published original articles; zero outbound source links)
+// Company-Wise Interview Experiences Hub (zero outbound source links; indexes once written articles exist)
 app.get('/experiences', async (req, res) => {
   try {
     const templatePath = path.join(__dirname, 'public', 'experiences.html');
@@ -1415,7 +1494,7 @@ app.get('/experiences', async (req, res) => {
       fs.promises.readFile(templatePath, 'utf8'),
       InterviewExperience.find(
         {},
-        'company slug title h1 summary logoUrl links._id links.title links.slug links.role links.verdict links.offerType links.batch links.summary links.content links.status views updatedAt'
+        'company slug title h1 summary logoUrl links views updatedAt'
       )
         .sort({ company: 1 })
         .limit(500)
@@ -1424,19 +1503,8 @@ app.get('/experiences', async (req, res) => {
 
     const formatted = items
       .map((e) => {
-        const pubArticles = (e.links || [])
-          .filter((l) => l.status !== 'pending' && String(l.content || '').trim().length > 0)
-          .map((l) => ({
-            _id: l._id,
-            title: l.title,
-            slug: l.slug || toSimpleSlug(l.title),
-            role: l.role || 'SDE / Intern',
-            verdict: l.verdict || 'Selected',
-            offerType: l.offerType || 'Off-Campus',
-            batch: l.batch || '',
-            summary: l.summary || '',
-            hasContent: true
-          }));
+        const pubEntries = getPublicExpEntries(e).map(({ content, faqs, ...rest }) => rest);
+        const articleCount = pubEntries.filter((x) => x.hasArticle).length;
         return {
           _id: e._id,
           company: e.company,
@@ -1446,11 +1514,14 @@ app.get('/experiences', async (req, res) => {
           summary: stripCycleYears(e.summary),
           logoUrl: e.logoUrl,
           views: e.views || 0,
-          experienceCount: pubArticles.length,
-          links: pubArticles
+          experienceCount: pubEntries.length,
+          articleCount,
+          links: pubEntries
         };
       })
       .filter((e) => e.experienceCount > 0);
+
+    const anyWrittenArticles = formatted.some((e) => e.articleCount > 0);
 
     const ssrLinks = formatted
       .map(
@@ -1464,7 +1535,7 @@ app.get('/experiences', async (req, res) => {
       .replace(/<!-- SSR_EXP_START -->[\s\S]*?<!-- SSR_EXP_END -->/, () => `<!-- SSR_EXP_START -->${ssrLinks}<!-- SSR_EXP_END -->`)
       .replace('<!-- EXP_INITIAL_DATA -->', () => initialScript);
 
-    const robotsValue = INDEX_EXPERIENCES && formatted.length > 0 ? 'index, follow' : 'noindex, follow';
+    const robotsValue = INDEX_EXPERIENCES && anyWrittenArticles ? 'index, follow' : 'noindex, follow';
     html = setRobotsMeta(html, robotsValue);
     res.set('X-Robots-Tag', robotsValue);
     res.set('Cache-Control', 'no-cache');
@@ -1476,7 +1547,267 @@ app.get('/experiences', async (req, res) => {
   }
 });
 
-// Company-Wise Interview Experiences Detail Page (full original articles + editable SEO; zero outbound links)
+// Dedicated SEO Article Page: /experiences/:companySlug/:articleSlug (matched 1:1 to job.html theme)
+app.get('/experiences/:companySlug/:articleSlug', async (req, res) => {
+  try {
+    const companySlug = String(req.params.companySlug || '').trim().toLowerCase();
+    const articleSlug = String(req.params.articleSlug || '').trim().toLowerCase();
+    const templatePath = path.join(__dirname, 'public', 'experience-article.html');
+    let rawHtml = await fs.promises.readFile(templatePath, 'utf8');
+
+    const item = await InterviewExperience.findOneAndUpdate(
+      { slug: companySlug },
+      { $inc: { views: 1 } },
+      { returnDocument: 'after' }
+    ).lean();
+
+    if (!item) {
+      rawHtml = setRobotsMeta(
+        rawHtml.replace('<!-- EXP_ARTICLE_DATA -->', () => '<script>window.__EXP_ARTICLE__ = null;</script>'),
+        'noindex'
+      );
+      return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(rawHtml);
+    }
+
+    const pubArticles = getPublishedExpArticles(item);
+    const article = pubArticles.find((a) => a.articleSlug === articleSlug);
+    if (!article) {
+      rawHtml = setRobotsMeta(
+        rawHtml.replace('<!-- EXP_ARTICLE_DATA -->', () => '<script>window.__EXP_ARTICLE__ = null;</script>'),
+        'noindex'
+      );
+      return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(rawHtml);
+    }
+
+    const canonicalUrl = `${BASE_URL}/experiences/${item.slug}/${article.articleSlug}`;
+    const pageTitle = stripCycleYears(article.seoTitle || `${article.title} | TechUpdates`);
+    const metaDesc = (
+      article.seoDescription ||
+      article.summary ||
+      `${item.company} ${article.role} (${article.offerType}) interview experience with round-by-round breakdown and preparation tips on TechUpdates.`
+    ).slice(0, 158);
+    const ogImage = item.ogImage || `${BASE_URL}/images/logo2.png`;
+    const related = pubArticles.filter((a) => a.articleSlug !== article.articleSlug).slice(0, 6);
+
+    const schemas = [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: article.title,
+        description: metaDesc,
+        url: canonicalUrl,
+        mainEntityOfPage: canonicalUrl,
+        datePublished: new Date(item.createdAt || Date.now()).toISOString(),
+        dateModified: new Date(item.updatedAt || item.createdAt || Date.now()).toISOString(),
+        author: { '@type': 'Organization', name: 'TechUpdates', url: BASE_URL },
+        publisher: {
+          '@type': 'Organization',
+          name: 'TechUpdates',
+          logo: { '@type': 'ImageObject', url: `${BASE_URL}/images/logo2.png` }
+        }
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_URL}/` },
+          { '@type': 'ListItem', position: 2, name: 'Experiences', item: `${BASE_URL}/experiences` },
+          { '@type': 'ListItem', position: 3, name: item.company, item: `${BASE_URL}/experiences/${item.slug}` },
+          { '@type': 'ListItem', position: 4, name: article.title, item: canonicalUrl }
+        ]
+      }
+    ];
+
+    if (article.faqs.length) {
+      schemas.push({
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: article.faqs.map((f) => ({
+          '@type': 'Question',
+          name: f.question,
+          acceptedAnswer: { '@type': 'Answer', text: f.answer }
+        }))
+      });
+    }
+
+    const seoTags = `
+  <meta name="description" content="${escapeHtml(metaDesc)}" />
+  ${article.targetKeyword ? `<meta name="keywords" content="${escapeHtml(article.targetKeyword)}" />` : ''}
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="TechUpdates" />
+  <meta property="og:title" content="${escapeHtml(pageTitle)}" />
+  <meta property="og:description" content="${escapeHtml(metaDesc)}" />
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
+  <meta property="og:image" content="${escapeHtml(ogImage)}" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="${escapeHtml(pageTitle)}" />
+  <meta name="twitter:description" content="${escapeHtml(metaDesc)}" />
+  ${schemas.map((s) => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`).join('\n  ')}
+</head>`;
+
+    const initialChar = escapeHtml((item.company || 'E').charAt(0).toUpperCase());
+    const logoMarkup = item.logoUrl
+      ? `<img src="${escapeHtml(item.logoUrl)}" alt="${escapeHtml(item.company)}" onerror="this.parentElement.innerHTML='<span class=\\'jd-logo-fallback\\'>${initialChar}</span>'" />`
+      : `<span class="jd-logo-fallback">${initialChar}</span>`;
+
+    const verdictClass = escapeHtml(article.verdict.toLowerCase());
+    const metaParts = [article.role, article.offerType];
+    if (article.batch) metaParts.push(article.batch);
+    if (article.source) metaParts.push(`Source: ${article.source}`);
+
+    const faqHtml = article.faqs.length
+      ? `<section class="exp-faq-box">
+          <h2>Frequently Asked Questions</h2>
+          ${article.faqs
+            .map(
+              (f) =>
+                `<div class="exp-faq-item"><div class="exp-faq-q">${escapeHtml(f.question)}</div><div class="exp-faq-a">${escapeHtml(f.answer)}</div></div>`
+            )
+            .join('')}
+        </section>`
+      : '';
+
+    const relatedHtml = `<div class="jd-related">
+      <h2>More ${escapeHtml(item.company)} Experiences &amp; Prep Guides</h2>
+      <ul>
+        ${related
+          .map(
+            (r) =>
+              `<li><a href="/experiences/${escapeHtml(item.slug)}/${escapeHtml(r.articleSlug)}">${escapeHtml(r.title)} (${escapeHtml(r.verdict)})</a></li>`
+          )
+          .join('')}
+        <li><a href="/experiences/${escapeHtml(item.slug)}">All ${escapeHtml(item.company)} Interview Experiences</a></li>
+        <li><a href="/prep?category=company-dsa">Company-Wise DSA &amp; Interview Prep Hub</a></li>
+        <li><a href="/oa">Company-Wise Online Assessment (OA) Questions</a></li>
+        <li><a href="/">Latest Verified Engineering Jobs &amp; Internships</a></li>
+      </ul>
+    </div>`;
+
+    const articleMarkup = `<div id="expArticleContainer" class="detail-card">
+      <div class="jd-topbar">
+        <a href="/experiences/${escapeHtml(item.slug)}" class="jd-back-link">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          <span>All ${escapeHtml(item.company)} experiences</span>
+        </a>
+        <div class="jd-top-actions">
+          <button type="button" class="jd-icon-btn" id="expShareBtn" title="Copy article link" aria-label="Copy article link">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="jd-content-inner">
+        <div class="jd-head">
+          <div class="jd-identity">
+            <div class="jd-logo">${logoMarkup}</div>
+            <div>
+              <a href="/experiences/${escapeHtml(item.slug)}" class="jd-company" style="text-decoration:none;">${escapeHtml(item.company)}</a>
+              <h1 class="jd-title">${escapeHtml(article.title)}</h1>
+            </div>
+          </div>
+
+          <div class="jd-desktop-cta">
+            <a href="/experiences/${escapeHtml(item.slug)}" class="jd-btn-ghost">All ${escapeHtml(item.company)}</a>
+            <a href="/prep?category=company-dsa" class="jd-btn-apply">
+              <span>Practice DSA</span>${BLOG_ARROW_RIGHT}
+            </a>
+          </div>
+        </div>
+
+        <div class="exp-art-badges">
+          <span class="exp-badge ${verdictClass}">${escapeHtml(article.verdict)}</span>
+          <span class="exp-badge">${escapeHtml(article.role)}</span>
+          <span class="exp-badge">${escapeHtml(article.offerType)}</span>
+          ${article.batch ? `<span class="exp-badge">${escapeHtml(article.batch)}</span>` : ''}
+          ${article.source ? `<span class="exp-badge src">Source: ${escapeHtml(article.source)}</span>` : ''}
+        </div>
+
+        <div class="jd-meta-line">
+          ${metaParts.map((m) => `<span>${escapeHtml(m)}</span>`).join('<span>&middot;</span>')}
+        </div>
+
+        <div class="jd-prep-banner">
+          <div>
+            <strong>Preparing for ${escapeHtml(item.company)}?</strong>
+            <span>Practice company-wise DSA sheets &amp; Online Assessment questions.</span>
+          </div>
+          <div class="jd-prep-links">
+            <a href="/prep"><span>DSA Hub</span>${BLOG_ARROW_RIGHT}</a>
+            <a href="/oa"><span>OA</span>${BLOG_ARROW_RIGHT}</a>
+          </div>
+        </div>
+
+        ${article.summary ? `<div class="exp-art-summary">${escapeHtml(article.summary)}</div>` : ''}
+
+        <div class="jd-body exp-art-body">
+          ${renderArticleMarkdown(article.content, { allowExternalLinks: false })}
+        </div>
+
+        ${faqHtml}
+
+        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="jd-whatsapp-row">
+          <div class="jd-whatsapp-left">
+            <span class="jd-whatsapp-icon"><img src="/images/whatsapp.png" alt="WhatsApp" /></span>
+            <div>
+              <strong>WhatsApp Job Alerts</strong>
+              <span class="jd-wa-sub">Daily verified tech internships &amp; off-campus drives</span>
+            </div>
+          </div>
+          <span class="jd-whatsapp-cta"><span>Join Channel</span>${BLOG_ARROW_RIGHT}</span>
+        </a>
+
+        ${relatedHtml}
+      </div>
+
+      <div class="jd-mobile-sticky-bar">
+        <a href="/experiences/${escapeHtml(item.slug)}" class="jd-btn-ghost">All ${escapeHtml(item.company)}</a>
+        <a href="/prep?category=company-dsa" class="jd-btn-apply">
+          <span>Practice DSA</span>${BLOG_ARROW_RIGHT}
+        </a>
+      </div>
+    </div>`;
+
+    const payload = {
+      hub: {
+        _id: item._id,
+        company: item.company,
+        slug: item.slug,
+        title: stripCycleYears(item.title),
+        logoUrl: item.logoUrl || ''
+      },
+      article: {
+        title: article.title,
+        articleSlug: article.articleSlug,
+        role: article.role,
+        verdict: article.verdict,
+        offerType: article.offerType,
+        batch: article.batch,
+        source: article.source
+      }
+    };
+
+    let html = rawHtml
+      .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`)
+      .replace('</head>', () => seoTags)
+      .replace(
+        /<!-- SSR_EXP_ARTICLE_START -->[\s\S]*?<!-- SSR_EXP_ARTICLE_END -->/,
+        () => `<!-- SSR_EXP_ARTICLE_START -->${articleMarkup}<!-- SSR_EXP_ARTICLE_END -->`
+      )
+      .replace('<!-- EXP_ARTICLE_DATA -->', () => `<script>window.__EXP_ARTICLE__ = ${safeInlineJson(payload)};</script>`);
+
+    const robotsValue = INDEX_EXPERIENCES ? 'index, follow' : 'noindex, follow';
+    html = setRobotsMeta(html, robotsValue);
+    res.set('X-Robots-Tag', robotsValue);
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
+  } catch (err) {
+    console.error('GET /experiences/:companySlug/:articleSlug error:', err);
+    res.status(500).set('Cache-Control', 'no-cache').sendFile(path.join(__dirname, 'public', 'experience-article.html'));
+  }
+});
+
+// Company-Wise Interview Experiences Detail Page (zero outbound links; indexes when articles exist)
 app.get('/experiences/:slug', async (req, res) => {
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
@@ -1494,19 +1825,8 @@ app.get('/experiences/:slug', async (req, res) => {
       return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(notFoundHtml);
     }
 
-    const publishedArticles = (item.links || [])
-      .filter((l) => l.status !== 'pending' && String(l.content || '').trim().length > 0)
-      .map((l) => ({
-        _id: l._id,
-        title: l.title,
-        slug: l.slug || toSimpleSlug(l.title),
-        role: l.role || 'SDE / Intern',
-        verdict: l.verdict || 'Selected',
-        offerType: l.offerType || 'Off-Campus',
-        batch: l.batch || '',
-        summary: l.summary || '',
-        content: String(l.content || '')
-      }));
+    const publicEntries = getPublicExpEntries(item).map(({ content, faqs, ...rest }) => rest);
+    const publishedArticleCount = publicEntries.filter((e) => e.hasArticle).length;
 
     const cleanTitle = stripCycleYears(item.h1 || item.title);
     const cleanSummary = stripCycleYears(item.summary || '');
@@ -1550,16 +1870,17 @@ app.get('/experiences/:slug', async (req, res) => {
   <script type="application/ld+json">${JSON.stringify(schemaObj).replace(/</g, '\\u003c')}</script>
 </head>`;
 
-    const ssrArticles = publishedArticles.length
-      ? publishedArticles
-          .map(
-            (l) =>
-              `<section><h2>${escapeHtml(l.title)}</h2><p>${escapeHtml(l.role)} · ${escapeHtml(l.offerType)} · ${escapeHtml(l.verdict)}${l.batch ? ` · ${escapeHtml(l.batch)}` : ''}</p>${l.summary ? `<p>${escapeHtml(l.summary)}</p>` : ''}<div>${escapeHtml(l.content.slice(0, 2000)).replace(/\n/g, '<br>')}</div></section>`
+    const ssrEntries = publicEntries.length
+      ? `<ul>${publicEntries
+          .map((l) =>
+            l.hasArticle
+              ? `<li><a href="/experiences/${escapeHtml(item.slug)}/${escapeHtml(l.articleSlug)}">${escapeHtml(l.title)}</a> (${escapeHtml(l.verdict)} &middot; ${escapeHtml(l.role)} &middot; ${escapeHtml(l.offerType)}${l.batch ? ` &middot; ${escapeHtml(l.batch)}` : ''}${l.source ? ` &middot; ${escapeHtml(l.source)}` : ''})</li>`
+              : `<li>${escapeHtml(l.title)} (${escapeHtml(l.verdict)} &middot; ${escapeHtml(l.role)} &middot; ${escapeHtml(l.offerType)})</li>`
           )
-          .join('')
+          .join('')}</ul>`
       : '<p>Full interview write-ups for this company are being prepared.</p>';
 
-    const ssrBody = `<article><h1>${escapeHtml(cleanTitle)}</h1><p>${escapeHtml(cleanSummary)}</p>${ssrArticles}</article>`;
+    const ssrBody = `<article><h1>${escapeHtml(cleanTitle)}</h1><p>${escapeHtml(cleanSummary)}</p>${ssrEntries}</article>`;
     const hydrated = {
       _id: item._id,
       company: item.company,
@@ -1569,8 +1890,9 @@ app.get('/experiences/:slug', async (req, res) => {
       summary: cleanSummary,
       logoUrl: item.logoUrl || '',
       views: item.views || 0,
-      experienceCount: publishedArticles.length,
-      links: publishedArticles
+      experienceCount: publicEntries.length,
+      articleCount: publishedArticleCount,
+      links: publicEntries
     };
 
     let html = rawHtml
@@ -1579,7 +1901,7 @@ app.get('/experiences/:slug', async (req, res) => {
       .replace(/<!-- SSR_EXP_DETAIL_START -->[\s\S]*?<!-- SSR_EXP_DETAIL_END -->/, () => `<!-- SSR_EXP_DETAIL_START -->${ssrBody}<!-- SSR_EXP_DETAIL_END -->`)
       .replace('<!-- EXP_DETAIL_DATA -->', () => `<script>window.__EXP_DETAIL__ = ${safeInlineJson(hydrated)};</script>`);
 
-    const robotsValue = INDEX_EXPERIENCES && publishedArticles.length > 0 ? 'index, follow' : 'noindex, follow';
+    const robotsValue = INDEX_EXPERIENCES && publishedArticleCount > 0 ? 'index, follow' : 'noindex, follow';
     html = setRobotsMeta(html, robotsValue);
     res.set('X-Robots-Tag', robotsValue);
     res.set('Cache-Control', 'no-cache');

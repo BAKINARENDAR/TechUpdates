@@ -6,11 +6,11 @@
   <title>Jobs Manager | TU Admin</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" href="/images/logo2.png" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)" />
+  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin />
+  <link href="[https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap](https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap)" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=13" />
-  <link rel="stylesheet" href="/css/admin.css?v=6" />
+  <link rel="stylesheet" href="/css/admin.css?v=7" />
   <script src="/js/theme.js?v=2"></script>
   <style>
     .jobs-meta-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
@@ -258,11 +258,20 @@
     </main>
   </div>
 
-  <script src="/js/admin-core.js?v=6"></script>
+  <script src="/js/admin-core.js?v=7"></script>
   <script src="/js/footer.js?v=4"></script>
   <script>
     (() => {
-      const { esc, safeHref, apiFetch, toast, openBotPopup, renderSidebar, bindLockForm } = window.TUAdmin;
+      const {
+        esc,
+        safeHref,
+        stripMarkdownToPlainText,
+        apiFetch,
+        toast,
+        openBotPopup,
+        renderSidebar,
+        bindLockForm
+      } = window.TUAdmin;
       renderSidebar('jobs');
 
       const createJobSlug = (job) => {
@@ -488,16 +497,23 @@
         const refUrl = document.getElementById('quickJobUrl').value.trim() || jobApplyLink.value.trim();
         openBotPopup({
           title: 'TU Bot — Extract Job Details',
-          subtitle: 'Reads a career link or pasted text and prepares clean listing copy',
-          mode: 'general',
+          subtitle: 'Extracts plain-text listing copy (no stars or emojis) with one-click Copy',
+          mode: 'extract_job',
           defaultUrl: refUrl,
-          defaultPrompt: 'Extract the clean Job Title, Company, Location, Eligibility, Responsibilities, and Skills from this job link. No promo lines or emojis.',
+          defaultRawText: jobContent.value.trim(),
+          defaultPrompt: 'Extract the clean Job Title, Company, Location, Eligibility, Responsibilities, and Skills in plain text. No stars (*), markdown hashes (#), promo lines, or emojis.',
           onApply: (resp) => {
-            if (!resp?.text) return false;
-            jobContent.value = resp.text.trim();
-            if (refUrl && !jobApplyLink.value.trim()) { jobApplyLink.value = refUrl; syncApplyBtn(); }
+            const cleanText = stripMarkdownToPlainText(resp?.text || '');
+            if (!cleanText) return false;
+            jobContent.value = cleanText;
+            const usedUrl = (document.getElementById('tuBotUrl')?.value || '').trim() || refUrl;
+            if (usedUrl && !jobApplyLink.value.trim()) {
+              jobApplyLink.value = usedUrl;
+              syncApplyBtn();
+            }
             setDirty(true);
-            toast('Extracted to description');
+            jobContent.focus();
+            toast('Extracted clean description');
             return true;
           }
         });
@@ -506,13 +522,17 @@
       document.getElementById('botHighlightsBtn').addEventListener('click', () => {
         openBotPopup({
           title: 'TU Bot — Job Highlights',
-          subtitle: 'Generates 3–4 short bullet points for the homepage job card',
-          mode: 'general',
-          context: `Company: ${jobCompany.value}\nTitle: ${jobTitle.value}\nLocation: ${jobLocation.value}\nDescription:\n${jobContent.value.slice(0, 2000)}`,
-          defaultPrompt: 'Write 3 short plain-text highlight lines (one per line, no bullet symbols, under 8 words each).',
+          subtitle: 'Generates 3–4 short plain-text bullet lines for the homepage job card',
+          mode: 'clean_job',
+          defaultRawText: jobContent.value.slice(0, 2000),
+          context: `Company: ${jobCompany.value}\nTitle: ${jobTitle.value}\nLocation: ${jobLocation.value}`,
+          defaultPrompt: 'Write 3 short plain-text highlight lines (one per line, no bullet symbols, no stars, under 8 words each).',
           onApply: (resp) => {
-            if (!resp?.text) return false;
-            jobHighlights.value = resp.text.replace(/^[-*•]\s*/gm, '').trim();
+            const cleanText = stripMarkdownToPlainText(resp?.text || '')
+              .replace(/^[-*•]\s*/gm, '')
+              .trim();
+            if (!cleanText) return false;
+            jobHighlights.value = cleanText;
             setDirty(true);
             toast('Highlights applied');
             return true;
@@ -521,17 +541,22 @@
       });
 
       document.getElementById('botContentBtn').addEventListener('click', () => {
+        const currentDesc = jobContent.value.trim();
         openBotPopup({
           title: 'TU Bot — Clean Description',
-          subtitle: 'Removes emojis, promo links & formats clearly',
-          mode: 'general',
-          context: jobContent.value,
-          defaultPrompt: 'Rewrite this job description cleanly with headings like About the Role, Responsibilities, Eligibility, and Skills. Remove WhatsApp/Telegram promos and emojis.',
+          subtitle: 'Removes all stars (* / **), markdown symbols, emojis & promo links',
+          mode: 'clean_job',
+          defaultRawText: currentDesc,
+          context: currentDesc,
+          defaultPrompt: 'Clean this job description into plain text with headings like About the Role, Responsibilities, Eligibility, and Skills Required. Remove all stars (* or **), markdown symbols, WhatsApp/Telegram promos, and emojis.',
           onApply: (resp) => {
-            if (!resp?.text) return false;
-            jobContent.value = resp.text.trim();
+            const cleanText = stripMarkdownToPlainText(resp?.text || '');
+            if (!cleanText) return false;
+            jobContent.value = cleanText;
+            jobContent.dispatchEvent(new Event('input', { bubbles: true }));
             setDirty(true);
-            toast('Description cleaned');
+            jobContent.focus();
+            toast('Description cleaned (stars removed)');
             return true;
           }
         });

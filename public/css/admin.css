@@ -715,7 +715,7 @@
   border-top: 1px solid var(--border);
 }
 
-/* ---- STEP 3: TOOLBOX, PROBLEM CARDS & MARKDOWN PREVIEW ---- */
+/* ---- TOOLBOX, PROBLEM CARDS & MARKDOWN PREVIEW ---- */
 
 .adm-toolbox {
   padding: 13px 14px;
@@ -1069,8 +1069,8 @@
 
 .tu-bot-modal {
   width: 100%;
-  max-width: 680px;
-  max-height: 90vh;
+  max-width: 720px;
+  max-height: 92vh;
   background: var(--surface-glass-strong);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
@@ -1111,18 +1111,96 @@
 .tu-bot-modal-body { padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
 .tu-bot-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 
+/* ---- SIGN-IN / SIGN-UP STYLE SLIDING SWITCHER (TEXT ONLY | CODE) ---- */
+
+.tu-bot-switch-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tu-bot-switch-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.tu-seg-track {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--pill-track);
+  border: 1px solid var(--border);
+  gap: 2px;
+}
+
+.tu-seg-slider {
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  height: calc(100% - 8px);
+  border-radius: 999px;
+  background: var(--pill-thumb);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+  transition: transform 0.26s var(--adm-ease), width 0.26s var(--adm-ease);
+  z-index: 0;
+  pointer-events: none;
+}
+
+.tu-seg-btn {
+  position: relative;
+  z-index: 1;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 999px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: color 0.18s ease;
+}
+
+.tu-seg-btn.active {
+  color: var(--dark);
+  font-weight: 700;
+}
+
+.tu-seg-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--orange);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
 .tu-bot-code-input {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.82rem;
-  background-color: #0f172a;
-  color: #f1f5f9;
+  background-color: #1e1e1e;
+  color: #d4d4d4;
   border-color: #334155;
-  min-height: 112px;
+  min-height: 132px;
 }
 
 .tu-bot-code-input:focus {
-  background-color: #0f172a;
-  color: #f1f5f9;
+  background-color: #1e1e1e;
+  color: #d4d4d4;
   border-color: var(--blue);
   box-shadow: 0 0 0 3px var(--adm-blue-ring);
 }
@@ -1148,6 +1226,67 @@
 .tu-bot-result h4:first-child { margin-top: 0; }
 .tu-bot-result ul { margin: 6px 0 10px 20px; }
 
+.tu-bot-result-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tu-bot-result-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--dark);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.tu-bot-result-label img {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
+.tu-copy-output-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--dark);
+  font-family: inherit;
+  font-size: 0.77rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.tu-copy-output-btn:hover {
+  border-color: var(--orange);
+  color: var(--orange);
+  background: var(--chip-bg);
+}
+
+.tu-bot-plain-out {
+  margin: 0;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: inherit;
+  font-size: 0.89rem;
+  line-height: 1.62;
+  color: var(--text);
+}
+
 .tu-bot-modal-foot {
   padding: 12px 18px;
   border-top: 1px solid var(--border);
@@ -1159,13 +1298,13 @@
   background: var(--bg-soft);
 }
 
-/* ---- DARK CODE BLOCK WITH TOP-RIGHT COPY BUTTON ---- */
+/* ---- VS CODE DARK+ CODE BLOCK WITH TOP-RIGHT COPY BUTTON ---- */
 
 .tu-code-block {
   margin: 10px 0 14px;
   border-radius: 12px;
-  background: #0f172a;
-  border: 1px solid #1e293b;
+  background: #1e1e1e;
+  border: 1px solid #30363d;
   overflow: hidden;
 }
 
@@ -1174,9 +1313,9 @@
   align-items: center;
   justify-content: space-between;
   padding: 7px 12px;
-  background: #111827;
-  border-bottom: 1px solid #1e293b;
-  color: #cbd5e1;
+  background: #252526;
+  border-bottom: 1px solid #30363d;
+  color: #cccccc;
   font-size: 0.72rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -1184,9 +1323,9 @@
 }
 
 .tu-copy-btn {
-  border: 1px solid #334155;
-  background: #1e293b;
-  color: #f8fafc;
+  border: 1px solid #3e3e42;
+  background: #2d2d30;
+  color: #f3f4f6;
   font-family: inherit;
   font-size: 0.72rem;
   font-weight: 600;
@@ -1196,17 +1335,26 @@
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.tu-copy-btn:hover { background: #334155; border-color: #64748b; }
+.tu-copy-btn:hover { background: #3e3e42; border-color: #6b7280; }
 
 .tu-code-block pre {
   margin: 0;
   padding: 12px 14px;
   overflow-x: auto;
-  color: #f1f5f9;
+  color: #d4d4d4;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.82rem;
-  line-height: 1.55;
+  line-height: 1.56;
 }
+
+.tu-code-block .tok-kw { color: #569cd6; }
+.tu-code-block .tok-ctrl { color: #c586c0; }
+.tu-code-block .tok-type { color: #4ec9b0; }
+.tu-code-block .tok-fn { color: #dcdcaa; }
+.tu-code-block .tok-string { color: #ce9178; }
+.tu-code-block .tok-num { color: #b5cea8; }
+.tu-code-block .tok-comment { color: #6a9955; font-style: italic; }
+.tu-code-block .tok-pre { color: #c586c0; }
 
 /* ---- TOAST & MOBILE BACKDROP ---- */
 
@@ -1254,7 +1402,8 @@
   .adm-btn-ghost,
   .adm-btn-danger,
   .adm-mini-btn,
-  .tu-bot-btn { transition: none !important; }
+  .tu-bot-btn,
+  .tu-seg-slider { transition: none !important; }
 }
 
 @media (max-width: 1060px) {
@@ -1291,6 +1440,7 @@
   .adm-prob-meta-row { grid-template-columns: 1fr; }
   .adm-prob-toolbar .adm-select-pill { width: 100%; }
 }
+
 /* ---- STEP 4: INTERVIEW EXPERIENCES EDITOR ---- */
 
 .adm-exp-meta-grid {
@@ -1303,7 +1453,7 @@
 
 .adm-exp-src-row {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
+  grid-template-columns: 156px minmax(0, 1fr);
   gap: 8px;
   margin-top: 8px;
   min-width: 0;
