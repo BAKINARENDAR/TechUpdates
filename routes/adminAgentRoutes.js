@@ -315,7 +315,7 @@ const fetchWithTimeout = async (url, options = {}, timeoutMs = PROVIDER_TIMEOUT_
 
 const callProvider = async (target, systemText, history, turnStartIndex) => {
   if (target.provider === 'gemini') {
-    const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(target.model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(target.model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
     const resp = await fetchWithTimeout(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -344,13 +344,13 @@ const callProvider = async (target, systemText, history, turnStartIndex) => {
 
   const isOpenRouter = target.provider === 'openrouter';
   const endpoint = isOpenRouter
-    ? '[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)'
-    : '[https://api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)';
+    ? 'https://openrouter.ai/api/v1/chat/completions'
+    : 'https://api.groq.com/openai/v1/chat/completions';
   const apiKey = isOpenRouter ? OPENROUTER_API_KEY : GROQ_API_KEY;
   const headers = {
     Authorization: `Bearer ${apiKey}`,
     'Content-Type': 'application/json',
-    ...(isOpenRouter ? { 'HTTP-Referer': '[https://techupdates.me](https://techupdates.me)', 'X-Title': 'TechUpdates Admin Bot' } : {})
+    ...(isOpenRouter ? { 'HTTP-Referer': 'https://techupdates.me', 'X-Title': 'TechUpdates Admin Bot' } : {})
   };
   const resp = await fetchWithTimeout(endpoint, {
     method: 'POST',
@@ -395,7 +395,7 @@ const callProvider = async (target, systemText, history, turnStartIndex) => {
 
 const callAssistProvider = async (target, systemText, userText) => {
   if (target.provider === 'gemini') {
-    const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(target.model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(target.model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
     const resp = await fetchWithTimeout(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -417,13 +417,13 @@ const callAssistProvider = async (target, systemText, userText) => {
 
   const isOpenRouter = target.provider === 'openrouter';
   const endpoint = isOpenRouter
-    ? '[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)'
-    : '[https://api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)';
+    ? 'https://openrouter.ai/api/v1/chat/completions'
+    : 'https://api.groq.com/openai/v1/chat/completions';
   const apiKey = isOpenRouter ? OPENROUTER_API_KEY : GROQ_API_KEY;
   const headers = {
     Authorization: `Bearer ${apiKey}`,
     'Content-Type': 'application/json',
-    ...(isOpenRouter ? { 'HTTP-Referer': '[https://techupdates.me](https://techupdates.me)', 'X-Title': 'TechUpdates Admin Bot' } : {})
+    ...(isOpenRouter ? { 'HTTP-Referer': 'https://techupdates.me', 'X-Title': 'TechUpdates Admin Bot' } : {})
   };
   const resp = await fetchWithTimeout(endpoint, {
     method: 'POST',
