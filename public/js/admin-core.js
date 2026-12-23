@@ -477,7 +477,12 @@
     el._timer = setTimeout(() => el.classList.remove('open'), 2400);
   };
 
-  // ---- MARKDOWN RENDERER WITH VS CODE DARK+ CODE BLOCKS ----
+  // ---- MARKDOWN RENDERER WITH TABLES & VS CODE DARK+ CODE BLOCKS ----
+
+  const isPipeTableLine = (line) => {
+    const t = String(line || '').trim();
+    return t.startsWith('|') && t.endsWith('|') && t.length > 2;
+  };
 
   const formatRichText = (md) => {
     const blocks = [];
@@ -516,22 +521,57 @@
     const out = [];
     let inUl = false;
     let inOl = false;
+    let tableRows = [];
+
     const closeLists = () => {
       if (inUl) { out.push('</ul>'); inUl = false; }
       if (inOl) { out.push('</ol>'); inOl = false; }
     };
 
+    const flushTable = () => {
+      if (!tableRows.length) return;
+      const parsed = tableRows.map((r) =>
+        r.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
+      );
+      const nonDivider = parsed.filter((row) => !row.every((c) => /^:?-{2,}:?$/.test(c) || c === ''));
+      if (!nonDivider.length) { tableRows = []; return; }
+      const cols = Math.max(...nonDivider.map((r) => r.length));
+      const norm = nonDivider.map((r) => {
+        const copy = r.slice();
+        while (copy.length < cols) copy.push('');
+        return copy;
+      });
+      let html =
+        '<div style="width:100%; overflow-x:auto; margin:10px 0 14px; border:1px solid var(--border); border-radius:10px;">' +
+        '<table style="width:100%; border-collapse:collapse; font-size:0.84rem; text-align:left;"><thead><tr>' +
+        norm[0].map((c) => '<th style="padding:7px 10px; background:var(--bg-soft); border-bottom:1px solid var(--border); color:var(--dark); font-weight:700;">' + inline(c) + '</th>').join('') +
+        '</tr></thead>';
+      if (norm.length > 1) {
+        html += '<tbody>' + norm.slice(1).map((row) =>
+          '<tr>' + row.map((c) => '<td style="padding:7px 10px; border-bottom:1px solid var(--border);">' + inline(c) + '</td>').join('') + '</tr>'
+        ).join('') + '</tbody>';
+      }
+      html += '</table></div>';
+      out.push(html);
+      tableRows = [];
+    };
+
     for (const raw of lines) {
       const line = raw.trim();
-      if (!line) { closeLists(); continue; }
+      if (!line) { closeLists(); flushTable(); continue; }
+      if (isPipeTableLine(line)) { closeLists(); tableRows.push(line); continue; }
+      flushTable();
+
       if (/^__(?:TUCODE|TUIMG)_\d+__$/.test(line)) { closeLists(); out.push(line); }
+      else if (/^---+$/.test(line)) { closeLists(); out.push('<hr style="border:0; border-top:1px solid var(--border); margin:14px 0;" />'); }
       else if (/^#{1,2}\s+/.test(line)) { closeLists(); out.push('<h2>' + inline(line.replace(/^#{1,2}\s+/, '')) + '</h2>'); }
       else if (/^###\s+/.test(line)) { closeLists(); out.push('<h3>' + inline(line.slice(4)) + '</h3>'); }
       else if (/^####\s+/.test(line)) { closeLists(); out.push('<h4>' + inline(line.slice(5)) + '</h4>'); }
-      else if (/^[-*]\s+/.test(line)) {
+      else if (/^&gt;\s+/.test(line)) { closeLists(); out.push('<blockquote style="margin:8px 0 12px; padding:8px 12px; border-left:3px solid var(--blue); background:var(--bg-soft); border-radius:0 8px 8px 0;">' + inline(line.slice(5)) + '</blockquote>'); }
+      else if (/^[-*•]\s+/.test(line)) {
         if (inOl) { out.push('</ol>'); inOl = false; }
         if (!inUl) { out.push('<ul>'); inUl = true; }
-        out.push('<li>' + inline(line.replace(/^[-*]\s+/, '')) + '</li>');
+        out.push('<li>' + inline(line.replace(/^[-*•]\s+/, '')) + '</li>');
       } else if (/^\d+\.\s+/.test(line)) {
         if (inUl) { out.push('</ul>'); inUl = false; }
         if (!inOl) { out.push('<ol>'); inOl = true; }
@@ -542,6 +582,7 @@
       }
     }
     closeLists();
+    flushTable();
 
     return out
       .join('\n')
@@ -676,7 +717,7 @@
       '      <img src="/images/logo2.png" alt="TU Bot" />',
       '      <div>',
       '        <strong id="tuBotModalTitle">TU Bot Assistant</strong>',
-      '        <span id="tuBotModalSub">Extracts facts &amp; writes original SEO articles with zero outbound links</span>',
+      '        <span id="tuBotModalSub">Preserves every asked question &amp; adapts structure to your pasted report</span>',
       '      </div>',
       '    </div>',
       '    <button type="button" class="adm-btn-ghost adm-btn-sm" id="tuBotCloseBtn">Close</button>',
@@ -686,7 +727,7 @@
       '      <div>',
       '        <label class="adm-label" for="tuBotMode">Task Mode</label>',
       '        <select id="tuBotMode" class="adm-select">',
-      '          <option value="original_experience">Original Experience Article (SEO)</option>',
+      '          <option value="original_experience">Original Experience Article (Adaptive SEO)</option>',
       '          <option value="analyze_experience">Analyze Interview Tags</option>',
       '          <option value="extract_job">Extract Job Details (Plain Text)</option>',
       '          <option value="clean_job">Clean Job Description (No Stars)</option>',
@@ -721,7 +762,7 @@
       '        <span id="tuBotCaptureHint" class="adm-hint" style="margin:0;">Code in pasted text auto-moves to Code</span>',
       '      </div>',
       '      <div id="tuBotTextPanel">',
-      '        <textarea id="tuBotRawText" class="adm-textarea" style="min-height:132px;" placeholder="Paste copied interview report or job text here. Any code snippets are automatically captured into the Code tab..."></textarea>',
+      '        <textarea id="tuBotRawText" class="adm-textarea" style="min-height:132px;" placeholder="Paste the full interview experience or job text here. Every question asked is preserved and any code snippets auto-move into the Code tab..."></textarea>',
       '      </div>',
       '      <div id="tuBotCodePanel" style="display:none;">',
       '        <textarea id="tuBotCode" class="adm-textarea tu-bot-code-input" placeholder="Paste or review captured C++ / Java / Python / JS / SQL code here..."></textarea>',
@@ -730,7 +771,7 @@
       '    </div>',
       '    <div>',
       '      <label class="adm-label" for="tuBotPrompt">Instruction (optional tweaks)</label>',
-      '      <textarea id="tuBotPrompt" class="adm-textarea" style="min-height:58px;" placeholder="e.g. emphasize System Design round or keep concise"></textarea>',
+      '      <textarea id="tuBotPrompt" class="adm-textarea" style="min-height:58px;" placeholder="e.g. keep all 4 DSA questions with optimal approaches, or add a System Design breakdown"></textarea>',
       '    </div>',
       '    <div id="tuBotResult" class="tu-bot-result"></div>',
       '  </div>',
@@ -824,7 +865,7 @@
       }
 
       runBtn.disabled = true;
-      runBtn.textContent = mode === 'original_experience' ? 'Extracting & Writing...' : 'Running...';
+      runBtn.textContent = mode === 'original_experience' ? 'Extracting Questions & Writing...' : 'Running...';
       metaEl.textContent = '';
       applyBtn.style.display = 'none';
       copyFootBtn.style.display = 'none';
@@ -832,7 +873,7 @@
       resultEl.classList.add('has-content');
       resultEl.innerHTML = '<p style="color:var(--muted);">' +
         (mode === 'original_experience'
-          ? 'Step 1: Extracting objective facts... Step 2: Writing fresh SEO article...'
+          ? 'Step 1: Extracting every question &amp; fact... Step 2: Writing adaptive original SEO article...'
           : 'Analyzing...') + '</p>';
 
       try {
@@ -887,12 +928,14 @@
           const d = data.data;
           botModalState.lastCopyText = String(d.content || '').trim();
           const badgeCls = d.verdict === 'Selected' ? 'ok' : d.verdict === 'Rejected' ? 'bad' : 'warn';
+          const qCount = Number(d.questionsIncluded || data.extractedQuestionCount || 0);
           const metaPills = [
             d.verdict ? '<span class="adm-pill ' + badgeCls + '">' + esc(d.verdict) + '</span>' : '',
             d.role ? '<span class="adm-pill">' + esc(d.role) + '</span>' : '',
             d.offerType ? '<span class="adm-pill">' + esc(d.offerType) + '</span>' : '',
             d.batch ? '<span class="adm-pill">' + esc(d.batch) + '</span>' : '',
-            d.source ? '<span class="adm-pill">Source: ' + esc(d.source) + '</span>' : ''
+            d.source ? '<span class="adm-pill">Source: ' + esc(d.source) + '</span>' : '',
+            qCount > 0 ? '<span class="adm-pill ok">' + qCount + ' Questions Captured</span>' : ''
           ].filter(Boolean).join(' ');
           preview =
             '<div style="margin-bottom:10px; padding-bottom:10px; border-bottom:1px solid var(--border);">' +
@@ -938,7 +981,7 @@
 
   const openBotPopup = ({
     title = 'TU Bot Assistant',
-    subtitle = 'Extracts facts & writes original SEO articles with zero outbound links',
+    subtitle = 'Preserves every asked question & adapts structure to your pasted report',
     mode = 'general',
     defaultUrl = '',
     defaultRawText = '',

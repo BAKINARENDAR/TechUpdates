@@ -9,6 +9,7 @@ const { fetchWebpageText, detectSourceFromText } = require('../utils/experienceA
 const {
   ASSIST_PROMPTS,
   extractCodeSnippetsFromText,
+  countExtractedQuestions,
   normalizeGeneratedArticle,
   stripMarkdownToPlainText
 } = require('../utils/experienceGenerator');
@@ -49,7 +50,7 @@ const ADMIN_TOTP_SECRET = (process.env.ADMIN_TOTP_SECRET || '').replace(/[\s-]/g
 const TOKEN_SECRET = process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || 'tu-admin-agent-secret';
 const ADMIN_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 const MAX_AGENT_STEPS = 12;
-const PROVIDER_TIMEOUT_MS = 35000;
+const PROVIDER_TIMEOUT_MS = 45000;
 
 // ---------------- TOTP (GOOGLE AUTHENTICATOR) HELPERS ----------------
 
@@ -399,7 +400,7 @@ const callAssistProvider = async (target, systemText, userText) => {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemText }] },
         contents: [{ role: 'user', parts: [{ text: userText }] }],
-        generationConfig: { temperature: 0.25 }
+        generationConfig: { temperature: 0.3 }
       })
     });
     const data = await resp.json().catch(() => ({}));
@@ -431,7 +432,7 @@ const callAssistProvider = async (target, systemText, userText) => {
         { role: 'system', content: systemText },
         { role: 'user', content: userText }
       ],
-      temperature: 0.25
+      temperature: 0.3
     })
   });
   const data = await resp.json().catch(() => ({}));
@@ -590,7 +591,7 @@ router.post('/assist', verifyAdmin, async (req, res) => {
     if (url && /^https?:\/\//i.test(url)) {
       const isExpMode = mode === 'analyze_experience' || mode === 'original_experience';
       try {
-        const page = await fetchWebpageText(url, 11000, 10000, isExpMode);
+        const page = await fetchWebpageText(url, 14000, 10000, isExpMode);
         fetchedMeta = {
           url: page.url,
           ok: page.ok,
@@ -605,7 +606,7 @@ router.post('/assist', verifyAdmin, async (req, res) => {
             page.pageTitle ? `Page Title: ${page.pageTitle}` : '',
             page.h1 ? `H1: ${page.h1}` : '',
             page.metaDesc ? `Meta Description: ${page.metaDesc}` : '',
-            `Page Text:\n${page.text.slice(0, 8500)}`
+            `Page Text:\n${page.text.slice(0, 12000)}`
           ].filter(Boolean).join('\n');
         } else {
           fetchError = rawTextInput
@@ -619,7 +620,7 @@ router.post('/assist', verifyAdmin, async (req, res) => {
       }
     }
 
-    // Two-step Fact Extraction -> Original SEO Article pipeline
+    // Two-step Exhaustive Question & Fact Extraction -> Adaptive Original SEO Article
     if (mode === 'original_experience') {
       const fallbackRaw = (!rawTextInput && !fetchedBlock && instruction.length > 260) ? instruction : '';
       const sourceRaw = rawTextInput || fallbackRaw || fetchedBlock;
@@ -641,8 +642,8 @@ router.post('/assist', verifyAdmin, async (req, res) => {
         contextText ? `Known Context:\n${contextText.slice(0, 2000)}` : '',
         url ? `Reference URL (source detection only, DO NOT output): ${url}` : '',
         `Detected Source Hint: ${detectedSource}`,
-        cleanText ? `Pasted Report Text:\n${cleanText.slice(0, 12000)}` : '',
-        effectiveCode ? `Code snippets detected (count=${codeBlocks.length || 1}). Note which round used code.` : ''
+        cleanText ? `Pasted Report Text (extract EVERY single question, follow-up, constraint, and round detail):\n${cleanText.slice(0, 18000)}` : '',
+        effectiveCode ? `Code snippets present (count=${codeBlocks.length || 1}). Note which question/round each snippet maps to via codeSnippetRef.` : ''
       ].filter(Boolean).join('\n\n');
 
       const step1 = await runAssistWithFallback(chain, ASSIST_PROMPTS.extract_experience_facts.system, step1Input);
@@ -653,20 +654,26 @@ router.post('/assist', verifyAdmin, async (req, res) => {
         verdict: '',
         batch: '',
         source: detectedSource,
+        contentProfile: 'multi-round-loop',
+        recommendedSections: [],
         rounds: [],
+        unassignedQuestions: [],
         keyTakeaways: []
       };
       if (!facts.source || facts.source === 'TechUpdates') {
         facts.source = detectedSource;
       }
 
+      const extractedQuestionCount = countExtractedQuestions(facts);
       const adminTweaks = fallbackRaw ? '' : instruction;
-      // Step 2 receives ONLY the structured JSON fact sheet (never the raw copied prose)
+
+      // Step 2 writes freshly from the JSON fact sheet while keeping 100% of extracted questions
       const step2Input = [
-        `Extracted Facts (JSON):\n${JSON.stringify(facts, null, 2)}`,
+        `Extracted Facts & All Questions (JSON):\n${JSON.stringify(facts, null, 2)}`,
+        `Verification Requirement: ${extractedQuestionCount} distinct question(s) were extracted above. You MUST include and clearly explain ALL ${extractedQuestionCount} question(s) and their follow-ups in the article — do not skip or merge away any question. Choose the section headings organically based on this content rather than using a fixed boilerplate template.`,
         contextText ? `Admin Context:\n${contextText.slice(0, 1500)}` : '',
         adminTweaks ? `Admin Editorial Instructions:\n${adminTweaks}` : '',
-        effectiveCode ? `Code Snippets (write clean, comment-free equivalent blocks inside relevant rounds):\n${effectiveCode.slice(0, 12000)}` : ''
+        effectiveCode ? `Code Snippets (place clean, comment-free equivalent fenced code blocks inside the matching question section):\n${effectiveCode.slice(0, 12000)}` : ''
       ].filter(Boolean).join('\n\n');
 
       const step2 = await runAssistWithFallback(chain, ASSIST_PROMPTS.write_original_experience.system, step2Input);
@@ -682,6 +689,7 @@ router.post('/assist', verifyAdmin, async (req, res) => {
         text: normalized.content,
         data: normalized,
         extractedFacts: facts,
+        extractedQuestionCount,
         extractedCode: effectiveCode,
         fetchedMeta,
         fetchError,
@@ -696,7 +704,7 @@ router.post('/assist', verifyAdmin, async (req, res) => {
     if (instruction) userSections.push(`Admin Instruction:\n${instruction}`);
     if (contextText) userSections.push(`Current Field Context:\n${contextText.slice(0, 6000)}`);
     if (url) userSections.push(`Reference URL:\n${url}`);
-    if (rawTextInput) userSections.push(`Pasted Text Only Content:\n${rawTextInput.slice(0, 12000)}`);
+    if (rawTextInput) userSections.push(`Pasted Text Only Content:\n${rawTextInput.slice(0, 14000)}`);
     if (fetchedBlock) userSections.push(fetchedBlock);
     if (codeInput) userSections.push(`Code:\n\`\`\`\n${codeInput.slice(0, 12000)}\n\`\`\``);
 

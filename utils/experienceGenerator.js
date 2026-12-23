@@ -159,6 +159,21 @@ const extractCodeSnippetsFromText = (rawInput = '') => {
   return { cleanText, codeBlocks, combinedCode };
 };
 
+const countExtractedQuestions = (facts = {}) => {
+  if (!facts || typeof facts !== 'object') return 0;
+  let total = 0;
+  if (Array.isArray(facts.rounds)) {
+    for (const r of facts.rounds) {
+      if (Array.isArray(r?.questions)) total += r.questions.length;
+      else if (Array.isArray(r?.questionConcepts)) total += r.questionConcepts.length;
+    }
+  }
+  if (Array.isArray(facts.unassignedQuestions)) {
+    total += facts.unassignedQuestions.length;
+  }
+  return total;
+};
+
 const ASSIST_PROMPTS = {
   seo: {
     expectJson: true,
@@ -190,8 +205,8 @@ const ASSIST_PROMPTS = {
   extract_experience_facts: {
     expectJson: true,
     system: [
-      'You are a strict fact-extraction engine for techupdates.me.',
-      'Your job is to extract ONLY objective, factual details from the raw interview report so a separate writer can produce a completely original article without copying any wording.',
+      'You are an exhaustive, copyright-safe fact-extraction engine for techupdates.me.',
+      'Your job is to capture EVERY SINGLE factual detail and EVERY SINGLE interview question (with requirements, constraints, follow-ups, and approaches) from the pasted report without omitting ANY question and without copying verbatim sentences.',
       'Return ONLY valid JSON with these exact keys:',
       JSON.stringify({
         company: '',
@@ -200,41 +215,62 @@ const ASSIST_PROMPTS = {
         verdict: 'Selected | Rejected | Pending | empty string if unclear',
         batch: '4-digit year string ONLY if explicitly stated, else empty string',
         source: 'Plain name: LeetCode, GeeksforGeeks, Medium, LinkedIn, Reddit, TakeUforward, CodingNinjas, or TechUpdates',
-        roundCount: 0,
+        candidateContext: 'Brief factual background if mentioned (e.g. 2 YOE backend, final-year B.Tech, tier-2 college), else empty string',
+        contentProfile: 'Short label describing the report shape: multi-round-loop | oa-and-interviews | oa-only | system-design-heavy | coding-deep-dive | campus-drive | short-note',
+        recommendedSections: [
+          'List the most natural H2 headings tailored specifically to what is in THIS report (do NOT force generic unused headings)'
+        ],
         rounds: [
           {
-            name: 'e.g. Online Assessment / Technical Round 1 / Managerial / HR',
-            format: 'e.g. Online test / Live coding / System design / Behavioral',
+            name: 'Exact round name/stage from report, e.g. Online Assessment / Coding Round 1 / Machine Coding / HLD / Managerial / HR',
+            format: 'e.g. 90-min HackerRank test / 60-min live coding / System design / Behavioral',
             duration: 'only if stated, else empty',
             difficulty: 'Easy | Medium | Hard | Mixed',
-            topics: ['DSA topic or CS subject'],
-            questionConcepts: ['Short factual summary of each concept/problem, NO copied wording'],
-            hasCodeSnippet: false,
-            outcomeNote: 'short factual note if stated'
+            questions: [
+              {
+                category: 'DSA | System Design (HLD) | Low-Level Design (LLD) | SQL | Core CS | Project | Behavioral / HR | Aptitude / MCQ | Debugging',
+                title: 'Specific problem name or question topic',
+                problemDetails: 'Complete factual explanation of what the question asked, including constraints, edge cases, input/output rules, or design requirements — paraphrased cleanly, NEVER skipped',
+                followUps: ['Every follow-up question, optimization constraint, or scalability probe mentioned'],
+                approachOrAnswer: 'Solution approach, data structures, time/space complexity, design choices, or answer discussed (empty if not mentioned)',
+                codeSnippetRef: 'e.g. Code Snippet 1 if a code block belongs here, else empty'
+              }
+            ],
+            outcomeNote: 'short factual note about round result/feedback if stated'
           }
         ],
-        coreSubjectsAsked: [],
-        preparationTopics: [],
-        keyTakeaways: ['short factual preparation point'],
-        originalCodeNeeded: false
+        unassignedQuestions: [
+          {
+            category: 'DSA | Core CS | SQL | Project | Behavioral / HR | System Design',
+            title: 'Any question mentioned outside a numbered round',
+            problemDetails: 'Complete factual details of what was asked',
+            followUps: [],
+            approachOrAnswer: ''
+          }
+        ],
+        coreSubjectsAsked: ['Specific OS, DBMS, CN, OOPS, or language topics mentioned'],
+        projectDiscussionPoints: ['Specific architecture or resume/project questions mentioned'],
+        keyTakeaways: ['Concrete preparation or interview lessons mentioned'],
+        compensationOrTimelineNote: 'Only if explicitly mentioned (e.g. result took 1 week), else empty'
       }),
       'Strict rules:',
-      '1. DO NOT copy sentences, anecdotes, greetings, or narrative phrasing from the source.',
-      '2. Convert every question into a concise generic concept (e.g. "Merge overlapping intervals" instead of pasted problem text).',
-      '3. Leave batch as "" if not explicitly stated. Never guess 2026.',
-      '4. Do NOT include any URLs or author usernames/names.'
+      '1. ZERO QUESTION OMISSION: Every single coding problem, SQL query, LLD/HLD prompt, Core CS question, project question, MCQ topic, follow-up, and HR/behavioral question mentioned in the input MUST be extracted as its own item in rounds[].questions or unassignedQuestions. Never drop questions or merge multiple distinct questions into a vague phrase.',
+      '2. NO VERBATIM COPYING: Rewrite each question description and detail into clean, objective factual phrasing. Do not copy personal anecdotes, greetings, or exact narrative paragraphs.',
+      '3. Keep all technical specifics intact (e.g. constraints like O(1) space, k transactions, rate limiter requirements, specific SQL window function, exact named LeetCode/DSA problem titles if given).',
+      '4. Leave batch as "" if not explicitly stated. Never guess 2026.',
+      '5. Do NOT include any external URLs or author names/handles.'
     ].join('\n')
   },
   write_original_experience: {
     expectJson: true,
     system: [
-      'You are the senior technical editor for techupdates.me, writing original, helpful, AdSense-safe, search-optimized interview experience articles for engineering students in India.',
-      'You are given ONLY an extracted JSON fact sheet (plus optional code snippets & admin tweaks). Write a fresh, structured article completely from scratch in your own clear, direct editorial voice.',
+      'You are the senior technical editor for techupdates.me, writing original, deeply helpful, AdSense-safe, search-optimized interview experience articles for engineering students and developers in India.',
+      'You receive a structured JSON fact sheet (plus optional code snippets & admin tweaks). Write a fresh, natural, high-value article in your own editorial voice.',
       'Return ONLY valid JSON with these exact keys:',
       JSON.stringify({
-        title: 'Clear H1 targeting search intent, e.g. Company Role Interview Experience (On-Campus) — Rounds & Questions (include year ONLY if present in facts)',
+        title: 'Clear H1 targeting search intent (include year ONLY if present in facts)',
         articleSlug: 'lowercase-kebab-case-slug-max-85-chars',
-        role: 'Clean concise role label e.g. SDE Intern, SWE-1, Data Analyst',
+        role: 'Clean concise role label e.g. SDE Intern, SDE-2, Data Analyst',
         offerType: 'On-Campus | Off-Campus | Referral',
         verdict: 'Selected | Rejected | Pending',
         batch: '4-digit year ONLY if present in facts, else empty string ""',
@@ -243,19 +279,26 @@ const ASSIST_PROMPTS = {
         seoTitle: 'Under 60 chars, search-focused, no cycle ranges like 2026-27',
         seoDescription: 'Under 155 chars, factual & compelling for Google SERP',
         targetKeyword: 'e.g. atlassian sde 2 interview experience',
+        questionsIncluded: 0,
         faqs: [
           { question: 'Concise company-specific question?', answer: 'Concise factual answer under 260 chars.' }
         ],
-        content: 'Full structured Markdown article'
+        content: 'Full original Markdown article'
       }),
-      'Strict Markdown rules for "content":',
-      '- Use clean `##` headings: `## Overview`, `## Hiring Process Snapshot` (compact Markdown table of Round | Focus | Difficulty), `## Round-by-Round Breakdown` (use `### Round 1: ...` with concise bullets and paraphrased problem concepts), `## Topics & Concepts Tested`, and `## How to Prepare`.',
-      '- Add 1–3 useful internal Markdown links using ONLY TechUpdates relative paths when relevant: `[Company-Wise DSA Sheets](/prep)`, `[DSA Pattern-Wise Sheet](/prep?category=dsa-pattern-wise)`, `[Online Assessment (OA) Questions](/oa)`.',
-      '- NEVER include any external/outbound URL (`http://` or `https://`).',
-      '- If code snippets are provided, place a clean, equivalent, well-formatted, comment-free code block inside the relevant round using fenced syntax (```cpp, ```java, ```python, ```javascript, or ```sql) and briefly explain the approach + Time/Space complexity.',
-      '- Do NOT add personal first-person stories ("I walked in...") unless facts indicate a direct TechUpdates student submission; keep an authoritative third-person editorial breakdown.',
-      '- If source is external (not TechUpdates), end the article with a single italic line: `*Structured from a publicly shared candidate report on {source}.*`',
-      '- Provide 2 to 4 concise, useful company/process FAQs in the `faqs` array.'
+      'NON-NEGOTIABLE CONTENT & STRUCTURE RULES:',
+      '1. NEVER OMIT ANY QUESTION: Every single question and follow-up from facts.rounds[].questions and facts.unassignedQuestions MUST appear clearly in the article with its full requirements/constraints and the discussed approach/answer (if present). Do NOT hide questions inside generic summaries like "asked 2 DP questions". Give each coding/design question a clear subheading (e.g. `#### 1. Problem Name`) or crisp Q&A bullet so readers can actually study every question asked.',
+      '2. ADAPTIVE STRUCTURE (NO SINGLE RIGID TEMPLATE): Design the `##` section headings organically around `facts.contentProfile`, `facts.recommendedSections`, and what THIS specific experience actually emphasizes:',
+      '   - If it is a multi-round interview (2+ rounds), open with a brief context paragraph and (only when helpful) a compact process table, then give each stage its own tailored section matching its real focus (e.g. `## Online Assessment Questions`, `## Technical Round 1: Algorithms & Data Structures`, `## System Design Round: Designing X`, `## Hiring Manager & Behavioral Discussion`).',
+      '   - If it is an OA-only or question-bank report, skip multi-round fluff and focus directly on the test format and a thorough breakdown of every coding/MCQ problem.',
+      '   - If it is a System Design / LLD / Machine Coding heavy loop, give dedicated sections for requirements, architecture/schema decisions, and follow-up trade-offs.',
+      '   - If it is a short report with few details, keep the structure tight and honest — never pad with empty boilerplate sections or invented details.',
+      '   - Only add a `## Core CS & Project Questions` or `## Key Takeaways` section when the facts actually contain them.',
+      '3. COPYRIGHT & ADSENSE SAFETY: Write every explanation freshly in your own clear third-person editorial wording (no copied phrasing from the original post, no first-person "I went to..." narrative unless clearly a direct TechUpdates submission).',
+      '4. ZERO OUTBOUND LINKS: NEVER include any external `http://` or `https://` URL anywhere in the output. You may naturally include 1–3 relative TechUpdates internal links where relevant: `[Company-Wise DSA Sheets](/prep)`, `[DSA Pattern-Wise Sheet](/prep?category=dsa-pattern-wise)`, `[Online Assessment (OA) Questions](/oa)`.',
+      '5. CODE BLOCKS: Whenever code snippets are supplied, include a clean, equivalent, well-formatted, comment-free fenced code block (```cpp, ```java, ```python, ```javascript, or ```sql) directly inside the question it belongs to, followed by a concise approach + Time/Space complexity note.',
+      '6. Set `questionsIncluded` to the exact number of questions covered in your article.',
+      '7. If source is external (not TechUpdates), end the article with a single italic line: `*Structured from a publicly shared candidate report on {source}.*`',
+      '8. Provide 2 to 4 concise, useful company/process FAQs in `faqs`.'
     ].join('\n')
   },
   extract_job: {
@@ -293,12 +336,17 @@ const ASSIST_PROMPTS = {
 const normalizeGeneratedArticle = (parsed, facts = {}, meta = {}) => {
   const safeFacts = facts && typeof facts === 'object' ? facts : {};
   const srcObj = parsed && typeof parsed === 'object' ? parsed : {};
-  const rawTitle = String(srcObj.title || `${safeFacts.company || meta.company || 'Company'} ${safeFacts.role || 'SDE'} Interview Experience`).trim();
+  const rawTitle = String(
+    srcObj.title || `${safeFacts.company || meta.company || 'Company'} ${safeFacts.role || 'SDE'} Interview Experience`
+  ).trim();
   const role = String(srcObj.role || safeFacts.role || 'SDE / Intern').trim().slice(0, 100);
   const offerType = normalizeOfferType(srcObj.offerType || safeFacts.offerType) || 'Off-Campus';
   const verdict = normalizeVerdict(srcObj.verdict || safeFacts.verdict) || 'Selected';
   const batch = cleanBatch(srcObj.batch !== undefined ? srcObj.batch : safeFacts.batch);
-  const source = normalizeSourceLabel(srcObj.source || safeFacts.source || meta.detectedSource || 'TechUpdates', meta.url || '');
+  const source = normalizeSourceLabel(
+    srcObj.source || safeFacts.source || meta.detectedSource || 'TechUpdates',
+    meta.url || ''
+  );
   const articleSlug = toSlug(srcObj.articleSlug || rawTitle) || 'interview-experience';
   const faqs = Array.isArray(srcObj.faqs)
     ? srcObj.faqs
@@ -311,8 +359,13 @@ const normalizeGeneratedArticle = (parsed, facts = {}, meta = {}) => {
     : [];
 
   const cleanContent = String(srcObj.content || '')
-    .replace(/\[([^\]]+)\]\((https?:\/\/(?!techupdates\.me\/|www\.techupdates\.me\/)[^)]+)\)/gi, '$1')
+    .replace(/\[([^\]]+)\]\((https?:\/\/(?!techupdates\.me\/\vert{}www\.techupdates\.me\/)[^)]+)\)/gi, '$1')
     .trim();
+
+  const extractedCount = countExtractedQuestions(safeFacts);
+  const parsedCount = Number(srcObj.questionsIncluded);
+  const questionsIncluded =
+    Number.isFinite(parsedCount) && parsedCount > 0 ? parsedCount : extractedCount;
 
   return {
     title: rawTitle.slice(0, 220),
@@ -325,7 +378,12 @@ const normalizeGeneratedArticle = (parsed, facts = {}, meta = {}) => {
     summary: String(srcObj.summary || '').trim().slice(0, 400),
     seoTitle: String(srcObj.seoTitle || rawTitle).trim().slice(0, 180),
     seoDescription: String(srcObj.seoDescription || srcObj.summary || '').trim().slice(0, 300),
-    targetKeyword: String(srcObj.targetKeyword || `${safeFacts.company || ''} ${role} interview experience`.trim()).trim().slice(0, 200),
+    targetKeyword: String(
+      srcObj.targetKeyword || `${safeFacts.company || ''} ${role} interview experience`.trim()
+    )
+      .trim()
+      .slice(0, 200),
+    questionsIncluded,
     faqs,
     content: cleanContent
   };
@@ -334,6 +392,7 @@ const normalizeGeneratedArticle = (parsed, facts = {}, meta = {}) => {
 module.exports = {
   ASSIST_PROMPTS,
   extractCodeSnippetsFromText,
+  countExtractedQuestions,
   normalizeGeneratedArticle,
   stripMarkdownToPlainText,
   detectSourceFromText,
