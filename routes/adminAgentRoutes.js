@@ -8,6 +8,8 @@ const InterviewExperience = require('../models/InterviewExperience');
 const { fetchWebpageText, detectSourceFromText } = require('../utils/experienceAnalyzer');
 const {
   ASSIST_PROMPTS,
+  parseJsonSafe,
+  parseGeneratedArticleResponse,
   extractCodeSnippetsFromText,
   countExtractedQuestions,
   normalizeGeneratedArticle,
@@ -313,7 +315,7 @@ const fetchWithTimeout = async (url, options = {}, timeoutMs = PROVIDER_TIMEOUT_
 
 const callProvider = async (target, systemText, history, turnStartIndex) => {
   if (target.provider === 'gemini') {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(target.model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(target.model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
     const resp = await fetchWithTimeout(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -342,13 +344,13 @@ const callProvider = async (target, systemText, history, turnStartIndex) => {
 
   const isOpenRouter = target.provider === 'openrouter';
   const endpoint = isOpenRouter
-    ? 'https://openrouter.ai/api/v1/chat/completions'
-    : 'https://api.groq.com/openai/v1/chat/completions';
+    ? '[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)'
+    : '[https://api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)';
   const apiKey = isOpenRouter ? OPENROUTER_API_KEY : GROQ_API_KEY;
   const headers = {
     Authorization: `Bearer ${apiKey}`,
     'Content-Type': 'application/json',
-    ...(isOpenRouter ? { 'HTTP-Referer': 'https://techupdates.me', 'X-Title': 'TechUpdates Admin Bot' } : {})
+    ...(isOpenRouter ? { 'HTTP-Referer': '[https://techupdates.me](https://techupdates.me)', 'X-Title': 'TechUpdates Admin Bot' } : {})
   };
   const resp = await fetchWithTimeout(endpoint, {
     method: 'POST',
@@ -393,14 +395,14 @@ const callProvider = async (target, systemText, history, turnStartIndex) => {
 
 const callAssistProvider = async (target, systemText, userText) => {
   if (target.provider === 'gemini') {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(target.model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
+    const url = `[https://generativelanguage.googleapis.com/v1beta/models/$](https://generativelanguage.googleapis.com/v1beta/models/$){encodeURIComponent(target.model)}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
     const resp = await fetchWithTimeout(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemText }] },
         contents: [{ role: 'user', parts: [{ text: userText }] }],
-        generationConfig: { temperature: 0.3 }
+        generationConfig: { temperature: 0.3, maxOutputTokens: 8192 }
       })
     });
     const data = await resp.json().catch(() => ({}));
@@ -415,13 +417,13 @@ const callAssistProvider = async (target, systemText, userText) => {
 
   const isOpenRouter = target.provider === 'openrouter';
   const endpoint = isOpenRouter
-    ? 'https://openrouter.ai/api/v1/chat/completions'
-    : 'https://api.groq.com/openai/v1/chat/completions';
+    ? '[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)'
+    : '[https://api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)';
   const apiKey = isOpenRouter ? OPENROUTER_API_KEY : GROQ_API_KEY;
   const headers = {
     Authorization: `Bearer ${apiKey}`,
     'Content-Type': 'application/json',
-    ...(isOpenRouter ? { 'HTTP-Referer': 'https://techupdates.me', 'X-Title': 'TechUpdates Admin Bot' } : {})
+    ...(isOpenRouter ? { 'HTTP-Referer': '[https://techupdates.me](https://techupdates.me)', 'X-Title': 'TechUpdates Admin Bot' } : {})
   };
   const resp = await fetchWithTimeout(endpoint, {
     method: 'POST',
@@ -432,7 +434,8 @@ const callAssistProvider = async (target, systemText, userText) => {
         { role: 'system', content: systemText },
         { role: 'user', content: userText }
       ],
-      temperature: 0.3
+      temperature: 0.3,
+      max_tokens: 8192
     })
   });
   const data = await resp.json().catch(() => ({}));
@@ -442,22 +445,6 @@ const callAssistProvider = async (target, systemText, userText) => {
   const text = String(data?.choices?.[0]?.message?.content || '').trim();
   if (!text) throw new Error(`${target.provider} (${target.model}) returned empty text.`);
   return text;
-};
-
-const parseJsonSafe = (raw) => {
-  const s = String(raw || '').trim();
-  const unfenced = s.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-  try {
-    return JSON.parse(unfenced);
-  } catch {}
-  const start = unfenced.indexOf('{');
-  const end = unfenced.lastIndexOf('}');
-  if (start !== -1 && end > start) {
-    try {
-      return JSON.parse(unfenced.slice(start, end + 1));
-    } catch {}
-  }
-  return null;
 };
 
 const buildProviderChain = (requestedModel) => {
@@ -667,19 +654,19 @@ router.post('/assist', verifyAdmin, async (req, res) => {
       const extractedQuestionCount = countExtractedQuestions(facts);
       const adminTweaks = fallbackRaw ? '' : instruction;
 
-      // Step 2 writes freshly from the JSON fact sheet while keeping 100% of extracted questions
+      // Step 2 outputs ===META_JSON=== + ===ARTICLE_MARKDOWN=== so code blocks never break JSON
       const step2Input = [
         `Extracted Facts & All Questions (JSON):\n${JSON.stringify(facts, null, 2)}`,
-        `Verification Requirement: ${extractedQuestionCount} distinct question(s) were extracted above. You MUST include and clearly explain ALL ${extractedQuestionCount} question(s) and their follow-ups in the article — do not skip or merge away any question. Choose the section headings organically based on this content rather than using a fixed boilerplate template.`,
+        `Verification Requirement: ${extractedQuestionCount} distinct question(s) were extracted above. Include and clearly explain ALL ${extractedQuestionCount} question(s) and their follow-ups in the ===ARTICLE_MARKDOWN=== section. Adapt section headings naturally to this report. Use NO LaTeX ($...$ or \\cdot).`,
         contextText ? `Admin Context:\n${contextText.slice(0, 1500)}` : '',
         adminTweaks ? `Admin Editorial Instructions:\n${adminTweaks}` : '',
         effectiveCode ? `Code Snippets (place clean, comment-free equivalent fenced code blocks inside the matching question section):\n${effectiveCode.slice(0, 12000)}` : ''
       ].filter(Boolean).join('\n\n');
 
       const step2 = await runAssistWithFallback(chain, ASSIST_PROMPTS.write_original_experience.system, step2Input);
-      const parsedArticle = parseJsonSafe(step2.text);
+      const parsedOut = parseGeneratedArticleResponse(step2.text);
       const normalized = normalizeGeneratedArticle(
-        parsedArticle || { content: step2.text },
+        { ...parsedOut.meta, content: parsedOut.content },
         facts,
         { url, detectedSource }
       );
