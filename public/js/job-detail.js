@@ -241,7 +241,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (!res.ok) throw new Error('Job not found');
     const job = await res.json();
 
-    document.title = `${job.company} Hiring ${job.title} | TechUpdates`;
+    document.title = `${job.company} Hiring ${job.title}`;
 
     const cleanedContent = cleanJobContent(job.content, job.applyLink);
     const { isIntern, workMode, skills } = extractMeta(job, cleanedContent);

@@ -3,16 +3,46 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>About | TechUpdates</title>
-  <meta name="description" content="How TechUpdates collects job openings from public career portals, organizes prep sheets and OA links, and stays free to browse." />
+  <title>About TechUpdates — Verified Tech Jobs, Placement Calendar &amp; Interview Prep</title>
+  <meta name="description" content="Learn about TechUpdates (techupdates.me), our editorial standards, how we verify engineering internships and jobs, and how we structure original interview preparation guides for students across India." />
   <link rel="canonical" href="https://techupdates.me/about.html" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="TechUpdates" />
+  <meta property="og:title" content="About TechUpdates | Engineering Jobs, DSA &amp; Placement Prep" />
+  <meta property="og:description" content="Independent career &amp; interview preparation platform for software engineering students and fresh graduates across India." />
+  <meta property="og:url" content="https://techupdates.me/about.html" />
+  <meta property="og:image" content="https://techupdates.me/images/logo2.png" />
   <link rel="icon" type="image/png" href="/images/logo2.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=13" />
   <script src="/js/theme.js?v=2"></script>
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
+  <style>
+    .info-shell { max-width: 920px; margin: 0 auto; padding: 30px 20px 76px; }
+    .info-breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 0.82rem; color: var(--muted); margin-bottom: 16px; }
+    .info-breadcrumb a { color: var(--muted); text-decoration: none; font-weight: 500; }
+    .info-breadcrumb a:hover { color: var(--blue); }
+    .info-hero { margin-bottom: 24px; }
+    .info-hero h1 { font-size: clamp(1.7rem, 3vw, 2.25rem); font-weight: 900; color: var(--dark); letter-spacing: -0.5px; margin: 0 0 10px; line-height: 1.18; }
+    .info-hero h1 span { color: var(--orange); }
+    .info-hero p { font-size: 0.98rem; color: var(--muted); line-height: 1.65; margin: 0; max-width: 720px; }
+    .info-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 24px 26px; box-shadow: var(--shadow-sm); margin-bottom: 16px; }
+    .info-card h2 { font-size: 1.15rem; font-weight: 800; color: var(--dark); margin: 0 0 10px; letter-spacing: -0.2px; }
+    .info-card p { font-size: 0.94rem; color: var(--text); line-height: 1.7; margin: 0 0 12px; }
+    .info-card p:last-child { margin-bottom: 0; }
+    .info-card ul { margin: 8px 0 0; padding-left: 20px; color: var(--text); font-size: 0.93rem; line-height: 1.7; }
+    .info-card li { margin-bottom: 6px; }
+    .info-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 16px; }
+    .info-pill-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+    .info-pill-links a { display: inline-flex; align-items: center; height: 36px; padding: 0 15px; border-radius: 999px; border: 1px solid var(--border); background: var(--bg-soft); color: var(--dark); font-size: 0.84rem; font-weight: 700; text-decoration: none; transition: border-color 0.16s ease, color 0.16s ease; }
+    .info-pill-links a:hover { border-color: var(--blue); color: var(--blue); }
+    @media (max-width: 720px) {
+      .info-shell { padding: 20px 14px 96px; }
+      .info-card { padding: 18px 18px; }
+      .info-grid-2 { grid-template-columns: 1fr; }
+    }
+  </style>
 </head>
 <body>
   <nav class="navbar">
@@ -62,78 +92,64 @@
     </div>
   </nav>
 
-  <main class="tu-page-shell">
-    <nav class="tu-breadcrumb" aria-label="Breadcrumb">
-      <a href="/">Home</a>
-      <span>/</span>
-      <span>About</span>
+  <main class="info-shell">
+    <nav class="info-breadcrumb" aria-label="Breadcrumb">
+      <a href="/">Home</a><span>/</span><span>About TechUpdates</span>
     </nav>
 
-    <header class="tu-page-header">
+    <header class="info-hero">
       <h1>About <span>TechUpdates</span></h1>
-      <p class="tu-page-sub">
-        An independent job board and interview-prep hub built for students and early-career engineers across India.
+      <p>
+        TechUpdates (techupdates.me) is an independent career discovery and technical interview preparation platform built in Hyderabad, India, to help engineering students and early-career software developers navigate off-campus hiring without noise, spam, or paywalls.
       </p>
     </header>
 
-    <div class="tu-doc-grid">
-      <div class="tu-doc-body">
-        <section class="tu-doc-section" id="listings">
-          <h2>Where listings come from</h2>
-          <p>
-            Listings are collected from public employer career portals and established hiring pages. Each card links straight to the employer's own application page, which remains the source of truth for eligibility, pay, location, deadlines, and hiring status.
-          </p>
-          <p>
-            An automated tracker checks configured career pages roughly every 6 hours so newly opened roles show up quickly alongside updates shared on our WhatsApp channel.
-          </p>
-        </section>
+    <section class="info-card">
+      <h2>Why We Built TechUpdates</h2>
+      <p>
+        Engineering students across India routinely miss high-impact internships, coding challenges, and off-campus drives because openings are scattered across Workday portals, Greenhouse boards, Unstop, MyCareernet, and short-lived referral links. Even after discovering a role, candidates struggle to find structured, honest round-by-round preparation material.
+      </p>
+      <p>
+        TechUpdates solves both halves of the problem in one clean workspace: verified engineering opportunities paired directly with structured DSA study guides, Online Assessment patterns, a month-by-month 2027–2028 hiring calendar, and original company-wise interview experience breakdowns.
+      </p>
+    </section>
 
-        <section class="tu-doc-section" id="sections">
-          <h2>What is on the site</h2>
-          <ul>
-            <li><strong><a href="/">Jobs</a>:</strong> Internships, off-campus drives, and entry-level roles with direct official apply links.</li>
-            <li><strong><a href="/prep">Prep Hub</a>:</strong> Company-wise and pattern-wise DSA sheets with local progress saving and optional account sync.</li>
-            <li><strong><a href="/oa">OA Questions</a>:</strong> Online Assessment coding links organized by company.</li>
-            <li><strong><a href="/experiences">Experiences</a>
-          <a href="/calendar">Calendar</a>:</strong> Curated links to public interview accounts tagged by role, hiring route, batch, and outcome. When a source cannot be fetched or leaves details ambiguous, tags are left conservative rather than guessed.</li>
-            <li><strong><a href="/blog">Blog</a>:</strong> Short, practical notes on applying early, OA preparation, and avoiding fake hiring links.</li>
-          </ul>
-        </section>
+    <div class="info-grid-2">
+      <section class="info-card" style="margin-bottom:0;">
+        <h2>What We Publish</h2>
+        <ul>
+          <li><strong>Verified Tech Jobs &amp; Internships:</strong> Entry-level software engineering, AI/ML, backend, frontend, and data roles linking directly to official company career portals.</li>
+          <li><strong>Placement &amp; Internship Calendar:</strong> A 12-month radar tracking 140+ annual drives, hackathons, diversity cohorts, and open-source programs with eligible batches and stipends.</li>
+          <li><strong>Original Interview Experiences:</strong> Structured round-by-round technical breakdowns with asked questions, approaches, and preparation takeaways.</li>
+          <li><strong>Structured Prep Hub &amp; Study Guides:</strong> Long-form Core CS notes (DBMS, SQL, OS, CN, OOPS) and DSA problem sheets.</li>
+        </ul>
+      </section>
 
-        <section class="tu-doc-section" id="access">
-          <h2>Open access &amp; accounts</h2>
-          <p>
-            Browsing listings, prep sheets, OA links, and notes requires no login. Signing in (via email, Google, or GitHub) is optional and syncs solved problem checkboxes across devices. TechUpdates does not store resumes on this site and does not charge students or employers any fee.
-          </p>
-        </section>
-
-        <section class="tu-doc-section" id="tracker">
-          <h2>How our tracker operates</h2>
-          <p>
-            The tracker reads only publicly visible job listings—nothing behind authentication or private forms—and never submits applications. Company names, logos, and outbound links belong to their respective owners.
-          </p>
-          <p>
-            Employers or site owners who want a listing updated, removed, or excluded from checks can email <a href="mailto:bakinarendar@gmail.com">bakinarendar@gmail.com</a> with the page URL.
-          </p>
-        </section>
-
-        <section class="tu-doc-section" id="disclaimer">
-          <h2>Independence</h2>
-          <p>
-            TechUpdates is an independent information and study resource—not a recruitment agency or employer representative—and is not affiliated with any hiring company listed on the site. See our <a href="/contact.html">Contact</a>, <a href="/privacy.html">Privacy Policy</a>, and <a href="/terms.html">Terms</a> pages for details.
-          </p>
-        </section>
-      </div>
-
-      <aside class="tu-doc-toc" aria-label="On this page">
-        <div class="tu-section-label">On this page</div>
-        <a href="#listings">Where listings come from</a>
-        <a href="#sections">What is on the site</a>
-        <a href="#access">Open access &amp; accounts</a>
-        <a href="#tracker">How our tracker operates</a>
-        <a href="#disclaimer">Independence</a>
-      </aside>
+      <section class="info-card" style="margin-bottom:0;">
+        <h2>Editorial &amp; Verification Standards</h2>
+        <ul>
+          <li><strong>Direct Official Links Only:</strong> Every job listing is checked against the employer's official career portal or verified hiring platform before publishing.</li>
+          <li><strong>Zero Candidate Fees:</strong> TechUpdates is 100% free for students and never charges application, registration, or resume-shortlisting fees.</li>
+          <li><strong>Independent &amp; Unaffiliated:</strong> We are not affiliated with, endorsed by, or acting as a recruitment agency for any company mentioned on the site.</li>
+          <li><strong>Continuous Updates:</strong> Expired job links are pruned regularly, and placement calendar windows are updated as new hiring cycles open.</li>
+        </ul>
+      </section>
     </div>
+
+    <section class="info-card">
+      <h2>Explore the Platform</h2>
+      <p>
+        Whether you are preparing for your first summer internship or final-year off-campus placements, start with the section that matches your current goal:
+      </p>
+      <div class="info-pill-links">
+        <a href="/">Browse Tech Jobs →</a>
+        <a href="/calendar">2027–2028 Placement Calendar →</a>
+        <a href="/experiences">Interview Experiences →</a>
+        <a href="/prep">Prep Hub &amp; Guides →</a>
+        <a href="/blog">Placement Blog →</a>
+        <a href="/contact.html">Contact Us →</a>
+      </div>
+    </section>
   </main>
 
   <footer id="tuCompactFooter" class="tu-footer">
@@ -148,7 +164,7 @@
         <a href="/prep">Prep Hub</a>
         <a href="/oa">OA Questions</a>
         <a href="/experiences">Experiences</a>
-          <a href="/calendar">Calendar</a>
+        <a href="/calendar">Calendar</a>
       </div>
       <div class="tu-footer-col">
         <h4>Resources</h4>

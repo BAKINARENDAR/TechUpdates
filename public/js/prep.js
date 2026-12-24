@@ -293,11 +293,11 @@
     const h1 = isAll ? 'All Prep Sheets' : catObj.h1 || catObj.name;
     const intro = isAll ? '' : catObj.intro || '';
     const seoTitle = isAll
-      ? 'Prep Hub | TechUpdates'
-      : catObj.seoTitle || `${catObj.name} | TechUpdates`;
+      ? 'Prep Hub'
+      : catObj.seoTitle || `${catObj.name}`;
     const seoDescription = isAll
       ? 'TechUpdates Prep Hub'
-      : catObj.seoDescription || `${catObj.name} | TechUpdates`;
+      : catObj.seoDescription || `${catObj.name}`;
     const ogTitle = isAll ? seoTitle : catObj.ogTitle || seoTitle;
     const ogDescription = isAll ? seoDescription : catObj.ogDescription || seoDescription;
     const ogImage = (!isAll && catObj.ogImage) || `${SITE_ORIGIN}/images/logo2.png`;

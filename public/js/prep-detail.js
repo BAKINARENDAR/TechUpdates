@@ -461,7 +461,7 @@
     }
 
     renderSidebar(safeCats, item.category);
-    document.title = `${item.title} | TechUpdates Prep Hub`;
+    document.title = `${item.title}`;
 
     const catObj = safeCats.find((c) => c.slug === item.category);
     const backLabel =
