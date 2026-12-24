@@ -94,12 +94,33 @@ const stripCycleYears = (text = '') => {
     .trim();
 };
 
+const stripBrandSuffix = (text = '') =>
+  String(text || '')
+    .replace(/\s*\|\s*TechUpdates(?:\s+(?:Prep\s+Hub|Blog|Jobs|Portal|Admin))?\s*$/gi, '')
+    .replace(/\s*[–—\-]\s*TechUpdates(?:\s+(?:Prep\s+Hub|Blog|Jobs|Portal|Admin))?\s*$/gi, '')
+    .replace(/\s*\|\s*TechUpdates(?:\s+(?:Prep\s+Hub|Blog|Jobs|Portal|Admin))?/gi, '')
+    .replace(/\s*[–—\-:|•]\s*$/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+
+const cleanPageTitle = (text = '', { preserveYears = false } = {}) => {
+  const noBrand = stripBrandSuffix(text);
+  return preserveYears ? noBrand : stripCycleYears(noBrand);
+};
+
 const toSimpleSlug = (str) =>
   String(str || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 120);
+
+const isRichPrepItem = (item) => {
+  if (!item) return false;
+  const contentLen = String(item.content || '').trim().length;
+  const probCount = Array.isArray(item.problems) ? item.problems.length : Number(item.problemCount || 0);
+  return contentLen >= 450 || probCount >= 40;
+};
 
 const getPublicExpEntries = (exp) => {
   const used = new Set();
@@ -118,7 +139,7 @@ const getPublicExpEntries = (exp) => {
       used.add(articleSlug);
       return {
         _id: l._id,
-        title: stripCycleYears(l.title || 'Interview Experience'),
+        title: cleanPageTitle(l.title || 'Interview Experience'),
         articleSlug,
         slug: articleSlug,
         summary: stripCycleYears(l.summary || ''),
@@ -130,8 +151,8 @@ const getPublicExpEntries = (exp) => {
         offerType: ['Off-Campus', 'On-Campus', 'Referral'].includes(l.offerType) ? l.offerType : 'Off-Campus',
         batch: cleanBatch(l.batch),
         source: normalizeSourceLabel(l.source, l.url),
-        seoTitle: stripCycleYears(l.seoTitle || ''),
-        seoDescription: String(l.seoDescription || '').trim(),
+        seoTitle: cleanPageTitle(l.seoTitle || ''),
+        seoDescription: stripCycleYears(l.seoDescription || ''),
         targetKeyword: String(l.targetKeyword || '').trim(),
         faqs: Array.isArray(l.faqs)
           ? l.faqs.filter((f) => f && String(f.question || '').trim() && String(f.answer || '').trim())
@@ -160,12 +181,12 @@ const getPrepCategories = async () => {
   const source = categories.length ? categories : DEFAULT_PREP_CATEGORIES;
   return source.map((cat) => ({
     ...cat,
-    name: stripCycleYears(cat.name),
-    h1: stripCycleYears(cat.h1),
+    name: cleanPageTitle(cat.name),
+    h1: cleanPageTitle(cat.h1),
     intro: stripCycleYears(cat.intro),
-    seoTitle: stripCycleYears(cat.seoTitle),
+    seoTitle: cleanPageTitle(cat.seoTitle),
     seoDescription: stripCycleYears(cat.seoDescription),
-    ogTitle: stripCycleYears(cat.ogTitle),
+    ogTitle: cleanPageTitle(cat.ogTitle),
     ogDescription: stripCycleYears(cat.ogDescription)
   }));
 };
@@ -313,14 +334,24 @@ const renderBlogCardsHtml = (posts) =>
       <a href="/blog/${escapeHtml(post.slug)}" class="tu-action-row">
         <div class="tu-action-row-left">
           <div>
-            <div class="tu-action-title">${escapeHtml(post.title)}</div>
-            <div class="tu-action-sub">${escapeHtml(post.category)} &middot; ${escapeHtml(post.readTime)} &middot; ${escapeHtml(post.displayDate)} &mdash; ${escapeHtml(post.summary)}</div>
+            <div class="tu-action-title">${escapeHtml(cleanPageTitle(post.title))}</div>
+            <div class="tu-action-sub">${escapeHtml(post.category)} &middot; ${escapeHtml(post.readTime)} &middot; ${escapeHtml(post.displayDate)} &mdash; ${escapeHtml(stripCycleYears(post.summary))}</div>
           </div>
         </div>
         <span class="tu-action-arrow" aria-hidden="true">${BLOG_ARROW_RIGHT}</span>
       </a>`
     )
     .join('');
+
+app.get('/ads.txt', (req, res) => {
+  const adsPath = path.join(__dirname, 'public', 'ads.txt');
+  res.set('Content-Type', 'text/plain; charset=utf-8');
+  res.set('Cache-Control', 'public, max-age=3600');
+  if (fs.existsSync(adsPath)) {
+    return res.sendFile(adsPath);
+  }
+  return res.send('google.com, pub-2043240701877097, DIRECT, f08c47fec0942fa0\n');
+});
 
 app.get(['/', '/index.html'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
@@ -369,12 +400,13 @@ app.get('/blog/:slug', async (req, res) => {
     }
 
     const canonicalUrl = `${BASE_URL}/blog/${post.slug}`;
-    const pageTitle = `${post.title} | TechUpdates Blog`;
+    const pageTitle = cleanPageTitle(post.title);
+    const cleanDesc = stripCycleYears(post.description || post.summary || '');
     const schemaObj = {
       '@context': 'https://schema.org',
       '@type': 'Article',
-      headline: post.title,
-      description: post.description,
+      headline: pageTitle,
+      description: cleanDesc,
       datePublished: post.publishedAt,
       dateModified: post.updatedAt || post.publishedAt,
       mainEntityOfPage: canonicalUrl,
@@ -387,12 +419,12 @@ app.get('/blog/:slug', async (req, res) => {
     };
 
     const seoTags = `
-  <meta name="description" content="${escapeHtml(post.description)}" />
+  <meta name="description" content="${escapeHtml(cleanDesc)}" />
   <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="TechUpdates" />
   <meta property="og:title" content="${escapeHtml(pageTitle)}" />
-  <meta property="og:description" content="${escapeHtml(post.description)}" />
+  <meta property="og:description" content="${escapeHtml(cleanDesc)}" />
   <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
   <meta property="og:image" content="${BASE_URL}/images/logo2.png" />
   <script type="application/ld+json">${JSON.stringify(schemaObj).replace(/</g, '\\u003c')}</script>
@@ -429,8 +461,8 @@ app.get('/blog/:slug', async (req, res) => {
         <a href="/">Home</a><span>/</span><a href="/blog">Blog</a><span>/</span><span>${escapeHtml(post.category)}</span>
       </nav>
       <header class="tu-page-header">
-        <h1>${escapeHtml(post.title)}</h1>
-        <p class="tu-page-sub">${escapeHtml(post.summary)}</p>
+        <h1>${escapeHtml(pageTitle)}</h1>
+        <p class="tu-page-sub">${escapeHtml(stripCycleYears(post.summary))}</p>
         <p class="tu-page-meta">${escapeHtml(post.category)} &middot; ${escapeHtml(post.readTime)} &middot; Updated ${escapeHtml(post.displayDate)}</p>
       </header>
       <div class="tu-doc-grid">
@@ -678,11 +710,11 @@ const renderJobPage = async (req, res, job) => {
   const slug = createJobSlug(job);
   const canonicalUrl = `${BASE_URL}/job/${slug}`;
   const cleanedContent = cleanJobContent(job.content, job.applyLink);
-  const pageTitle = `${job.company} Hiring ${job.title} (${job.location || 'India'}) | TechUpdates`;
+  const pageTitle = cleanPageTitle(`${job.company} Hiring ${job.title} (${job.location || 'India'})`);
   const plainSnippet = cleanedContent.replace(/\s+/g, ' ').trim();
   const metaDesc = (
     plainSnippet ||
-    `Apply for ${job.title} at ${job.company} (${job.location || 'India'}). Check eligibility, skills, and official apply link on TechUpdates.`
+    `Apply for ${job.title} at ${job.company} (${job.location || 'India'}). Check eligibility, skills, and official apply link.`
   ).slice(0, 158);
   const ogImage = getJobLogoAbsoluteUrl(job) || `${BASE_URL}/images/logo2.png`;
 
@@ -899,13 +931,13 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
     return;
   }
 
-  const cleanTitle = stripCycleYears(item.title);
-  const cleanSummary = stripCycleYears(item.summary || '');
+  const cleanTitle = cleanPageTitle(item.title);
+  const cleanSummary = stripCycleYears(item.summary || '').replace(/curated(?=\d)/gi, 'curated ');
   const canonicalUrl = `${BASE_URL}/prep/${item.slug}`;
-  const pageTitle = `${cleanTitle} | TechUpdates Prep Hub`;
+  const pageTitle = cleanTitle;
   const metaDesc = (
     cleanSummary ||
-    `Practice ${cleanTitle} with curated interview questions, topic breakdown, and study notes on TechUpdates.`
+    `Practice ${cleanTitle} with curated interview questions, topic breakdown, and study notes.`
   ).slice(0, 158);
 
   const schemaObj = {
@@ -948,13 +980,14 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
     ? `<div class="prep-guide-ssr">${escapeHtml(item.content).replace(/\n/g, '<br>')}</div>`
     : '';
 
-  const relatedPrepNav = allPrepLinks.length
+  const richLinks = allPrepLinks.filter((p) => p.slug !== item.slug && isRichPrepItem(p));
+  const relatedPrepNav = richLinks.length
     ? `<nav aria-label="More Prep Sheets & Study Guides" style="margin-top:24px;">
         <h2>More Prep Sheets &amp; Study Guides</h2>
         <ul>
-          ${allPrepLinks
-            .filter((p) => p.slug !== item.slug)
-            .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(stripCycleYears(p.title))}</a></li>`)
+          ${richLinks
+            .slice(0, 20)
+            .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(cleanPageTitle(p.title))}</a></li>`)
             .join('')}
         </ul>
       </nav>`
@@ -990,6 +1023,9 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
   );
   html = html.replace('<!-- PREP_INITIAL_DATA -->', () => initialScript);
 
+  const robotsValue = isRichPrepItem(item) ? 'index, follow' : 'noindex, follow';
+  html = setRobotsMeta(html, robotsValue);
+  res.set('X-Robots-Tag', robotsValue);
   res.set('Cache-Control', 'no-cache');
   res.send(html);
 };
@@ -1002,7 +1038,7 @@ app.get('/llms.txt', async (req, res) => {
   try {
     const [cats, items, oaItems, expItems] = await Promise.all([
       getPrepCategories(),
-      PrepItem.find({}, 'title slug category').sort({ order: 1, createdAt: -1 }).limit(120).lean(),
+      PrepItem.find({}, 'title slug category content problems.pid').sort({ order: 1, createdAt: -1 }).limit(200).lean(),
       OAQuestion.find({}, 'title slug company').sort({ company: 1 }).limit(100).lean(),
       InterviewExperience.find(
         {},
@@ -1013,17 +1049,18 @@ app.get('/llms.txt', async (req, res) => {
         .lean()
     ]);
 
+    const richItems = items.filter(isRichPrepItem);
     const catLines = cats.map(
       (c) => `- [${c.name}](${BASE_URL}${c.slug === 'company-dsa' ? '/prep' : `/prep?category=${c.slug}`})`
     );
-    const itemLines = items.map((i) => `- [${stripCycleYears(i.title)}](${BASE_URL}/prep/${i.slug})`);
-    const oaLines = oaItems.map((o) => `- [${stripCycleYears(o.title)}](${BASE_URL}/oa/${o.slug})`);
+    const itemLines = richItems.map((i) => `- [${cleanPageTitle(i.title)}](${BASE_URL}/prep/${i.slug})`);
+    const oaLines = oaItems.map((o) => `- [${cleanPageTitle(o.title)}](${BASE_URL}/oa/${o.slug})`);
 
     const expLines = [];
     for (const e of expItems) {
       const arts = getPublishedExpArticles(e);
       if (!arts.length) continue;
-      expLines.push(`- [${stripCycleYears(e.title)}](${BASE_URL}/experiences/${e.slug})`);
+      expLines.push(`- [${cleanPageTitle(e.title)}](${BASE_URL}/experiences/${e.slug})`);
       for (const a of arts) {
         expLines.push(`  - [${a.title}](${BASE_URL}/experiences/${e.slug}/${a.articleSlug})`);
       }
@@ -1088,7 +1125,10 @@ app.get('/sitemap.xml', async (req, res) => {
       INDEX_JOB_PAGES
         ? Job.find({}, '_id title company updatedAt createdAt').sort({ _id: -1 }).limit(35000).lean()
         : Promise.resolve([]),
-      PrepItem.find({}, 'slug updatedAt createdAt').sort({ order: 1, _id: -1 }).limit(9000).lean(),
+      PrepItem.find({}, 'slug category content problems.pid updatedAt createdAt')
+        .sort({ order: 1, _id: -1 })
+        .limit(9000)
+        .lean(),
       PrepCategory.find({}, 'slug updatedAt').sort({ order: 1, createdAt: 1 }).lean(),
       INDEX_OA_HUB
         ? OAQuestion.find({}, 'slug updatedAt createdAt').sort({ company: 1 }).limit(3000).lean()
@@ -1109,6 +1149,9 @@ app.get('/sitemap.xml', async (req, res) => {
       staticPages.push('/experiences');
     }
 
+    const richPrepItems = prepItems.filter(isRichPrepItem);
+    const richCatSlugs = new Set(richPrepItems.map((i) => String(i.category || '').toLowerCase()));
+
     const formatUrlEntry = (locUrl, rawDate) => {
       const parsed = rawDate ? new Date(rawDate) : null;
       const lastmod =
@@ -1125,12 +1168,12 @@ app.get('/sitemap.xml', async (req, res) => {
     );
 
     const categoryUrls = prepCategories
-      .filter((cat) => cat.slug && cat.slug !== 'company-dsa')
+      .filter((cat) => cat.slug && cat.slug !== 'company-dsa' && richCatSlugs.has(cat.slug.toLowerCase()))
       .map((cat) =>
         formatUrlEntry(`${BASE_URL}/prep?category=${encodeURIComponent(cat.slug)}`, cat.updatedAt)
       );
 
-    const prepUrls = prepItems.map((item) =>
+    const prepUrls = richPrepItems.map((item) =>
       formatUrlEntry(`${BASE_URL}/prep/${item.slug}`, item.updatedAt || item.createdAt)
     );
 
@@ -1297,6 +1340,7 @@ app.get('/calendar', async (req, res) => {
     })};</script>`;
 
     const html = rawHtml
+      .replace(/<title>([\s\S]*?)<\/title>/i, (_, t) => `<title>${cleanPageTitle(t, { preserveYears: true })}</title>`)
       .replace('<!-- CALENDAR_SCHEMA_LD -->', () => schemaTags)
       .replace(
         /<!-- SSR_CALENDAR_START -->[\s\S]*?<!-- SSR_CALENDAR_END -->/,
@@ -1321,7 +1365,7 @@ app.get('/prep', async (req, res) => {
       getPrepCategories(),
       PrepItem.find(
         {},
-        'title slug category itemType companyName logoUrl summary problems.pid order views updatedAt createdAt'
+        'title slug category itemType companyName logoUrl summary content problems.pid order views updatedAt createdAt'
       )
         .sort({ order: 1, createdAt: -1 })
         .limit(300)
@@ -1335,22 +1379,22 @@ app.get('/prep', async (req, res) => {
         ? null
         : categories.find((c) => c.slug === requestedCat) || categories[0] || null;
 
-    const ssrH1 = activeCatObj ? activeCatObj.h1 || activeCatObj.name : 'All Prep Sheets';
+    const ssrH1 = cleanPageTitle(activeCatObj ? activeCatObj.h1 || activeCatObj.name : 'All Prep Sheets');
     const ssrIntro = activeCatObj ? activeCatObj.intro || '' : '';
-    const ssrTitle = activeCatObj
-      ? activeCatObj.seoTitle || `${activeCatObj.name} | TechUpdates`
-      : 'Prep Hub | TechUpdates';
-    const ssrDesc = activeCatObj
-      ? activeCatObj.seoDescription || `${activeCatObj.name} | TechUpdates`
-      : 'TechUpdates Prep Hub';
+    const ssrTitle = cleanPageTitle(
+      activeCatObj ? activeCatObj.seoTitle || activeCatObj.name : 'Prep Hub'
+    );
+    const ssrDesc = stripCycleYears(
+      activeCatObj ? activeCatObj.seoDescription || `${activeCatObj.name} study sheets and interview preparation.` : 'Company-wise DSA sheets and interview preparation hub.'
+    );
     const ssrCanonical = activeCatObj
       ? activeCatObj.seoCanonical ||
         (activeCatObj.slug === 'company-dsa'
           ? `${BASE_URL}/prep`
           : `${BASE_URL}/prep?category=${encodeURIComponent(activeCatObj.slug)}`)
       : `${BASE_URL}/prep?category=all`;
-    const ssrOgTitle = (activeCatObj && activeCatObj.ogTitle) || ssrTitle;
-    const ssrOgDesc = (activeCatObj && activeCatObj.ogDescription) || ssrDesc;
+    const ssrOgTitle = cleanPageTitle((activeCatObj && activeCatObj.ogTitle) || ssrTitle);
+    const ssrOgDesc = stripCycleYears((activeCatObj && activeCatObj.ogDescription) || ssrDesc);
     const ssrOgImage = (activeCatObj && activeCatObj.ogImage) || `${BASE_URL}/images/logo2.png`;
 
     const normalizedActive = activeJobCompanies
@@ -1366,13 +1410,13 @@ app.get('/prep', async (req, res) => {
       const problemIds = problems.map((p) => p.pid);
       return {
         _id: item._id,
-        title: stripCycleYears(item.title),
+        title: cleanPageTitle(item.title),
         slug: item.slug,
         category: item.category,
         itemType: item.itemType,
         companyName: item.companyName,
         logoUrl: item.logoUrl || (item.companyName ? `/api/prep/${item._id}/logo` : ''),
-        summary: stripCycleYears(item.summary),
+        summary: stripCycleYears(item.summary || '').replace(/curated(?=\d)/gi, 'curated '),
         order: item.order,
         views: item.views || 0,
         problemCount: problemIds.length,
@@ -1394,8 +1438,8 @@ app.get('/prep', async (req, res) => {
       if (foundSingle) {
         singleItem = {
           ...foundSingle,
-          title: stripCycleYears(foundSingle.title),
-          summary: stripCycleYears(foundSingle.summary)
+          title: cleanPageTitle(foundSingle.title),
+          summary: stripCycleYears(foundSingle.summary || '').replace(/curated(?=\d)/gi, 'curated ')
         };
       }
     }
@@ -1487,7 +1531,7 @@ app.get('/prep/:slug', async (req, res) => {
     const [categories, item, allPrepLinks] = await Promise.all([
       getPrepCategories(),
       PrepItem.findOneAndUpdate({ slug }, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean(),
-      PrepItem.find({}, 'title slug').sort({ order: 1, createdAt: -1 }).limit(100).lean()
+      PrepItem.find({}, 'title slug content problems.pid').sort({ order: 1, createdAt: -1 }).limit(150).lean()
     ]);
 
     let matchingJobs = [];
@@ -1531,7 +1575,7 @@ app.get('/oa', async (req, res) => {
 
     const formatted = items.map((o) => ({
       ...o,
-      title: stripCycleYears(o.title),
+      title: cleanPageTitle(o.title),
       summary: stripCycleYears(o.summary),
       questionCount: Array.isArray(o.links) ? o.links.length : 0
     }));
@@ -1581,9 +1625,9 @@ app.get('/oa/:slug', async (req, res) => {
       return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(notFoundHtml);
     }
 
-    const cleanTitle = stripCycleYears(item.title);
+    const cleanTitle = cleanPageTitle(item.title);
     const cleanSummary = stripCycleYears(item.summary || '');
-    const pageTitle = `${cleanTitle} | TechUpdates`;
+    const pageTitle = cleanTitle;
     const metaDesc = (
       cleanSummary ||
       `Curated ${item.company} Online Assessment (OA) coding questions gathered from LeetCode, GeeksforGeeks, and real placement drives.`
@@ -1648,8 +1692,8 @@ app.get('/experiences', async (req, res) => {
           _id: e._id,
           company: e.company,
           slug: e.slug,
-          title: stripCycleYears(e.title),
-          h1: stripCycleYears(e.h1 || e.title),
+          title: cleanPageTitle(e.title),
+          h1: cleanPageTitle(e.h1 || e.title),
           summary: stripCycleYears(e.summary),
           logoUrl: e.logoUrl,
           views: e.views || 0,
@@ -1686,7 +1730,7 @@ app.get('/experiences', async (req, res) => {
   }
 });
 
-// Dedicated SEO Article Page: /experiences/:companySlug/:articleSlug (matched 1:1 to job.html theme)
+// Dedicated SEO Article Page: /experiences/:companySlug/:articleSlug
 app.get('/experiences/:companySlug/:articleSlug', async (req, res) => {
   try {
     const companySlug = String(req.params.companySlug || '').trim().toLowerCase();
@@ -1719,11 +1763,11 @@ app.get('/experiences/:companySlug/:articleSlug', async (req, res) => {
     }
 
     const canonicalUrl = `${BASE_URL}/experiences/${item.slug}/${article.articleSlug}`;
-    const pageTitle = stripCycleYears(article.seoTitle || `${article.title} | TechUpdates`);
+    const pageTitle = cleanPageTitle(article.seoTitle || article.title);
     const metaDesc = (
       article.seoDescription ||
       article.summary ||
-      `${item.company} ${article.role} (${article.offerType}) interview experience with round-by-round breakdown and preparation tips on TechUpdates.`
+      `${item.company} ${article.role} (${article.offerType}) interview experience with round-by-round breakdown and preparation tips.`
     ).slice(0, 158);
     const ogImage = item.ogImage || `${BASE_URL}/images/logo2.png`;
     const related = pubArticles.filter((a) => a.articleSlug !== article.articleSlug).slice(0, 6);
@@ -1913,7 +1957,7 @@ app.get('/experiences/:companySlug/:articleSlug', async (req, res) => {
         _id: item._id,
         company: item.company,
         slug: item.slug,
-        title: stripCycleYears(item.title),
+        title: cleanPageTitle(item.title),
         logoUrl: item.logoUrl || ''
       },
       article: {
@@ -1968,17 +2012,17 @@ app.get('/experiences/:slug', async (req, res) => {
     const publicEntries = getPublicExpEntries(item).map(({ content, faqs, ...rest }) => rest);
     const publishedArticleCount = publicEntries.filter((e) => e.hasArticle).length;
 
-    const cleanTitle = stripCycleYears(item.h1 || item.title);
+    const cleanTitle = cleanPageTitle(item.h1 || item.title);
     const cleanSummary = stripCycleYears(item.summary || '');
-    const pageTitle = stripCycleYears(item.seoTitle || `${item.title} | TechUpdates`);
-    const metaDesc = (
+    const pageTitle = cleanPageTitle(item.seoTitle || item.title);
+    const metaDesc = stripCycleYears(
       item.seoDescription ||
       cleanSummary ||
-      `Read original ${item.company} interview experiences with round-by-round breakdown, questions asked, and preparation tips on TechUpdates.`
+      `Read original ${item.company} interview experiences with round-by-round breakdown, questions asked, and preparation tips.`
     ).slice(0, 158);
     const canonicalUrl = item.seoCanonical || `${BASE_URL}/experiences/${item.slug}`;
-    const ogTitle = stripCycleYears(item.ogTitle || pageTitle);
-    const ogDesc = (item.ogDescription || metaDesc).slice(0, 200);
+    const ogTitle = cleanPageTitle(item.ogTitle || pageTitle);
+    const ogDesc = stripCycleYears(item.ogDescription || metaDesc).slice(0, 200);
     const ogImage = item.ogImage || `${BASE_URL}/images/logo2.png`;
 
     const schemaObj = {
@@ -2025,7 +2069,7 @@ app.get('/experiences/:slug', async (req, res) => {
       _id: item._id,
       company: item.company,
       slug: item.slug,
-      title: stripCycleYears(item.title),
+      title: cleanPageTitle(item.title),
       h1: cleanTitle,
       summary: cleanSummary,
       logoUrl: item.logoUrl || '',
