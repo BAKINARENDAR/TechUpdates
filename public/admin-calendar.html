@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Placement Calendar Manager | TU Admin</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="/images/logo2.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/admin.css?v=7" />
+  <script src="/js/theme.js?v=2"></script>
+  <style>
+    .cal-adm-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .cal-adm-check-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg-soft);
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--dark);
+    }
+    .cal-adm-check-row label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+    @media (max-width: 820px) { .cal-adm-grid-3 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a href="/" class="brand"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <div class="nav-links">
+          <a href="/">Jobs</a>
+          <a href="/prep">Prep Hub</a>
+          <a href="/oa">OA Questions</a>
+          <a href="/experiences">Experiences</a>
+          <a href="/calendar">Calendar</a>
+          <a href="/admin" class="active">Admin</a>
+        </div>
+      </div>
+      <div class="nav-right">
+        <button type="button" id="lockAdminBtn" class="adm-btn-ghost" style="display:none; height:34px; padding:0 13px; font-size:0.8rem;">Lock</button>
+        <div class="tu-menu-wrap">
+          <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="4" y1="7" x2="20" y2="7"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="17" x2="20" y2="17"/>
+            </svg>
+          </button>
+          <div id="tuMenuPopover" class="tu-menu-popover">
+            <a href="/admin">Overview</a>
+            <a href="/calendar">Live Calendar</a>
+            <div class="tu-menu-divider"></div>
+            <button type="button" data-theme-toggle class="tu-menu-action">
+              <span data-theme-icon></span>
+              <span data-theme-label>Switch theme</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- 2FA LOCK SCREEN -->
+  <main id="admLockStage" class="adm-lock-stage">
+    <section class="adm-lock-card">
+      <div class="adm-lock-head">
+        <div class="adm-lock-avatar"><img src="/images/logo2.png" alt="TechUpdates" /></div>
+        <h1>TU Admin</h1>
+        <p>Verify your admin password and Google Authenticator code to manage the Placement &amp; Internship Calendar.</p>
+      </div>
+      <form id="unlockForm" autocomplete="off">
+        <div class="adm-field">
+          <label class="adm-label" for="adminPassInput">Admin Password</label>
+          <div class="adm-input-wrap">
+            <input type="password" id="adminPassInput" class="adm-input" placeholder="Enter admin password" required />
+            <button type="button" id="togglePassBtn" class="adm-eye-btn">Show</button>
+          </div>
+        </div>
+        <div class="adm-field">
+          <label class="adm-label" for="totpInput">
+            <span>Google Authenticator Code</span>
+            <span id="totpHint" style="font-weight:500; color:var(--muted);">6-digit code</span>
+          </label>
+          <input type="text" id="totpInput" class="adm-input adm-otp" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="000000" autocomplete="one-time-code" />
+        </div>
+        <button type="submit" id="unlockSubmitBtn" class="adm-btn-primary adm-btn-full">Verify &amp; Unlock</button>
+      </form>
+      <div id="unlockErr" class="adm-err-box" role="alert"></div>
+      <p class="adm-lock-foot">Session clears automatically whenever you refresh, lock, or close this tab.</p>
+    </section>
+  </main>
+
+  <div id="admShell" class="adm-shell">
+    <div id="admSideBackdrop" class="adm-side-backdrop"></div>
+    <aside id="admSidebar" class="adm-sidebar" aria-label="Admin sections"></aside>
+
+    <main class="adm-main adm-main-wide">
+      <div class="adm-topbar">
+        <div>
+          <div style="display:flex; align-items:center; gap:8px; margin-bottom:4px;">
+            <button type="button" id="admMobileMenuBtn" class="adm-mobile-menu-btn">Menu</button>
+            <h1>Placement <span>Calendar</span></h1>
+          </div>
+          <p>Manage all 143+ internship &amp; placement drives, flip live Open Now status, attach official portals, and update stipends.</p>
+        </div>
+        <div class="adm-topbar-actions">
+          <button type="button" id="syncSeedBtn" class="adm-btn-ghost">Sync Default 143</button>
+          <a href="/calendar" target="_blank" rel="noopener noreferrer" class="adm-btn-ghost">View Live</a>
+          <button type="button" id="newCalBtn" class="adm-btn-primary">+ Add Program</button>
+        </div>
+      </div>
+
+      <div class="adm-split">
+        <!-- LEFT: FILTERABLE PROGRAM LIST -->
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <h2>Programs</h2>
+            <span id="calCountPill" class="adm-pill">0</span>
+          </div>
+
+          <div class="adm-grid-2" style="gap:8px; margin-bottom:8px;">
+            <select id="calMonthFilter" class="adm-select adm-select-sm">
+              <option value="all">All Months</option>
+              <option value="dec-jan">Dec–Jan</option>
+              <option value="feb">Feb</option>
+              <option value="mar">Mar</option>
+              <option value="apr-may">Apr–May</option>
+              <option value="jun">Jun</option>
+              <option value="jul">Jul</option>
+              <option value="aug">Aug</option>
+              <option value="sep">Sep</option>
+              <option value="oct">Oct</option>
+              <option value="nov-dec">Nov–Dec</option>
+              <option value="rolling">Rolling</option>
+            </select>
+            <select id="calStatusFilter" class="adm-select adm-select-sm">
+              <option value="all">All Status</option>
+              <option value="Open Now">Open Now</option>
+              <option value="Confirmed">Confirmed</option>
+              <option value="Expected">Expected</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+
+          <div class="adm-search-pill" style="height:36px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <input type="text" id="calSearchInput" placeholder="Search company, program, Unstop..." autocomplete="off" />
+          </div>
+
+          <div id="calList" class="adm-cat-list adm-list-scroll">
+            <p class="adm-hint">Loading calendar programs...</p>
+          </div>
+        </section>
+
+        <!-- RIGHT: EDITOR FORM -->
+        <section class="adm-card" style="margin-bottom:0;">
+          <div class="adm-card-head">
+            <div>
+              <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                <h2 id="editorHeading">New Calendar Program</h2>
+                <span id="dirtyPill" class="adm-pill warn" style="display:none;">Unsaved</span>
+                <span id="statusBadge" class="adm-pill" style="display:none;">Expected</span>
+              </div>
+              <div id="editorSub" class="adm-hint" style="margin-top:2px;">Add or update any internship, hackathon, or off-campus placement drive.</div>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" id="quickOpenNowBtn" class="adm-btn-ghost adm-btn-sm" style="display:none;">Mark Open Now</button>
+            </div>
+          </div>
+
+          <div id="calMsgBox" class="adm-status-box" role="status"></div>
+
+          <form id="calForm" autocomplete="off">
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="evCompany">Company *</label>
+                <div class="adm-inline-row">
+                  <input type="text" id="evCompany" class="adm-input" placeholder="e.g. Walmart" required />
+                  <button type="button" id="detectLogoBtn" class="adm-btn-ghost adm-btn-sm" style="height:42px;">Detect Logo</button>
+                </div>
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="evProgram">Program Name *</label>
+                <input type="text" id="evProgram" class="adm-input" placeholder="e.g. Walmart Sparkplug" required />
+              </div>
+            </div>
+
+            <div class="cal-adm-grid-3">
+              <div class="adm-field">
+                <label class="adm-label" for="evMonthKey">Month Bucket *</label>
+                <select id="evMonthKey" class="adm-select">
+                  <option value="dec-jan">Dec 2026 – Jan 2027</option>
+                  <option value="feb">February 2027</option>
+                  <option value="mar">March 2027</option>
+                  <option value="apr-may">April – May 2027</option>
+                  <option value="jun">June 2027</option>
+                  <option value="jul">July 2027</option>
+                  <option value="aug">August 2027</option>
+                  <option value="sep">September 2027</option>
+                  <option value="oct">October 2027</option>
+                  <option value="nov-dec">November – December 2027</option>
+                  <option value="rolling">Rolling / Campus Drives</option>
+                </select>
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="evTrack">Track *</label>
+                <select id="evTrack" class="adm-select">
+                  <option value="Internship">Internship</option>
+                  <option value="Full-Time">Full-Time</option>
+                  <option value="Challenge">Challenge</option>
+                  <option value="Diversity">Diversity</option>
+                  <option value="Open Source">Open Source</option>
+                  <option value="PSU / Research">PSU / Research</option>
+                </select>
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="evStatus">Status *</label>
+                <select id="evStatus" class="adm-select">
+                  <option value="Open Now">Open Now</option>
+                  <option value="Confirmed">Confirmed</option>
+                  <option value="Expected">Expected</option>
+                  <option value="Closed">Closed</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="cal-adm-grid-3">
+              <div class="adm-field">
+                <label class="adm-label" for="evTypeLabel">Display Type Tag</label>
+                <input type="text" id="evTypeLabel" class="adm-input" placeholder="e.g. 6M Intern → FTE" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="evPlatform">Platform</label>
+                <input type="text" id="evPlatform" class="adm-input" placeholder="e.g. Unstop / Workday / MyCareernet" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="evDateLabel">Date / Window Text</label>
+                <input type="text" id="evDateLabel" class="adm-input" placeholder="e.g. Oct – Nov or Apply by 13 Jan" />
+              </div>
+            </div>
+
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="evStipend">Stipend / CTC</label>
+                <input type="text" id="evStipend" class="adm-input" placeholder="e.g. ₹75k/mo stipend → 25+ LPA CTC" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="evBatchLabel">Batch Display Label</label>
+                <input type="text" id="evBatchLabel" class="adm-input" placeholder="e.g. 2028 (6M Jan–Jun) / 2029" />
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label">Filterable Batches &amp; Highlight</label>
+              <div class="cal-adm-check-row" id="evBatchChecks">
+                <label><input type="checkbox" value="2026" /> 2026</label>
+                <label><input type="checkbox" value="2027" /> 2027</label>
+                <label><input type="checkbox" value="2028" checked /> 2028</label>
+                <label><input type="checkbox" value="2029" /> 2029</label>
+                <label><input type="checkbox" value="2030+" /> 2030+</label>
+                <span style="margin-left:auto;">
+                  <label><input type="checkbox" id="evHighPay" /> High Stipend / 20+ LPA</label>
+                </span>
+              </div>
+            </div>
+
+            <div class="adm-grid-2">
+              <div class="adm-field">
+                <label class="adm-label" for="evLogoUrl">Logo URL (auto favicon or https://...)</label>
+                <div class="adm-inline-row">
+                  <img id="evLogoPreview" class="adm-logo-thumb" alt="Logo preview" style="display:none;" />
+                  <input type="text" id="evLogoUrl" class="adm-input" placeholder="https://www.google.com/s2/favicons?domain=..." />
+                </div>
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="evApplyUrl">Official Apply / Portal URL (optional)</label>
+                <input type="url" id="evApplyUrl" class="adm-input" placeholder="https://... (shows Apply button in drawer when filled)" />
+              </div>
+            </div>
+
+            <div class="cal-adm-grid-3">
+              <div class="adm-field">
+                <label class="adm-label" for="evDomain">Company Domain (optional)</label>
+                <input type="text" id="evDomain" class="adm-input adm-input-sm" placeholder="e.g. walmart.com" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="evGcalDay">Google Cal Reminder Day (1–28)</label>
+                <input type="number" id="evGcalDay" class="adm-input adm-input-sm" min="1" max="28" value="10" />
+              </div>
+              <div class="adm-field">
+                <label class="adm-label" for="evOrder">Sort Order</label>
+                <input type="number" id="evOrder" class="adm-input adm-input-sm" min="1" value="1" />
+              </div>
+            </div>
+
+            <div class="adm-field">
+              <label class="adm-label" for="evNotes">Strategy / Eligibility Notes</label>
+              <textarea id="evNotes" class="adm-textarea" style="min-height:84px;" placeholder="e.g. Requires referral before portal opens, 2 annual waves, CGPA 7+..."></textarea>
+            </div>
+
+            <div class="adm-form-actions">
+              <button type="button" id="calDeleteBtn" class="adm-btn-danger" style="display:none;">Delete Program</button>
+              <div style="display:flex; gap:8px; margin-left:auto;">
+                <button type="button" id="calResetBtn" class="adm-btn-ghost">Reset</button>
+                <button type="submit" id="calSaveBtn" class="adm-btn-primary">Add Program</button>
+              </div>
+            </div>
+          </form>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="/js/admin-core.js?v=9"></script>
+  <script src="/js/footer.js?v=4"></script>
+  <script>
+    (() => {
+      const { esc, safeHref, apiFetch, toast, renderSidebar, bindLockForm } = window.TUAdmin;
+      renderSidebar('calendar');
+
+      let events = [];
+      let monthsMeta = {};
+      let selectedId = null;
+      let currentDoc = null;
+      let isDirty = false;
+
+      const calMonthFilter = document.getElementById('calMonthFilter');
+      const calStatusFilter = document.getElementById('calStatusFilter');
+      const calSearchInput = document.getElementById('calSearchInput');
+      const calCountPill = document.getElementById('calCountPill');
+      const calList = document.getElementById('calList');
+
+      const editorHeading = document.getElementById('editorHeading');
+      const editorSub = document.getElementById('editorSub');
+      const dirtyPill = document.getElementById('dirtyPill');
+      const statusBadge = document.getElementById('statusBadge');
+      const quickOpenNowBtn = document.getElementById('quickOpenNowBtn');
+      const calMsgBox = document.getElementById('calMsgBox');
+      const calForm = document.getElementById('calForm');
+
+      const evCompany = document.getElementById('evCompany');
+      const evProgram = document.getElementById('evProgram');
+      const evMonthKey = document.getElementById('evMonthKey');
+      const evTrack = document.getElementById('evTrack');
+      const evStatus = document.getElementById('evStatus');
+      const evTypeLabel = document.getElementById('evTypeLabel');
+      const evPlatform = document.getElementById('evPlatform');
+      const evDateLabel = document.getElementById('evDateLabel');
+      const evStipend = document.getElementById('evStipend');
+      const evBatchLabel = document.getElementById('evBatchLabel');
+      const evBatchChecks = document.getElementById('evBatchChecks');
+      const evHighPay = document.getElementById('evHighPay');
+      const evLogoUrl = document.getElementById('evLogoUrl');
+      const evLogoPreview = document.getElementById('evLogoPreview');
+      const evApplyUrl = document.getElementById('evApplyUrl');
+      const evDomain = document.getElementById('evDomain');
+      const evGcalDay = document.getElementById('evGcalDay');
+      const evOrder = document.getElementById('evOrder');
+      const evNotes = document.getElementById('evNotes');
+
+      const detectLogoBtn = document.getElementById('detectLogoBtn');
+      const calSaveBtn = document.getElementById('calSaveBtn');
+      const calDeleteBtn = document.getElementById('calDeleteBtn');
+
+      const setDirty = (v) => { isDirty = Boolean(v); dirtyPill.style.display = isDirty ? 'inline-flex' : 'none'; };
+      const showMsg = (msg, isErr = false) => {
+        if (!msg) { calMsgBox.style.display = 'none'; return; }
+        calMsgBox.textContent = msg;
+        calMsgBox.classList.toggle('is-err', isErr);
+        calMsgBox.style.display = 'block';
+      };
+
+      const syncLogo = () => {
+        const u = safeHref(evLogoUrl.value.trim());
+        if (u) { evLogoPreview.src = u; evLogoPreview.style.display = 'block'; }
+        else evLogoPreview.style.display = 'none';
+      };
+      evLogoPreview.addEventListener('error', () => { evLogoPreview.style.display = 'none'; });
+
+      const statusPillCls = (s) => {
+        if (s === 'Open Now') return 'ok';
+        if (s === 'Closed') return 'bad';
+        if (s === 'Confirmed') return 'warn';
+        return '';
+      };
+
+      const getCheckedBatches = () =>
+        [...evBatchChecks.querySelectorAll('input[type="checkbox"]:not(#evHighPay)')]
+          .filter((cb) => cb.checked)
+          .map((cb) => cb.value);
+
+      const setCheckedBatches = (list) => {
+        const set = new Set(Array.isArray(list) ? list : ['2028']);
+        evBatchChecks.querySelectorAll('input[type="checkbox"]:not(#evHighPay)').forEach((cb) => {
+          cb.checked = set.has(cb.value);
+        });
+      };
+
+      const renderList = () => {
+        const mFlt = calMonthFilter.value;
+        const sFlt = calStatusFilter.value;
+        const q = calSearchInput.value.trim().toLowerCase();
+
+        const filtered = events.filter((e) => {
+          if (mFlt !== 'all' && e.monthKey !== mFlt) return false;
+          if (sFlt !== 'all' && e.status !== sFlt) return false;
+          if (q) {
+            const hay = `${e.company} ${e.program} ${e.platform} ${e.stipend} ${e.batchLabel}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        calCountPill.textContent = `${filtered.length} / ${events.length}`;
+        if (!filtered.length) {
+          calList.innerHTML = '<p class="adm-hint">No matching programs.</p>';
+          return;
+        }
+
+        calList.innerHTML = filtered
+          .map((e) => {
+            const mShort = (monthsMeta[e.monthKey] && monthsMeta[e.monthKey].short) || e.monthKey;
+            return `
+              <div class="adm-cat-item ${String(e._id) === String(selectedId) ? 'active' : ''}" data-cal-id="${esc(e._id)}">
+                <div class="adm-cat-info">
+                  <div class="adm-cat-name">${esc(e.company)} — ${esc(e.program)}</div>
+                  <div class="adm-cat-meta">
+                    <span class="adm-pill ${statusPillCls(e.status)}">${esc(e.status)}</span>
+                    <span class="adm-pill">${esc(mShort)}</span>
+                    <span>${esc(e.batchLabel)}</span>
+                  </div>
+                </div>
+              </div>`;
+          })
+          .join('');
+      };
+
+      const fillForm = (doc) => {
+        showMsg('');
+        if (!doc) {
+          selectedId = null;
+          currentDoc = null;
+          editorHeading.textContent = 'New Calendar Program';
+          editorSub.textContent = 'Add a new internship, hackathon, or placement drive.';
+          statusBadge.style.display = 'none';
+          quickOpenNowBtn.style.display = 'none';
+          calDeleteBtn.style.display = 'none';
+          calSaveBtn.textContent = 'Add Program';
+
+          evCompany.value = '';
+          evProgram.value = '';
+          evMonthKey.value = 'dec-jan';
+          evTrack.value = 'Internship';
+          evStatus.value = 'Expected';
+          evTypeLabel.value = 'Internship';
+          evPlatform.value = '';
+          evDateLabel.value = '';
+          evStipend.value = '';
+          evBatchLabel.value = '2028';
+          setCheckedBatches(['2028']);
+          evHighPay.checked = false;
+          evLogoUrl.value = '';
+          evApplyUrl.value = '';
+          evDomain.value = '';
+          evGcalDay.value = '10';
+          evOrder.value = String(events.length + 1);
+          evNotes.value = '';
+        } else {
+          selectedId = String(doc._id);
+          currentDoc = doc;
+          editorHeading.textContent = `Edit: ${doc.company}`;
+          editorSub.textContent = doc.program || '';
+          statusBadge.textContent = doc.status || 'Expected';
+          statusBadge.className = `adm-pill ${statusPillCls(doc.status)}`;
+          statusBadge.style.display = 'inline-flex';
+          quickOpenNowBtn.textContent = doc.status === 'Open Now' ? 'Mark Expected' : 'Mark Open Now';
+          quickOpenNowBtn.style.display = 'inline-flex';
+          calDeleteBtn.style.display = 'inline-flex';
+          calSaveBtn.textContent = 'Save Changes';
+
+          evCompany.value = doc.company || '';
+          evProgram.value = doc.program || '';
+          evMonthKey.value = doc.monthKey || 'dec-jan';
+          evTrack.value = doc.track || 'Internship';
+          evStatus.value = doc.status || 'Expected';
+          evTypeLabel.value = doc.typeLabel || '';
+          evPlatform.value = doc.platform || '';
+          evDateLabel.value = doc.dateLabel || '';
+          evStipend.value = doc.stipend || '';
+          evBatchLabel.value = doc.batchLabel || '';
+          setCheckedBatches(doc.batches);
+          evHighPay.checked = Boolean(doc.highPay);
+          evLogoUrl.value = doc.logoUrl || '';
+          evApplyUrl.value = doc.applyUrl || '';
+          evDomain.value = doc.domain || '';
+          evGcalDay.value = String(doc.gcalDay || 10);
+          evOrder.value = String(doc.order || 1);
+          evNotes.value = doc.notes || '';
+        }
+        syncLogo();
+        setDirty(false);
+        renderList();
+      };
+
+      const loadAll = async (pickId = null) => {
+        try {
+          const res = await fetch('/api/calendar');
+          const data = await res.json();
+          monthsMeta = data.months || {};
+          events = Array.isArray(data.events) ? data.events : [];
+          renderList();
+          if (pickId) {
+            const match = events.find((x) => String(x._id) === String(pickId));
+            fillForm(match || events[0] || null);
+          } else if (!selectedId && events.length) {
+            fillForm(events[0]);
+          } else if (!events.length) {
+            fillForm(null);
+          }
+        } catch {
+          calList.innerHTML = '<p class="adm-hint">Failed to load calendar.</p>';
+        }
+      };
+
+      document.getElementById('newCalBtn').addEventListener('click', () => {
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        fillForm(null);
+        evCompany.focus();
+      });
+
+      calMonthFilter.addEventListener('change', renderList);
+      calStatusFilter.addEventListener('change', renderList);
+      calSearchInput.addEventListener('input', renderList);
+
+      calList.addEventListener('click', (e) => {
+        const card = e.target.closest('[data-cal-id]');
+        if (!card || String(card.dataset.calId) === String(selectedId)) return;
+        if (isDirty && !window.confirm('Discard unsaved changes?')) return;
+        const found = events.find((x) => String(x._id) === String(card.dataset.calId));
+        if (found) fillForm(found);
+      });
+
+      [evCompany, evProgram, evMonthKey, evTrack, evStatus, evTypeLabel, evPlatform, evDateLabel, evStipend, evBatchLabel, evApplyUrl, evDomain, evGcalDay, evOrder, evNotes, evHighPay].forEach((el) => {
+        el.addEventListener('input', () => setDirty(true));
+        el.addEventListener('change', () => setDirty(true));
+      });
+      evBatchChecks.addEventListener('change', () => setDirty(true));
+      evLogoUrl.addEventListener('input', () => { syncLogo(); setDirty(true); });
+
+      detectLogoBtn.addEventListener('click', async () => {
+        const comp = evCompany.value.trim();
+        if (!comp) return showMsg('Enter a Company name first.', true);
+        detectLogoBtn.disabled = true;
+        try {
+          const r = await fetch(`/api/logo/resolve?company=${encodeURIComponent(comp)}&applyLink=${encodeURIComponent(evApplyUrl.value.trim())}`);
+          const d = await r.json();
+          if (d.logoUrl) {
+            evLogoUrl.value = d.logoUrl;
+            if (d.domain && !evDomain.value.trim()) evDomain.value = d.domain;
+            syncLogo();
+            setDirty(true);
+            toast('Logo detected');
+          } else {
+            toast('No logo found');
+          }
+        } catch {
+          toast('Logo lookup failed');
+        } finally {
+          detectLogoBtn.disabled = false;
+        }
+      });
+
+      quickOpenNowBtn.addEventListener('click', async () => {
+        if (!selectedId || !currentDoc) return;
+        const nextStatus = currentDoc.status === 'Open Now' ? 'Expected' : 'Open Now';
+        quickOpenNowBtn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/calendar/${encodeURIComponent(selectedId)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status: nextStatus })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            await loadAll(data._id);
+            toast(`Status set to ${nextStatus}`);
+          }
+        } finally {
+          quickOpenNowBtn.disabled = false;
+        }
+      });
+
+      document.getElementById('syncSeedBtn').addEventListener('click', async () => {
+        if (!window.confirm('Add any missing programs from the default 143-program dataset (existing edits stay intact)?')) return;
+        try {
+          const res = await apiFetch('/api/calendar/seed-defaults', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ replaceAll: false })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            await loadAll(selectedId);
+            toast(`Synced (${data.seeded} added)`);
+          }
+        } catch {}
+      });
+
+      document.getElementById('calResetBtn').addEventListener('click', () => fillForm(currentDoc));
+
+      calForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        showMsg('');
+        const batches = getCheckedBatches();
+        const payload = {
+          company: evCompany.value.trim(),
+          program: evProgram.value.trim(),
+          monthKey: evMonthKey.value,
+          track: evTrack.value,
+          status: evStatus.value,
+          typeLabel: evTypeLabel.value.trim() || evTrack.value,
+          platform: evPlatform.value.trim() || 'Company Portal',
+          dateLabel: evDateLabel.value.trim(),
+          stipend: evStipend.value.trim() || 'Not disclosed',
+          batches: batches.length ? batches : ['2028'],
+          batchLabel: evBatchLabel.value.trim() || (batches.length ? batches.join(' / ') : '2028'),
+          highPay: evHighPay.checked,
+          logoUrl: evLogoUrl.value.trim(),
+          applyUrl: evApplyUrl.value.trim(),
+          domain: evDomain.value.trim(),
+          gcalDay: Number(evGcalDay.value) || 10,
+          order: Number(evOrder.value) || 1,
+          notes: evNotes.value.trim()
+        };
+
+        if (!payload.company || !payload.program) {
+          return showMsg('Company and Program Name are required.', true);
+        }
+
+        const isEdit = Boolean(selectedId);
+        calSaveBtn.disabled = true;
+        calSaveBtn.textContent = isEdit ? 'Saving...' : 'Adding...';
+        try {
+          const res = await apiFetch(
+            isEdit ? `/api/calendar/${encodeURIComponent(selectedId)}` : '/api/calendar',
+            {
+              method: isEdit ? 'PUT' : 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            }
+          );
+          const data = await res.json();
+          if (!res.ok) return showMsg(data.message || 'Save failed.', true);
+          await loadAll(data._id);
+          showMsg(isEdit ? 'Program updated.' : 'Program added.');
+          toast(isEdit ? 'Saved' : 'Added');
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error.', true);
+        } finally {
+          calSaveBtn.disabled = false;
+          calSaveBtn.textContent = selectedId ? 'Save Changes' : 'Add Program';
+        }
+      });
+
+      calDeleteBtn.addEventListener('click', async () => {
+        if (!selectedId || !currentDoc) return;
+        if (!window.confirm(`Delete "${currentDoc.company} — ${currentDoc.program}" permanently?`)) return;
+        calDeleteBtn.disabled = true;
+        try {
+          const res = await apiFetch(`/api/calendar/${encodeURIComponent(selectedId)}`, { method: 'DELETE' });
+          if (!res.ok) return showMsg('Delete failed.', true);
+          selectedId = null;
+          currentDoc = null;
+          setDirty(false);
+          await loadAll(null);
+          toast('Deleted');
+        } catch (err) {
+          if (!err?.authExpired) showMsg('Network error.', true);
+        } finally {
+          calDeleteBtn.disabled = false;
+        }
+      });
+
+      bindLockForm(() => loadAll(null));
+    })();
+  </script>
+</body>
+</html>

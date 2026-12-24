@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Internship and Placement Calendar 2027 - 2028</title>
+  <meta name="description" content="Complete Internship and Placement Calendar 2027 - 2028 for Indian engineering students (2027, 2028 &amp; 2029 batches). Month-by-month off-campus drives, stipends, Unstop, Workday &amp; big-tech deadlines." />
+  <meta name="keywords" content="internship and placement calendar 2027 2028, 2028 batch internship calendar, off campus placement calendar india, summer internship 2027 2028 dates, tech hiring calendar india" />
+  <link rel="canonical" href="https://techupdates.me/calendar" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="TechUpdates" />
+  <meta property="og:title" content="Internship and Placement Calendar 2027 - 2028 | TechUpdates" />
+  <meta property="og:description" content="Month-by-month roadmap of 140+ tech internships, off-campus placements, hackathons, stipends, and eligible batches across India." />
+  <meta property="og:url" content="https://techupdates.me/calendar" />
+  <meta property="og:image" content="https://techupdates.me/images/logo2.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="Internship and Placement Calendar 2027 - 2028 | TechUpdates" />
+  <meta name="twitter:description" content="140+ verified tech internships, off-campus placements, stipends, and hiring challenges month by month." />
+  <link rel="icon" type="image/png" href="/images/logo2.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/calendar.css?v=1" />
+  <script src="/js/theme.js?v=2"></script>
+  <!-- CALENDAR_SCHEMA_LD -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="nav-left">
+        <a href="/" class="brand"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <div class="nav-links">
+          <a href="/">Jobs</a>
+          <a href="/prep">Prep Hub</a>
+          <a href="/oa">OA Questions</a>
+          <a href="/experiences">Experiences</a>
+          <a href="/calendar" class="active">Calendar</a>
+          <a href="/blog">Blog</a>
+        </div>
+      </div>
+      <div class="nav-right">
+        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer" class="nav-icon-btn" title="WhatsApp Job Alerts" aria-label="WhatsApp Job Alerts">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+          </svg>
+        </a>
+        <a href="/signin" class="nav-signin-pill">Sign in</a>
+        <div class="tu-menu-wrap">
+          <button type="button" id="tuMenuToggleBtn" class="nav-icon-btn" aria-expanded="false" aria-label="Open menu">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="4" y1="7" x2="20" y2="7"/>
+              <line x1="4" y1="12" x2="20" y2="12"/>
+              <line x1="4" y1="17" x2="20" y2="17"/>
+            </svg>
+          </button>
+          <div id="tuMenuPopover" class="tu-menu-popover">
+            <a href="/calendar">Placement Calendar</a>
+            <a href="/blog">Blog</a>
+            <a href="/about.html">About</a>
+            <a href="/contact.html">Contact</a>
+            <a href="/privacy.html">Privacy policy</a>
+            <a href="/terms.html">Terms</a>
+            <div class="tu-menu-divider"></div>
+            <button type="button" data-theme-toggle class="tu-menu-action">
+              <span data-theme-icon></span>
+              <span data-theme-label>Switch theme</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <header class="cal-hero">
+    <div class="cal-hero-top">
+      <div>
+        <h1>Internship &amp; Placement <span>Calendar 2027–2028</span></h1>
+        <p class="cal-hero-sub">
+          Month-by-month hiring radar for 2027, 2028 &amp; 2029 batches — covering Big Tech, banks, unicorns, Unstop, Workday, MyCareernet, HackerRank, and open-source programs with verified stipends and 1-click reminders.
+        </p>
+      </div>
+    </div>
+
+    <div class="cal-hero-stats">
+      <button type="button" id="calLiveJumpBtn" class="cal-stat-pill is-live">
+        <span class="cal-live-dot" aria-hidden="true"></span>
+        <span id="calOpenNowCount">Loading live drives...</span>
+      </button>
+      <span class="cal-stat-pill" id="calTotalCountPill">143 Programs</span>
+      <span class="cal-stat-pill" id="calSavedCountPill">Saved: 0</span>
+
+      <div class="cal-view-switch" id="calViewSwitch" role="tablist" aria-label="Calendar view mode">
+        <div class="cal-view-slider" id="calViewSlider"></div>
+        <button type="button" class="cal-view-btn active" data-view="timeline">Timeline Cards</button>
+        <button type="button" class="cal-view-btn" data-view="table">Compact Table</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="cal-month-rail-wrap">
+    <nav class="cal-month-rail" id="calMonthRail" aria-label="Filter by month"></nav>
+  </div>
+
+  <section class="cal-controls-shell" aria-label="Calendar Filters">
+    <div class="cal-filter-card">
+      <div class="cal-filter-top">
+        <div class="cal-search-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--muted); flex-shrink:0;">
+            <circle cx="11" cy="11" r="8"/>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+          <input type="text" id="calSearchInput" placeholder="Search company, program, platform (e.g., Agoda, Sigmoid, Walmart, Unstop, Workday)..." autocomplete="off" />
+        </div>
+
+        <div class="cal-batch-row" id="calBatchFilters">
+          <span class="cal-filter-label">Batch</span>
+          <button type="button" class="cal-pill-btn active" data-batch="all">All</button>
+          <button type="button" class="cal-pill-btn" data-batch="2027">2027</button>
+          <button type="button" class="cal-pill-btn" data-batch="2028">2028</button>
+          <button type="button" class="cal-pill-btn" data-batch="2029">2029</button>
+          <button type="button" class="cal-pill-btn" data-batch="2030+">2030+</button>
+        </div>
+      </div>
+
+      <div class="cal-track-row" id="calTrackFilters">
+        <span class="cal-filter-label">Track</span>
+        <button type="button" class="cal-pill-btn active" data-track="all">All Tracks</button>
+        <button type="button" class="cal-pill-btn" data-track="Internship">Internships</button>
+        <button type="button" class="cal-pill-btn" data-track="Full-Time">Full-Time</button>
+        <button type="button" class="cal-pill-btn" data-track="Challenge">Challenges / Hackathons</button>
+        <button type="button" class="cal-pill-btn" data-track="Diversity">Diversity</button>
+        <button type="button" class="cal-pill-btn" data-track="Open Source">Open Source</button>
+        <button type="button" class="cal-pill-btn" data-track="PSU / Research">PSU / Research</button>
+      </div>
+
+      <div class="cal-quick-toggles">
+        <div class="cal-quick-left">
+          <button type="button" id="calToggleConfirmed" class="cal-toggle-chip">Open / Confirmed Only</button>
+          <button type="button" id="calToggleHighPay" class="cal-toggle-chip">High Stipend / 20+ LPA</button>
+          <button type="button" id="calToggleSaved" class="cal-toggle-chip">My Saved Watchlist</button>
+        </div>
+        <span class="cal-result-meta" id="calResultMeta">Showing all drives</span>
+      </div>
+    </div>
+  </section>
+
+  <main class="cal-main">
+    <div id="calViewport">
+      <!-- SSR_CALENDAR_START --><!-- SSR_CALENDAR_END -->
+    </div>
+
+    <section class="cal-seo-footer" aria-label="Placement Calendar FAQs and Notes">
+      <div class="cal-info-card">
+        <h2>Placement &amp; Internship Calendar 2027–2028 FAQs</h2>
+        <div class="cal-faq-list">
+          <div class="cal-faq-item">
+            <h3>Which batch should follow the 2027–2028 Placement &amp; Internship Calendar?</h3>
+            <p>The <strong>2028 batch</strong> uses this calendar for both immediate Summer 2027 internships (Jan–Mar) and full-time / 6-month placement drives starting July 2027. The <strong>2029 batch</strong> tracks 2nd-year diversity/STEP programs in Dec–Mar and Summer 2028 internships opening from June 2027 onward, while the <strong>2027 batch</strong> can target immediate 6-month internships and off-campus FTE drives.</p>
+          </div>
+          <div class="cal-faq-item">
+            <h3>When do Walmart Sparkathon, Walmart Sparkplug, and Flipkart GRiD open?</h3>
+            <p><strong>Flipkart GRiD 9.0</strong> and <strong>Walmart Sparkathon</strong> typically launch in <strong>June</strong> on MyCareernet and Unstop. <strong>Walmart Sparkplug</strong> (dedicated pre-final year summer internship challenge paying ₹1L–₹1.1L/mo) opens in <strong>October–November</strong>.</p>
+          </div>
+          <div class="cal-faq-item">
+            <h3>When do Agoda, Visa (Referral), and Sigmoid 6-month internships open?</h3>
+            <p><strong>Agoda</strong> hires SWE interns in two annual waves (<strong>Jan–Mar</strong> and <strong>Aug–Oct</strong>). <strong>Visa</strong> opens internal employee referrals in <strong>late July – mid-August</strong> ahead of its ~20 August Workday posting. <strong>Sigmoid</strong> runs its 6-month Jan–June SDE + Data Engineering internship drive (₹75k/mo stipend, 25+ LPA CTC) in <strong>October–November</strong>.</p>
+          </div>
+          <div class="cal-faq-item">
+            <h3>Are stipends and dates official or estimated?</h3>
+            <p>Entries marked <strong>Open Now</strong> or <strong>Confirmed</strong> reflect verified active dates. Entries marked <strong>Expected</strong> follow confirmed 2025/2026 hiring patterns so you can prepare DSA, resume, and referrals 3–4 weeks early. Reported stipends come from verified candidate offers where portals do not publish figures.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="cal-info-card">
+        <h2>Discontinued / Inactive in India</h2>
+        <p style="font-size:0.86rem; color:var(--muted); margin:0 0 10px; line-height:1.5;">
+          Avoid wasting prep cycles waiting for these previously popular programs that are currently discontinued or restricted for Indian undergrads:
+        </p>
+        <ul class="cal-discontinued-list">
+          <li><strong>Microsoft Engage:</strong> Discontinued; track Microsoft SWE Intern (Mid-Sep) &amp; Applied Sciences Intern (Apr) instead.</li>
+          <li><strong>Adobe Women-in-Tech Scholarship:</strong> Paused in its earlier form; apply via Adobe University Hackathon &amp; Product Intern.</li>
+          <li><strong>Zoho Schools Software Intake:</strong> Separate non-degree track; B.Tech graduates should apply via Zoho Off-Campus Drives.</li>
+          <li><strong>Jane Street / HRT / Millennium India Interns:</strong> No regular undergrad India SWE intake; focus on Quadeye, Tower Research, Graviton, and Citadel Discover.</li>
+          <li><strong>MLH Fellowship:</strong> India tracks heavily restricted; prioritize GSoC, LFX Mentorship, Summer of Bitcoin, Outreachy, and C4GT.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- SLIDE-OVER DETAIL DRAWER -->
+  <div id="calDrawerBackdrop" class="cal-drawer-backdrop" aria-hidden="true">
+    <aside class="cal-drawer" role="dialog" aria-modal="true" aria-labelledby="calDrawerTitle">
+      <div class="cal-drawer-head">
+        <strong id="calDrawerHeadLabel" style="font-size:0.86rem; color:var(--dark);">Program Details</strong>
+        <button type="button" id="calDrawerCloseBtn" class="btn-card-ghost" style="height:32px; padding:0 13px; font-size:0.8rem;">Close</button>
+      </div>
+      <div id="calDrawerBody" class="cal-drawer-body"></div>
+      <div id="calDrawerFoot" class="cal-drawer-foot"></div>
+    </aside>
+  </div>
+
+  <footer id="tuCompactFooter" class="tu-footer">
+    <div class="tu-footer-inner">
+      <div class="tu-footer-brand">
+        <a href="/"><img src="/images/logo1.png" alt="TechUpdates" /></a>
+        <p>Tech jobs, DSA sheets, OA questions, and interview notes.</p>
+      </div>
+      <div class="tu-footer-col">
+        <h4>Platform</h4>
+        <a href="/">Jobs</a>
+        <a href="/prep">Prep Hub</a>
+        <a href="/oa">OA Questions</a>
+        <a href="/experiences">Experiences</a>
+        <a href="/calendar">Calendar</a>
+      </div>
+      <div class="tu-footer-col">
+        <h4>Resources</h4>
+        <a href="/blog">Blog</a>
+        <a href="https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N" target="_blank" rel="noopener noreferrer">WhatsApp Alerts</a>
+        <a href="/signin">Sign in</a>
+      </div>
+      <div class="tu-footer-col">
+        <h4>Info</h4>
+        <a href="/about.html">About</a>
+        <a href="/contact.html">Contact</a>
+        <a href="/privacy.html">Privacy</a>
+        <a href="/terms.html">Terms</a>
+      </div>
+    </div>
+    <div class="tu-footer-bottom">
+      <span>TechUpdates &copy; 2026</span>
+      <span>techupdates.me</span>
+    </div>
+  </footer>
+
+  <nav class="mobile-bottom-dock" aria-label="Mobile Navigation">
+    <a href="/" class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg><span>Jobs</span></a>
+    <a href="/prep" class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg><span>Prep</span></a>
+    <a href="/oa" class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg><span>OA</span></a>
+    <a href="/experiences" class="dock-item"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>Exp</span></a>
+    <a href="/calendar" class="dock-item active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg><span>Calendar</span></a>
+  </nav>
+
+  <!-- CALENDAR_INITIAL_DATA -->
+  <script src="/js/calendar.js?v=1"></script>
+  <script src="/js/footer.js?v=4"></script>
+</body>
+</html>

@@ -13,6 +13,7 @@
         { key: 'categories', label: 'Categories & SEO', href: '/admin-categories.html', ready: true },
         { key: 'prep', label: 'Prep Hub & DSA', href: '/admin-prep.html', ready: true },
         { key: 'experiences', label: 'Experiences', href: '/admin-experiences.html', ready: true },
+        { key: 'calendar', label: 'Placement Calendar', href: '/admin-calendar.html', ready: true },
         { key: 'oa', label: 'OA Questions', href: '/admin-oa.html', ready: true },
         { key: 'jobs', label: 'Jobs', href: '/admin-jobs.html', ready: true },
         { key: 'blog', label: 'Blog', href: '/admin-blog.html', ready: true }
@@ -23,7 +24,8 @@
       items: [
         { key: 'live-home', label: 'View Jobs', href: '/', ready: true, external: true },
         { key: 'live-prep', label: 'View Prep Hub', href: '/prep', ready: true, external: true },
-        { key: 'live-exp', label: 'View Experiences', href: '/experiences', ready: true, external: true }
+        { key: 'live-exp', label: 'View Experiences', href: '/experiences', ready: true, external: true },
+        { key: 'live-cal', label: 'View Calendar', href: '/calendar', ready: true, external: true }
       ]
     }
   ];

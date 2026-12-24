@@ -9,6 +9,7 @@ const jobRoutes = require('./routes/jobRoutes');
 const prepRoutes = require('./routes/prepRoutes');
 const oaRoutes = require('./routes/oaRoutes');
 const experienceRoutes = require('./routes/experienceRoutes');
+const calendarRoutes = require('./routes/calendarRoutes');
 const Job = require('./models/Job');
 const PrepItem = require('./models/PrepItem');
 const PrepCategory = require('./models/PrepCategory');
@@ -17,6 +18,8 @@ const adminAgentRoutes = require('./routes/adminAgentRoutes');
 
 const OAQuestion = require('./models/OAQuestion');
 const InterviewExperience = require('./models/InterviewExperience');
+const CalendarEvent = require('./models/CalendarEvent');
+const { MONTH_META } = require('./data/calendarSeedData');
 const { resolveCompanyFavicon } = require('./utils/companyLogo');
 const { renderArticleMarkdown } = require('./utils/codeHighlight');
 const { cleanBatch, normalizeSourceLabel } = require('./utils/experienceAnalyzer');
@@ -328,6 +331,10 @@ app.get(['/jobs', '/jobs.html'], (req, res) => {
   res.redirect(301, '/');
 });
 
+app.get('/calendar.html', (req, res) => {
+  res.redirect(301, '/calendar');
+});
+
 app.get(['/blog', '/blog.html'], async (req, res) => {
   try {
     const templatePath = path.join(__dirname, 'public', 'blog.html');
@@ -480,6 +487,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
         'admin-jobs.html',
         'admin-oa.html',
         'admin-blog.html',
+        'admin-calendar.html',
         'signin.html',
         'blog-post.html'
       ].includes(baseName)
@@ -738,6 +746,7 @@ const renderJobPage = async (req, res, job) => {
           <li><a href="/prep">Company Wise DSA &amp; Interview Prep Hub</a></li>
           <li><a href="/oa">Company-Wise Online Assessment (OA) Questions</a></li>
           <li><a href="/experiences">Company-Wise Interview Experiences</a></li>
+          <li><a href="/calendar">Internship &amp; Placement Calendar 2027–2028</a></li>
         </ul>
       </div>`
     : '';
@@ -1022,10 +1031,11 @@ app.get('/llms.txt', async (req, res) => {
 
     const body = [
       '# TechUpdates',
-      '> Verified software engineering jobs, internships, company-wise DSA sheets, Online Assessment questions, and original Interview Experiences.',
+      '> Verified software engineering jobs, internships, placement calendar, company-wise DSA sheets, Online Assessment questions, and original Interview Experiences.',
       '',
       '## Main Sections',
       `- [Live Tech Jobs](${BASE_URL}/)`,
+      `- [Internship & Placement Calendar 2027-2028](${BASE_URL}/calendar)`,
       `- [Blog & Placement Guide](${BASE_URL}/blog)`,
       `- [Prep & DSA Hub](${BASE_URL}/prep)`,
       `- [Company-Wise Online Assessment Questions](${BASE_URL}/oa)`,
@@ -1057,6 +1067,7 @@ app.get('/sitemap.xml', async (req, res) => {
   try {
     const staticPages = [
       '/',
+      '/calendar',
       '/blog',
       '/prep',
       '/about.html',
@@ -1167,11 +1178,139 @@ app.use('/api/jobs', jobRoutes);
 app.use('/api/prep', prepRoutes);
 app.use('/api/oa', oaRoutes);
 app.use('/api/experiences', experienceRoutes);
+app.use('/api/calendar', calendarRoutes);
 
 app.get(['/admin', '/admin.html'], (req, res) => {
   res.set('Cache-Control', 'no-cache');
   res.set('X-Robots-Tag', 'noindex, nofollow');
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
+});
+
+app.get('/calendar', async (req, res) => {
+  try {
+    await calendarRoutes.ensureSeeded();
+    const templatePath = path.join(__dirname, 'public', 'calendar.html');
+    const [rawHtml, events] = await Promise.all([
+      fs.promises.readFile(templatePath, 'utf8'),
+      CalendarEvent.find({})
+        .sort({ monthOrder: 1, order: 1, serial: 1, company: 1 })
+        .limit(600)
+        .lean()
+    ]);
+
+    const orderedKeys = Object.keys(MONTH_META).sort(
+      (a, b) => (MONTH_META[a].order || 99) - (MONTH_META[b].order || 99)
+    );
+
+    const ssrSections = orderedKeys
+      .map((key) => {
+        const items = events.filter((e) => e.monthKey === key);
+        if (!items.length) return '';
+        const m = MONTH_META[key];
+        return `<section class="cal-month-section" id="month-${escapeHtml(key)}">
+          <h2>${escapeHtml(m.label)} (${items.length})</h2>
+          <ul>
+            ${items
+              .map(
+                (ev) =>
+                  `<li><strong>${escapeHtml(ev.company)} &mdash; ${escapeHtml(ev.program)}</strong> (${escapeHtml(ev.typeLabel || ev.track)} | Batch: ${escapeHtml(ev.batchLabel)} | Platform: ${escapeHtml(ev.platform)} | Stipend/CTC: ${escapeHtml(ev.stipend)} | ${escapeHtml(ev.dateLabel)})</li>`
+              )
+              .join('')}
+          </ul>
+        </section>`;
+      })
+      .filter(Boolean)
+      .join('');
+
+    const schemas = [
+      {
+        '@context': 'https://schema.org',
+        '@type': 'CollectionPage',
+        name: 'Internship and Placement Calendar 2027 - 2028',
+        description:
+          'Complete month-by-month tech internship and off-campus placement calendar for 2027, 2028, and 2029 engineering batches across India.',
+        url: `${BASE_URL}/calendar`,
+        publisher: {
+          '@type': 'Organization',
+          name: 'TechUpdates',
+          logo: { '@type': 'ImageObject', url: `${BASE_URL}/images/logo2.png` }
+        }
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'ItemList',
+        name: 'Top Tech Internships & Placement Drives 2027 - 2028',
+        numberOfItems: events.length,
+        itemListElement: events.slice(0, 40).map((ev, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          name: `${ev.company} — ${ev.program} (${ev.dateLabel})`
+        }))
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_URL}/` },
+          { '@type': 'ListItem', position: 2, name: 'Placement & Internship Calendar 2027-2028', item: `${BASE_URL}/calendar` }
+        ]
+      },
+      {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: [
+          {
+            '@type': 'Question',
+            name: 'Which batch should follow the 2027-2028 Placement and Internship Calendar?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'The 2028 batch uses this calendar for Summer 2027 internships (Jan–Mar) and full-time / 6-month placement drives starting July 2027. The 2029 batch tracks 2nd-year diversity/STEP programs in Dec–Mar and Summer 2028 internships from June 2027 onward.'
+            }
+          },
+          {
+            '@type': 'Question',
+            name: 'When do Flipkart GRiD 9.0, Walmart Sparkathon, and Walmart Sparkplug open?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'Flipkart GRiD 9.0 and Walmart Sparkathon typically open in June on MyCareernet and Unstop. Walmart Sparkplug opens in October–November on Unstop for pre-final year students.'
+            }
+          },
+          {
+            '@type': 'Question',
+            name: 'When do Agoda, Visa (Referral), and Sigmoid 6-month internships open?',
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: 'Agoda posts SWE internships twice a year (Jan–Mar and Aug–Oct). Visa opens internal referrals in late July – mid-August ahead of its August Workday window. Sigmoid runs its 6-month Jan–June SDE + DE internship drive (75k/mo stipend, 25+ LPA CTC) in October–November.'
+            }
+          }
+        ]
+      }
+    ];
+
+    const schemaTags = schemas
+      .map((s) => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`)
+      .join('\n  ');
+
+    const initialScript = `<script>window.__CALENDAR_INITIAL_DATA__ = ${safeInlineJson({
+      months: MONTH_META,
+      events
+    })};</script>`;
+
+    const html = rawHtml
+      .replace('<!-- CALENDAR_SCHEMA_LD -->', () => schemaTags)
+      .replace(
+        /<!-- SSR_CALENDAR_START -->[\s\S]*?<!-- SSR_CALENDAR_END -->/,
+        () => `<!-- SSR_CALENDAR_START --><div class="cal-timeline">${ssrSections}</div><!-- SSR_CALENDAR_END -->`
+      )
+      .replace('<!-- CALENDAR_INITIAL_DATA -->', () => initialScript);
+
+    res.set('Cache-Control', 'no-cache');
+    res.send(html);
+  } catch (err) {
+    console.error('GET /calendar error:', err);
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile(path.join(__dirname, 'public', 'calendar.html'));
+  }
 });
 
 app.get('/prep', async (req, res) => {
@@ -1680,6 +1819,7 @@ app.get('/experiences/:companySlug/:articleSlug', async (req, res) => {
         <li><a href="/experiences/${escapeHtml(item.slug)}">All ${escapeHtml(item.company)} Interview Experiences</a></li>
         <li><a href="/prep?category=company-dsa">Company-Wise DSA &amp; Interview Prep Hub</a></li>
         <li><a href="/oa">Company-Wise Online Assessment (OA) Questions</a></li>
+        <li><a href="/calendar">Internship &amp; Placement Calendar 2027–2028</a></li>
         <li><a href="/">Latest Verified Engineering Jobs &amp; Internships</a></li>
       </ul>
     </div>`;
