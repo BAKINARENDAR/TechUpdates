@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Internship and Placement Calendar 2027 - 2028</title>
+  <title>Internship and Placement Calendar 2027 - 2028 (140+ Tech Drives &amp; Stipends) | TechUpdates</title>
   <meta name="description" content="Complete Internship and Placement Calendar 2027 - 2028 for Indian engineering students (2027, 2028 &amp; 2029 batches). Month-by-month off-campus drives, stipends, Unstop, Workday &amp; big-tech deadlines." />
   <meta name="keywords" content="internship and placement calendar 2027 2028, 2028 batch internship calendar, off campus placement calendar india, summer internship 2027 2028 dates, tech hiring calendar india" />
   <link rel="canonical" href="https://techupdates.me/calendar" />
@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=13" />
-  <link rel="stylesheet" href="/css/calendar.css?v=1" />
+  <link rel="stylesheet" href="/css/calendar.css?v=2" />
   <script src="/js/theme.js?v=2"></script>
   <!-- CALENDAR_SCHEMA_LD -->
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-2043240701877097" crossorigin="anonymous"></script>
@@ -203,6 +203,23 @@
     </aside>
   </div>
 
+  <!-- SIGN-IN REQUIRED MODAL -->
+  <div id="calAuthBackdrop" class="cal-auth-backdrop" aria-hidden="true">
+    <div class="cal-auth-modal" role="dialog" aria-modal="true" aria-labelledby="calAuthTitle">
+      <div class="cal-auth-icon">
+        <img src="/images/logo2.png" alt="TechUpdates" />
+      </div>
+      <h3 id="calAuthTitle">Sign in to save drives</h3>
+      <p id="calAuthDesc">Sign in to your TechUpdates account to bookmark upcoming internship &amp; placement drives to your personal watchlist.</p>
+      <div class="cal-auth-actions">
+        <button type="button" id="calAuthCancelBtn" class="btn-card-ghost">Not now</button>
+        <a id="calAuthSignInLink" href="/signin?redirect=%2Fcalendar" class="btn-card-apply">Sign in</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="calToast" class="cal-toast" role="status" aria-live="polite"></div>
+
   <footer id="tuCompactFooter" class="tu-footer">
     <div class="tu-footer-inner">
       <div class="tu-footer-brand">
@@ -246,7 +263,7 @@
   </nav>
 
   <!-- CALENDAR_INITIAL_DATA -->
-  <script src="/js/calendar.js?v=1"></script>
+  <script src="/js/calendar.js?v=2"></script>
   <script src="/js/footer.js?v=4"></script>
 </body>
 </html>
