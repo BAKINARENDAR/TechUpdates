@@ -21,6 +21,16 @@
 
   const isMobileView = () => window.innerWidth <= 960;
 
+  const trackHomepageView = () => {
+    try {
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/jobs/track-view');
+      } else {
+        fetch('/api/jobs/track-view', { method: 'POST', keepalive: true }).catch(() => {});
+      }
+    } catch {}
+  };
+
   const esc = (str) =>
     String(str || '')
       .replace(/&/g, '&amp;')
@@ -49,6 +59,29 @@
     const days = Math.floor(hours / 24);
     if (days < 30) return `${days}d`;
     return `${Math.floor(days / 30)}mo`;
+  };
+
+  const formatAppliedCount = (count) => {
+    const n = Math.max(0, Number(count) || 0);
+    if (n >= 1000) {
+      const k = Math.floor(n / 100) / 10;
+      const label = Number.isInteger(k) ? `${k}k+` : `${k}k+`;
+      return `${label} applied`;
+    }
+    return `${n} applied`;
+  };
+
+  const syncAppliedBadges = (id, count) => {
+    const cleanCount = Math.max(0, Number(count) || 0);
+    const job = allJobs.find((j) => String(j._id) === String(id));
+    if (job) job.applyClicks = cleanCount;
+    if (detailCache.has(String(id))) {
+      detailCache.get(String(id)).applyClicks = cleanCount;
+    }
+    const label = formatAppliedCount(cleanCount);
+    document.querySelectorAll(`[data-applied-badge="${id}"]`).forEach((el) => {
+      el.textContent = label;
+    });
   };
 
   const cleanJobContent = (rawContent, applyLink = '') => {
@@ -220,7 +253,7 @@
     }
   };
 
-  const renderDetailPane = async (summaryJob) => {
+  const renderDetailPane = async (summaryJob, { skipViewTrack = false } = {}) => {
     if (!detailPane) return;
 
     if (!summaryJob) {
@@ -236,6 +269,7 @@
     const paintPane = (fullJob, isLoading = false) => {
       const target = fullJob || summaryJob;
       const age = formatRelativeAge(target.createdAt);
+      const appliedLabel = formatAppliedCount(target.applyClicks);
       const rawBody = target.content
         ? cleanJobContent(target.content, target.applyLink)
         : Array.isArray(target.highlights) && target.highlights.length
@@ -301,6 +335,8 @@
             <span>${summaryJob.isIntern ? 'Internship' : 'Full-time'}</span>
             <span>&middot;</span>
             <span>Posted ${esc(age)} ago</span>
+            <span>&middot;</span>
+            <span class="applied-count-inline" data-applied-badge="${esc(id)}">${esc(appliedLabel)}</span>
           </div>
 
           ${skillsHtml}
@@ -344,10 +380,19 @@
       const applyLinkEl = detailPane.querySelector('[data-track-click]');
       if (applyLinkEl) {
         applyLinkEl.addEventListener('click', () => {
+          const currentClicks = Math.max(0, Number(summaryJob.applyClicks) || 0);
+          syncAppliedBadges(id, currentClicks + 1);
           fetch(`/api/jobs/${encodeURIComponent(id)}/click`, {
             method: 'POST',
             keepalive: true
-          }).catch(() => {});
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              if (d && typeof d.applyClicks === 'number') {
+                syncAppliedBadges(id, d.applyClicks);
+              }
+            })
+            .catch(() => {});
         });
       }
     };
@@ -360,10 +405,12 @@
     paintPane(summaryJob, true);
 
     try {
-      const res = await fetch(`/api/jobs/${encodeURIComponent(id)}`);
+      const query = skipViewTrack ? '?noTrack=1' : '';
+      const res = await fetch(`/api/jobs/${encodeURIComponent(id)}${query}`);
       if (res.ok) {
         const full = await res.json();
         detailCache.set(id, full);
+        syncAppliedBadges(id, full.applyClicks);
         if (String(selectedJobId) === id) paintPane(full, false);
       }
     } catch {}
@@ -385,7 +432,7 @@
       }
     }
 
-    renderDetailPane(job);
+    renderDetailPane(job, { skipViewTrack: false });
 
     if (isMobileView() && openSheetOnMobile) {
       setMobileSheetState(true);
@@ -425,6 +472,7 @@
         const idStr = String(job._id);
         const jobUrl = `/job/${createJobSlug(job)}`;
         const age = formatRelativeAge(job.createdAt);
+        const appliedLabel = formatAppliedCount(job.applyClicks);
         const delayMs = Math.min(idx * 20, 200);
         const isSelected = idStr === selectedJobId;
 
@@ -475,6 +523,9 @@
               </div>
               <a href="${esc(jobUrl)}" class="btn-card-apply" data-stop-bubble="1"><span>Apply</span>${ARROW_RIGHT_SVG}</a>
             </div>
+            <div class="jcard-applied-row">
+              <span class="jcard-applied-text" data-applied-badge="${esc(idStr)}">${esc(appliedLabel)}</span>
+            </div>
           </article>
         `;
       })
@@ -482,7 +533,7 @@
 
     if (!isMobileView() || mobileSheetOpen) {
       const activeJob = filtered.find((j) => String(j._id) === selectedJobId) || filtered[0];
-      renderDetailPane(activeJob);
+      renderDetailPane(activeJob, { skipViewTrack: true });
     }
   };
 
@@ -490,10 +541,17 @@
     const clickTracked = e.target.closest('[data-track-click]');
     if (clickTracked) {
       const id = clickTracked.getAttribute('data-track-click');
+      const targetJob = allJobs.find((j) => String(j._id) === String(id));
+      if (targetJob) syncAppliedBadges(id, (Number(targetJob.applyClicks) || 0) + 1);
       fetch(`/api/jobs/${encodeURIComponent(id)}/click`, {
         method: 'POST',
         keepalive: true
-      }).catch(() => {});
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          if (d && typeof d.applyClicks === 'number') syncAppliedBadges(id, d.applyClicks);
+        })
+        .catch(() => {});
     }
 
     if (e.target.closest('[data-stop-bubble="1"]')) return;
@@ -543,10 +601,11 @@
       setMobileSheetState(false);
     }
     const current = allJobs.find((j) => String(j._id) === String(selectedJobId));
-    if (current && !isMobileView()) renderDetailPane(current);
+    if (current && !isMobileView()) renderDetailPane(current, { skipViewTrack: true });
   });
 
   const loadJobs = async () => {
+    trackHomepageView();
     try {
       const res = await fetch('/api/jobs');
       const data = await res.json();
@@ -567,7 +626,7 @@
       if (hashMatch && isMobileView() && selectedJobId === hashMatch[1]) {
         const targetJob = allJobs.find((j) => String(j._id) === selectedJobId);
         if (targetJob) {
-          renderDetailPane(targetJob);
+          renderDetailPane(targetJob, { skipViewTrack: false });
           setMobileSheetState(true);
         }
       }

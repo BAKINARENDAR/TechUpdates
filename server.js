@@ -11,6 +11,7 @@ const oaRoutes = require('./routes/oaRoutes');
 const experienceRoutes = require('./routes/experienceRoutes');
 const calendarRoutes = require('./routes/calendarRoutes');
 const Job = require('./models/Job');
+const DailyStat = require('./models/DailyStat');
 const PrepItem = require('./models/PrepItem');
 const PrepCategory = require('./models/PrepCategory');
 const authRoutes = require('./routes/authRoutes');
@@ -42,6 +43,34 @@ const BASE_URL = 'https://techupdates.me';
 const INDEX_JOB_PAGES = process.env.INDEX_JOB_PAGES === 'true';
 const INDEX_OA_HUB = process.env.INDEX_OA_HUB === 'true';
 const INDEX_EXPERIENCES = process.env.INDEX_EXPERIENCES !== 'false';
+
+const BOT_UA_RX =
+  /bot|crawl|spider|slurp|mediapartners|adsbot|lighthouse|pagespeed|headless|facebookexternalhit|whatsapp|telegrambot|twitterbot|linkedinbot|pingdom|uptimerobot|curl|wget|python-requests|axios/i;
+
+const getISTDateKey = (offsetDays = 0) => {
+  const now = new Date(Date.now() + offsetDays * 86400000);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(now);
+};
+
+const trackRealPageView = (req) => {
+  try {
+    const ua = String(req.headers['user-agent'] || '');
+    if (!ua || BOT_UA_RX.test(ua)) return;
+    const purpose = String(req.headers['sec-purpose'] || req.headers['purpose'] || '').toLowerCase();
+    if (purpose.includes('prefetch')) return;
+    const todayKey = getISTDateKey(0);
+    DailyStat.findOneAndUpdate(
+      { date: todayKey },
+      { $inc: { views: 1 } },
+      { upsert: true }
+    ).catch(() => {});
+  } catch {}
+};
 
 connectDB();
 
@@ -288,6 +317,15 @@ const formatJobRelativeAge = (dateStr) => {
   return `${Math.floor(days / 30)}mo`;
 };
 
+const formatAppliedCount = (count) => {
+  const n = Math.max(0, Number(count) || 0);
+  if (n >= 1000) {
+    const k = Math.floor(n / 100) / 10;
+    return `${k}k+ applied`;
+  }
+  return `${n} applied`;
+};
+
 const formatJobDescHtml = (text) => {
   const lines = String(text || '').split(/\r?\n/);
   const out = [];
@@ -367,6 +405,7 @@ app.get('/calendar.html', (req, res) => {
 });
 
 app.get(['/blog', '/blog.html'], async (req, res) => {
+  trackRealPageView(req);
   try {
     const templatePath = path.join(__dirname, 'public', 'blog.html');
     const [rawHtml, allBlogs] = await Promise.all([
@@ -398,6 +437,8 @@ app.get('/blog/:slug', async (req, res) => {
       html = setRobotsMeta(html, 'noindex');
       return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(html);
     }
+
+    trackRealPageView(req);
 
     const canonicalUrl = `${BASE_URL}/blog/${post.slug}`;
     const pageTitle = cleanPageTitle(post.title);
@@ -806,6 +847,9 @@ const renderJobPage = async (req, res, job) => {
     }
   }
 
+  const appliedClicks = Math.max(0, Number(job.applyClicks) || 0);
+  const appliedLabel = formatAppliedCount(appliedClicks);
+
   const metaParts = [job.location || 'India'];
   if (workMode && !String(job.location || '').toLowerCase().includes(workMode.toLowerCase())) {
     metaParts.push(workMode);
@@ -850,6 +894,8 @@ const renderJobPage = async (req, res, job) => {
 
         <div class="jd-meta-line" title="Posted on ${escapeHtml(postedDate)}">
           ${metaParts.map((m) => `<span>${escapeHtml(m)}</span>`).join('<span>&middot;</span>')}
+          <span>&middot;</span>
+          <span class="applied-count-inline" id="jdAppliedBadge">${escapeHtml(appliedLabel)}</span>
         </div>
 
         ${skillsHtml}
@@ -895,7 +941,8 @@ const renderJobPage = async (req, res, job) => {
     _id: String(job._id),
     title: job.title,
     company: job.company,
-    applyLink: job.applyLink
+    applyLink: job.applyLink,
+    applyClicks: appliedClicks
   })};</script>`;
 
   html = html.replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(pageTitle)}</title>`);
@@ -930,6 +977,8 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
     res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(html);
     return;
   }
+
+  trackRealPageView(req);
 
   const cleanTitle = cleanPageTitle(item.title);
   const cleanSummary = stripCycleYears(item.summary || '').replace(/curated(?=\d)/gi, 'curated ');
@@ -1230,6 +1279,7 @@ app.get(['/admin', '/admin.html'], (req, res) => {
 });
 
 app.get('/calendar', async (req, res) => {
+  trackRealPageView(req);
   try {
     await calendarRoutes.ensureSeeded();
     const templatePath = path.join(__dirname, 'public', 'calendar.html');
@@ -1358,6 +1408,7 @@ app.get('/calendar', async (req, res) => {
 });
 
 app.get('/prep', async (req, res) => {
+  trackRealPageView(req);
   try {
     const templatePath = path.join(__dirname, 'public', 'prep.html');
     const [rawHtml, categories, items, activeJobCompanies] = await Promise.all([
@@ -1560,6 +1611,7 @@ app.get('/prep/:slug', async (req, res) => {
 });
 
 app.get('/oa', async (req, res) => {
+  trackRealPageView(req);
   if (!INDEX_OA_HUB) {
     res.set('X-Robots-Tag', 'noindex, follow');
   }
@@ -1625,6 +1677,8 @@ app.get('/oa/:slug', async (req, res) => {
       return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(notFoundHtml);
     }
 
+    trackRealPageView(req);
+
     const cleanTitle = cleanPageTitle(item.title);
     const cleanSummary = stripCycleYears(item.summary || '');
     const pageTitle = cleanTitle;
@@ -1671,6 +1725,7 @@ app.get('/oa/:slug', async (req, res) => {
 
 // Company-Wise Interview Experiences Hub (zero outbound source links; indexes once written articles exist)
 app.get('/experiences', async (req, res) => {
+  trackRealPageView(req);
   try {
     const templatePath = path.join(__dirname, 'public', 'experiences.html');
     const [rawHtml, items] = await Promise.all([
@@ -1761,6 +1816,8 @@ app.get('/experiences/:companySlug/:articleSlug', async (req, res) => {
       );
       return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(rawHtml);
     }
+
+    trackRealPageView(req);
 
     const canonicalUrl = `${BASE_URL}/experiences/${item.slug}/${article.articleSlug}`;
     const pageTitle = cleanPageTitle(article.seoTitle || article.title);
@@ -2009,6 +2066,8 @@ app.get('/experiences/:slug', async (req, res) => {
       return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(notFoundHtml);
     }
 
+    trackRealPageView(req);
+
     const publicEntries = getPublicExpEntries(item).map(({ content, faqs, ...rest }) => rest);
     const publishedArticleCount = publicEntries.filter((e) => e.hasArticle).length;
 
@@ -2126,7 +2185,7 @@ app.get('/job/:slug', async (req, res) => {
     }
 
     const job = await Job.findById(id)
-      .select('title company location content applyLink logoUrl companyImage createdAt updatedAt')
+      .select('title company location content applyLink logoUrl companyImage applyClicks createdAt updatedAt')
       .lean();
 
     if (!job) {

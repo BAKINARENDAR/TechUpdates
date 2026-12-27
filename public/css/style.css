@@ -577,6 +577,32 @@ a {
 .jcard-actions { margin-top: 13px; padding-top: 11px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .jcard-actions-left { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
+.jcard-applied-row {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.jcard-applied-text {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #15803d;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.applied-count-inline {
+  color: #15803d;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+[data-theme="dark"] .jcard-applied-text,
+[data-theme="dark"] .applied-count-inline {
+  color: #4ade80;
+}
+
 .btn-card-ghost {
   display: inline-flex;
   align-items: center;

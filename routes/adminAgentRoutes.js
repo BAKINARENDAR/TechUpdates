@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('crypto');
 const Job = require('../models/Job');
+const DailyStat = require('../models/DailyStat');
 const PrepCategory = require('../models/PrepCategory');
 const PrepItem = require('../models/PrepItem');
 const OAQuestion = require('../models/OAQuestion');
@@ -53,6 +54,16 @@ const TOKEN_SECRET = process.env.AUTH_SECRET || process.env.ADMIN_PASSWORD || 't
 const ADMIN_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 const MAX_AGENT_STEPS = 12;
 const PROVIDER_TIMEOUT_MS = 45000;
+
+const getISTDateKey = (offsetDays = 0) => {
+  const now = new Date(Date.now() + offsetDays * 86400000);
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(now);
+};
 
 // ---------------- TOTP (GOOGLE AUTHENTICATOR) HELPERS ----------------
 
@@ -546,6 +557,79 @@ router.get('/overview', verifyAdmin, async (req, res) => {
   } catch (err) {
     console.error('GET /api/admin-agent/overview error:', err);
     res.status(500).json({ message: 'Failed to load dashboard overview.' });
+  }
+});
+
+// Persistent page views & apply clicks analytics (independent of job deletions)
+router.get('/stats', verifyAdmin, async (req, res) => {
+  try {
+    const selectedDate = String(req.query.date || '').trim() || getISTDateKey(0);
+    const todayKey = getISTDateKey(0);
+    const yesterdayKey = getISTDateKey(-1);
+    const monthPrefix = todayKey.slice(0, 7);
+
+    const allStats = await DailyStat.find().sort({ date: 1 }).lean();
+
+    let todayViews = 0;
+    let todayClicks = 0;
+    let yesterdayViews = 0;
+    let yesterdayClicks = 0;
+    let selectedViews = 0;
+    let selectedClicks = 0;
+    let monthlyViews = 0;
+    let monthlyClicks = 0;
+    let overallViews = 0;
+    let overallClicks = 0;
+
+    const statsMap = {};
+    for (const s of allStats) {
+      const v = Number(s.views) || 0;
+      const c = Number(s.clicks) || 0;
+      statsMap[s.date] = { views: v, clicks: c };
+
+      overallViews += v;
+      overallClicks += c;
+
+      if (s.date === todayKey) {
+        todayViews = v;
+        todayClicks = c;
+      }
+      if (s.date === yesterdayKey) {
+        yesterdayViews = v;
+        yesterdayClicks = c;
+      }
+      if (s.date === selectedDate) {
+        selectedViews = v;
+        selectedClicks = c;
+      }
+      if (s.date.startsWith(monthPrefix)) {
+        monthlyViews += v;
+        monthlyClicks += c;
+      }
+    }
+
+    const history = [];
+    for (let i = 13; i >= 0; i--) {
+      const key = getISTDateKey(-i);
+      const entry = statsMap[key] || { views: 0, clicks: 0 };
+      history.push({ date: key, views: entry.views, clicks: entry.clicks });
+    }
+
+    res.set('Cache-Control', 'no-store');
+    res.json({
+      todayKey,
+      yesterdayKey,
+      selectedDate,
+      today: { views: todayViews, clicks: todayClicks },
+      yesterday: { views: yesterdayViews, clicks: yesterdayClicks },
+      selected: { views: selectedViews, clicks: selectedClicks },
+      monthly: { views: monthlyViews, clicks: monthlyClicks },
+      overall: { views: overallViews, clicks: overallClicks },
+      history
+    });
+  } catch (err) {
+    console.error('GET /api/admin-agent/stats error:', err);
+    res.status(500).json({ message: 'Failed to load persistent analytics.' });
   }
 });
 

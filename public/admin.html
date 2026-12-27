@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/css/style.css?v=13" />
+  <link rel="stylesheet" href="/css/style.css?v=14" />
   <link rel="stylesheet" href="/css/admin.css?v=3" />
   <script src="/js/theme.js?v=2"></script>
 </head>
@@ -148,6 +148,61 @@
         </div>
       </section>
 
+      <!-- PERSISTENT PAGE VIEWS & CLICKS ANALYTICS (INDEPENDENT OF JOB DELETIONS) -->
+      <section class="adm-card" aria-label="Persistent page views and apply clicks">
+        <div class="adm-card-head">
+          <div>
+            <h2>Page Views &amp; Apply Clicks</h2>
+            <div class="adm-hint" style="margin-top:2px;">Stored independently in DailyStat — never lost when jobs are uploaded or deleted.</div>
+          </div>
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <input type="date" id="statsDateInput" class="adm-input adm-input-sm" style="width:auto;" aria-label="Select date for analytics" />
+            <button type="button" id="refreshStatsBtn" class="adm-btn-ghost adm-btn-sm">Refresh</button>
+            <span class="adm-pill ok">Real-Time</span>
+          </div>
+        </div>
+
+        <div class="adm-stats-grid" style="margin-top:12px; margin-bottom:14px;">
+          <div class="adm-stat-card">
+            <div class="adm-stat-label">Today Views</div>
+            <div class="adm-stat-val" id="statTodayViews">—</div>
+            <div class="adm-hint" id="statTodayClicksSub">0 apply clicks</div>
+          </div>
+          <div class="adm-stat-card">
+            <div class="adm-stat-label">Yesterday Views</div>
+            <div class="adm-stat-val" id="statYesterdayViews">—</div>
+            <div class="adm-hint" id="statYesterdayClicksSub">0 apply clicks</div>
+          </div>
+          <div class="adm-stat-card">
+            <div class="adm-stat-label" id="statSelectedLabel">Selected Day</div>
+            <div class="adm-stat-val" id="statSelectedViews">—</div>
+            <div class="adm-hint" id="statSelectedClicksSub">0 apply clicks</div>
+          </div>
+          <div class="adm-stat-card">
+            <div class="adm-stat-label">This Month Views</div>
+            <div class="adm-stat-val" id="statMonthViews">—</div>
+            <div class="adm-hint" id="statMonthClicksSub">0 apply clicks</div>
+          </div>
+          <div class="adm-stat-card">
+            <div class="adm-stat-label">Overall Views</div>
+            <div class="adm-stat-val" id="statOverallViews">—</div>
+            <div class="adm-hint">All-time visits</div>
+          </div>
+          <div class="adm-stat-card">
+            <div class="adm-stat-label">Overall Clicks</div>
+            <div class="adm-stat-val" id="statOverallClicks">—</div>
+            <div class="adm-hint">All-time applies</div>
+          </div>
+        </div>
+
+        <div class="adm-card-head" style="margin-top:6px; margin-bottom:6px;">
+          <h3 style="font-size:0.9rem; font-weight:700; color:var(--dark); margin:0;">Last 14 Days (IST)</h3>
+        </div>
+        <div id="analyticsHistoryList" class="adm-row-list">
+          <div class="adm-row-item"><span class="adm-row-sub">Loading traffic history...</span></div>
+        </div>
+      </section>
+
       <section class="adm-card">
         <div class="adm-card-head">
           <h2>Latest 5 Jobs</h2>
@@ -168,6 +223,29 @@
 
       renderSidebar('overview');
 
+      let cachedAdminPass = '';
+      const unlockFormEl = document.getElementById('unlockForm');
+      const passInputEl = document.getElementById('adminPassInput');
+      const lockBtnEl = document.getElementById('lockAdminBtn');
+      const statsDateInput = document.getElementById('statsDateInput');
+      const refreshStatsBtn = document.getElementById('refreshStatsBtn');
+
+      if (unlockFormEl && passInputEl) {
+        unlockFormEl.addEventListener(
+          'submit',
+          () => {
+            if (passInputEl.value) cachedAdminPass = passInputEl.value;
+          },
+          true
+        );
+      }
+
+      if (lockBtnEl) {
+        lockBtnEl.addEventListener('click', () => {
+          cachedAdminPass = '';
+        });
+      }
+
       document.getElementById('openQuickBotBtn').addEventListener('click', () => {
         openBotPopup({
           title: 'TU Bot Popup',
@@ -177,7 +255,83 @@
         });
       });
 
+      const formatNum = (n) => (Number(n) || 0).toLocaleString('en-IN');
+
+      const loadAnalytics = async (dateStr = '') => {
+        const histEl = document.getElementById('analyticsHistoryList');
+        if (!cachedAdminPass) {
+          histEl.innerHTML = '<div class="adm-row-item"><span class="adm-row-sub">Unlock with admin password to view persistent traffic stats.</span></div>';
+          return;
+        }
+        try {
+          const qs = dateStr ? `?date=${encodeURIComponent(dateStr)}` : '';
+          const res = await fetch(`/api/jobs/stats${qs}`, {
+            headers: { 'x-admin-password': cachedAdminPass },
+            cache: 'no-store'
+          });
+          if (!res.ok) {
+            histEl.innerHTML = '<div class="adm-row-item"><span class="adm-row-sub">Unable to load traffic analytics.</span></div>';
+            return;
+          }
+          const d = await res.json();
+
+          if (statsDateInput && d.selectedDate && !statsDateInput.value) {
+            statsDateInput.value = d.selectedDate;
+          }
+
+          document.getElementById('statTodayViews').textContent = formatNum(d.today?.views);
+          document.getElementById('statTodayClicksSub').textContent = `${formatNum(d.today?.clicks)} apply clicks`;
+
+          document.getElementById('statYesterdayViews').textContent = formatNum(d.yesterday?.views);
+          document.getElementById('statYesterdayClicksSub').textContent = `${formatNum(d.yesterday?.clicks)} apply clicks`;
+
+          document.getElementById('statSelectedLabel').textContent = d.selectedDate ? `Day (${d.selectedDate})` : 'Selected Day';
+          document.getElementById('statSelectedViews').textContent = formatNum(d.selected?.views);
+          document.getElementById('statSelectedClicksSub').textContent = `${formatNum(d.selected?.clicks)} apply clicks`;
+
+          document.getElementById('statMonthViews').textContent = formatNum(d.monthly?.views);
+          document.getElementById('statMonthClicksSub').textContent = `${formatNum(d.monthly?.clicks)} apply clicks`;
+
+          document.getElementById('statOverallViews').textContent = formatNum(d.overall?.views);
+          document.getElementById('statOverallClicks').textContent = formatNum(d.overall?.clicks);
+
+          const rows = Array.isArray(d.history) ? [...d.history].reverse() : [];
+          if (!rows.length) {
+            histEl.innerHTML = '<div class="adm-row-item"><span class="adm-row-sub">No traffic history recorded yet.</span></div>';
+            return;
+          }
+
+          histEl.innerHTML = rows
+            .map((r) => {
+              const views = Number(r.views) || 0;
+              const clicks = Number(r.clicks) || 0;
+              const ctr = views > 0 ? `${((clicks / views) * 100).toFixed(1)}% CTR` : '0% CTR';
+              const tag = r.date === d.todayKey ? ' (Today)' : r.date === d.yesterdayKey ? ' (Yesterday)' : '';
+              return `
+                <div class="adm-row-item">
+                  <div class="adm-row-title">${esc(r.date)}${tag}</div>
+                  <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                    <span class="adm-pill">${formatNum(views)} views</span>
+                    <span class="adm-pill ok">${formatNum(clicks)} clicks</span>
+                    <span class="adm-pill">${ctr}</span>
+                  </div>
+                </div>`;
+            })
+            .join('');
+        } catch {
+          histEl.innerHTML = '<div class="adm-row-item"><span class="adm-row-sub">Network error loading analytics.</span></div>';
+        }
+      };
+
+      if (statsDateInput) {
+        statsDateInput.addEventListener('change', () => loadAnalytics(statsDateInput.value));
+      }
+      if (refreshStatsBtn) {
+        refreshStatsBtn.addEventListener('click', () => loadAnalytics(statsDateInput?.value || ''));
+      }
+
       const loadOverview = async (sessionInfo) => {
+        loadAnalytics(statsDateInput?.value || '');
         try {
           const res = await apiFetch('/api/admin-agent/overview');
           if (!res.ok) return;

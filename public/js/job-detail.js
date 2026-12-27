@@ -57,6 +57,39 @@ document.addEventListener('DOMContentLoaded', async () => {
     return `${Math.floor(days / 30)}mo`;
   };
 
+  const formatAppliedCount = (count) => {
+    const n = Math.max(0, Number(count) || 0);
+    if (n >= 1000) {
+      const k = Math.floor(n / 100) / 10;
+      const label = Number.isInteger(k) ? `${k}k+` : `${k}k+`;
+      return `${label} applied`;
+    }
+    return `${n} applied`;
+  };
+
+  let currentAppliedClicks = 0;
+
+  const updateAppliedBadge = (count) => {
+    currentAppliedClicks = Math.max(0, Number(count) || 0);
+    const label = formatAppliedCount(currentAppliedClicks);
+    let badge = document.getElementById('jdAppliedBadge');
+    if (badge) {
+      badge.textContent = label;
+      return;
+    }
+    const metaLine = container.querySelector('.jd-meta-line');
+    if (metaLine) {
+      const sep = document.createElement('span');
+      sep.innerHTML = '&middot;';
+      badge = document.createElement('span');
+      badge.id = 'jdAppliedBadge';
+      badge.className = 'applied-count-inline';
+      badge.textContent = label;
+      metaLine.appendChild(sep);
+      metaLine.appendChild(badge);
+    }
+  };
+
   const cleanJobContent = (rawContent, applyLink = '') => {
     const normalizedApply = String(applyLink || '').trim().replace(/\/+$/, '').toLowerCase();
     const lines = String(rawContent || '').split(/\r?\n/);
@@ -210,10 +243,18 @@ document.addEventListener('DOMContentLoaded', async () => {
       if (btn.dataset.bound === '1') return;
       btn.dataset.bound = '1';
       btn.addEventListener('click', () => {
+        updateAppliedBadge(currentAppliedClicks + 1);
         fetch(`/api/jobs/${encodeURIComponent(jobId)}/click`, {
           method: 'POST',
           keepalive: true
-        }).catch(() => {});
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (d && typeof d.applyClicks === 'number') {
+              updateAppliedBadge(d.applyClicks);
+            }
+          })
+          .catch(() => {});
       });
     });
   };
@@ -223,9 +264,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   // If SSR already rendered the exact popup-matched layout, bind immediately with zero flash/repaint
   if (window.__JOB_DETAIL__ && container.querySelector('.jd-topbar')) {
     const ssrId = String(window.__JOB_DETAIL__._id || jobId || '');
+    updateAppliedBadge(window.__JOB_DETAIL__.applyClicks);
     bindInteractiveControls(ssrId);
     if (ssrId) {
-      fetch(`/api/jobs/${encodeURIComponent(ssrId)}`, { keepalive: true }).catch(() => {});
+      fetch(`/api/jobs/${encodeURIComponent(ssrId)}`, { keepalive: true })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((fresh) => {
+          if (fresh && typeof fresh.applyClicks === 'number') {
+            updateAppliedBadge(fresh.applyClicks);
+          }
+        })
+        .catch(() => {});
     }
     return;
   }
@@ -242,10 +291,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     const job = await res.json();
 
     document.title = `${job.company} Hiring ${job.title}`;
+    currentAppliedClicks = Math.max(0, Number(job.applyClicks) || 0);
 
     const cleanedContent = cleanJobContent(job.content, job.applyLink);
     const { isIntern, workMode, skills } = extractMeta(job, cleanedContent);
     const age = formatRelativeAge(job.createdAt);
+    const appliedLabel = formatAppliedCount(currentAppliedClicks);
     const postedDate = new Date(job.createdAt).toLocaleDateString('en-IN', {
       day: 'numeric',
       month: 'long',
@@ -301,6 +352,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         <div class="jd-meta-line" title="Posted on ${escapeHtml(postedDate)}">
           ${metaParts.map((m) => `<span>${escapeHtml(m)}</span>`).join('<span>&middot;</span>')}
+          <span>&middot;</span>
+          <span class="applied-count-inline" id="jdAppliedBadge">${escapeHtml(appliedLabel)}</span>
         </div>
 
         ${skillsHtml}

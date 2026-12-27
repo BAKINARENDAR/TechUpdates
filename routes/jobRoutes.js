@@ -131,6 +131,23 @@ router.post('/verify-admin', checkAdmin, (req, res) => {
   res.json({ ok: true });
 });
 
+// Track real page views independently of job uploads/deletions
+router.post('/track-view', async (req, res) => {
+  try {
+    const todayKey = getISTDateKey(0);
+    await DailyStat.findOneAndUpdate(
+      { date: todayKey },
+      { $inc: { views: 1 } },
+      { upsert: true }
+    );
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('POST /api/jobs/track-view error:', err);
+    res.status(500).json({ ok: false });
+  }
+});
+
 // Persistent analytics (independent of job deletions)
 router.get('/stats', checkAdmin, async (req, res) => {
   try {
@@ -240,8 +257,8 @@ router.get('/', async (req, res) => {
         location: job.location,
         applyLink: job.applyLink,
         logoUrl: job.logoUrl,
-        views: job.views,
-        applyClicks: job.applyClicks,
+        views: Number(job.views) || 0,
+        applyClicks: Number(job.applyClicks) || 0,
         dailyViews: job.dailyViews,
         createdAt: job.createdAt,
         companyImage: job.logoUrl || `/api/jobs/${job._id}/image`,
@@ -340,6 +357,8 @@ router.get('/:id', async (req, res) => {
     res.set('Expires', '0');
     res.json({
       ...job,
+      views: Number(job.views) || 0,
+      applyClicks: Number(job.applyClicks) || 0,
       companyImage: job.logoUrl || `/api/jobs/${job._id}/image`
     });
   } catch (err) {
@@ -373,7 +392,8 @@ const trackApplyClick = async (req, res) => {
       { upsert: true }
     );
 
-    res.json({ ok: true, applyClicks: job.applyClicks });
+    res.set('Cache-Control', 'no-store');
+    res.json({ ok: true, applyClicks: Number(job.applyClicks) || 0 });
   } catch (err) {
     console.error('Apply click tracking error:', err);
     res.status(500).json({ message: 'Failed to track apply click' });
