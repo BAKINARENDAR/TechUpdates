@@ -1,9 +1,5 @@
 (() => {
-  const prepApp = document.getElementById('prepApp');
-  const closeSidebarBtn = document.getElementById('closeSidebarBtn');
-  const openSidebarBtn = document.getElementById('openSidebarBtn');
-  const sidebarBackdrop = document.getElementById('sidebarBackdrop');
-  const dynamicSidebarNav = document.getElementById('dynamicSidebarNav');
+  const prepDetailCatBar = document.getElementById('prepDetailCatBar');
   const main = document.getElementById('prepDetailMain');
 
   const SOLVED_KEY = 'techupdates_prep_solved_v1';
@@ -11,22 +7,6 @@
   const PAGE_SIZE = 20;
 
   const CHEVRON_SVG = `<svg class="pattern-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`;
-
-  const isMobile = () => window.innerWidth <= 920;
-
-  const toggleSidebar = (forceOpen = null) => {
-    if (isMobile()) {
-      const open = forceOpen !== null ? forceOpen : !prepApp.classList.contains('mobile-open');
-      prepApp.classList.toggle('mobile-open', open);
-    } else {
-      const collapse = forceOpen !== null ? !forceOpen : !prepApp.classList.contains('sidebar-collapsed');
-      prepApp.classList.toggle('sidebar-collapsed', collapse);
-    }
-  };
-
-  if (closeSidebarBtn) closeSidebarBtn.addEventListener('click', () => toggleSidebar(false));
-  if (openSidebarBtn) openSidebarBtn.addEventListener('click', () => toggleSidebar(true));
-  if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', () => toggleSidebar(false));
 
   const escapeHtml = (str) =>
     String(str || '')
@@ -752,47 +732,91 @@
     });
   };
 
-  const renderSidebar = (categories, activeCatSlug) => {
-    const grouped = {};
+  /* ---------------- COLLAPSIBLE TOP CATEGORY SWITCHER (DETAIL PAGE) ---------------- */
+  const renderDetailSwitcher = (categories, activeCatSlug) => {
+    if (!prepDetailCatBar || !Array.isArray(categories) || !categories.length) return;
+
+    const grouped = new Map();
     categories.forEach((cat) => {
       const g = cat.group || 'Sheets';
-      if (!grouped[g]) grouped[g] = [];
-      grouped[g].push(cat);
+      if (!grouped.has(g)) grouped.set(g, []);
+      grouped.get(g).push(cat);
     });
 
-    const groupNames = ['Sheets', 'Core CS & AI', 'System Design', 'Other'];
-    Object.keys(grouped).forEach((g) => {
-      if (!groupNames.includes(g)) groupNames.push(g);
+    const preferred = ['Sheets', 'Core CS & AI', 'System Design', 'Other'];
+    const orderedGroups = [];
+    preferred.forEach((name) => {
+      if (grouped.has(name) && grouped.get(name).length) {
+        orderedGroups.push({ name, items: grouped.get(name) });
+        grouped.delete(name);
+      }
+    });
+    grouped.forEach((items, name) => {
+      if (items.length) orderedGroups.push({ name, items });
     });
 
-    const htmlParts = [];
-    groupNames.forEach((gName) => {
-      const list = grouped[gName];
-      if (!list || !list.length) return;
-      htmlParts.push(`
-        <div class="sidebar-group">
-          <div class="sidebar-label">${escapeHtml(gName)}</div>
-          ${list
-            .map(
-              (c) => `
-              <a href="/prep?category=${encodeURIComponent(c.slug)}" class="sidebar-link ${activeCatSlug === c.slug ? 'active' : ''}">
-                <span>${escapeHtml(c.name)}</span>
-              </a>
-            `
-            )
-            .join('')}
+    const activeCatObj = categories.find((c) => c.slug === activeCatSlug);
+    let selectedGroup = activeCatObj ? activeCatObj.group || orderedGroups[0].name : orderedGroups[0].name;
+
+    const drawBody = () => {
+      const visibleCats =
+        selectedGroup === 'All'
+          ? categories
+          : (orderedGroups.find((g) => g.name === selectedGroup)?.items || categories);
+
+      const groupTabsHtml = [
+        ...orderedGroups.map(
+          (g) =>
+            `<button type="button" class="prep-group-tab ${selectedGroup === g.name ? 'active' : ''}" data-sw-group="${escapeHtml(g.name)}">${escapeHtml(g.name)}</button>`
+        ),
+        `<button type="button" class="prep-group-tab ${selectedGroup === 'All' ? 'active' : ''}" data-sw-group="All">All (${categories.length})</button>`
+      ].join('');
+
+      const pillsHtml = visibleCats
+        .map((c) => {
+          const href = c.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(c.slug)}`;
+          const badge = c.slug === 'company-aptitude' ? '<span class="prep-cat-pill-badge">New</span>' : '';
+          return `<a href="${href}" class="prep-cat-pill ${activeCatSlug === c.slug ? 'active' : ''}"><span>${escapeHtml(c.name)}</span>${badge}</a>`;
+        })
+        .join('');
+
+      const bodyEl = prepDetailCatBar.querySelector('.prep-detail-switcher-body');
+      if (!bodyEl) return;
+      bodyEl.innerHTML = `
+        <div class="prep-cat-group-row">
+          <div class="prep-cat-groups">${groupTabsHtml}</div>
+          <a href="/" class="prep-cat-live-link">Live Tech Jobs &rarr;</a>
         </div>
-      `);
+        <div class="prep-cat-pills">${pillsHtml}</div>
+      `;
+
+      bodyEl.querySelectorAll('[data-sw-group]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedGroup = btn.getAttribute('data-sw-group');
+          drawBody();
+        });
+      });
+    };
+
+    const currentLabel = activeCatObj ? activeCatObj.name : 'Prep Hub';
+    prepDetailCatBar.innerHTML = `
+      <button type="button" class="prep-detail-switcher-head" aria-expanded="false">
+        <span class="pattern-trig-left">
+          ${CHEVRON_SVG}
+          <span>Switch Subject &middot; ${escapeHtml(currentLabel)}</span>
+        </span>
+        <span style="font-size:0.76rem; font-weight:600; color:var(--muted);">All Prep Topics</span>
+      </button>
+      <div class="prep-detail-switcher-body"></div>
+    `;
+
+    drawBody();
+
+    const headBtn = prepDetailCatBar.querySelector('.prep-detail-switcher-head');
+    headBtn?.addEventListener('click', () => {
+      const open = prepDetailCatBar.classList.toggle('is-open');
+      headBtn.setAttribute('aria-expanded', String(open));
     });
-
-    htmlParts.push(`
-      <div class="sidebar-group">
-        <div class="sidebar-label">Explore</div>
-        <a href="/prep?category=all" class="sidebar-link"><span>All Prep Sheets</span></a>
-      </div>
-    `);
-
-    dynamicSidebarNav.innerHTML = htmlParts.join('');
   };
 
   const buildPageRange = (current, total) => {
@@ -1323,14 +1347,14 @@
     const safeCats = Array.isArray(categories) ? categories : [];
 
     if (!item) {
-      renderSidebar(safeCats, '');
+      renderDetailSwitcher(safeCats, '');
       main.innerHTML =
         '<div class="guide-card"><p>Prep resource not found. <a href="/prep">Return to Prep Hub</a></p></div>';
       document.documentElement.classList.remove('js-boot');
       return;
     }
 
-    renderSidebar(safeCats, item.category);
+    renderDetailSwitcher(safeCats, item.category);
     document.title = `${item.title}`;
 
     const catObj = safeCats.find((c) => c.slug === item.category);

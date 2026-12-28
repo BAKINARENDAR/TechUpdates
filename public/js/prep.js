@@ -1,10 +1,5 @@
 (() => {
-  const prepApp = document.getElementById('prepApp');
-  const closeSidebarBtn = document.getElementById('closeSidebarBtn');
-  const openSidebarBtn = document.getElementById('openSidebarBtn');
-  const sidebarBackdrop = document.getElementById('sidebarBackdrop');
-  const dynamicSidebarNav = document.getElementById('dynamicSidebarNav');
-
+  const prepCatBar = document.getElementById('prepCatBar');
   const prepSplitWrap = document.getElementById('prepSplitWrap');
   const prepGrid = document.getElementById('prepGrid');
   const prepDetailPane = document.getElementById('prepDetailPane');
@@ -86,26 +81,12 @@
   let paneSeq = 0;
   let selectedSlug = null;
   let mobileSheetOpen = false;
+  let activeGroup = 'Sheets';
 
   const params = new URLSearchParams(window.location.search);
   let activeCategory = params.get('category') || 'company-dsa';
 
-  const isMobileSidebar = () => window.innerWidth <= 920;
   const isMobileSplit = () => window.innerWidth <= 960;
-
-  const toggleSidebar = (forceOpen = null) => {
-    if (isMobileSidebar()) {
-      const open = forceOpen !== null ? forceOpen : !prepApp.classList.contains('mobile-open');
-      prepApp.classList.toggle('mobile-open', open);
-    } else {
-      const collapse = forceOpen !== null ? !forceOpen : !prepApp.classList.contains('sidebar-collapsed');
-      prepApp.classList.toggle('sidebar-collapsed', collapse);
-    }
-  };
-
-  if (closeSidebarBtn) closeSidebarBtn.addEventListener('click', () => toggleSidebar(false));
-  if (openSidebarBtn) openSidebarBtn.addEventListener('click', () => toggleSidebar(true));
-  if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', () => toggleSidebar(false));
 
   const setMobileSheetState = (open) => {
     mobileSheetOpen = Boolean(open && isMobileSplit());
@@ -2245,68 +2226,114 @@
     }
   };
 
-  const renderSidebar = () => {
-    const grouped = {};
+  /* ---------------- TOP CATEGORY EXPLORER BAR (ZERO SIDEBAR) ---------------- */
+  const getOrderedGroups = () => {
+    const grouped = new Map();
     categories.forEach((cat) => {
       const g = cat.group || 'Sheets';
-      if (!grouped[g]) grouped[g] = [];
-      grouped[g].push(cat);
+      if (!grouped.has(g)) grouped.set(g, []);
+      grouped.get(g).push(cat);
     });
 
-    const orderedNames = sidebarGroups.length
+    const preferred = sidebarGroups.length
       ? sidebarGroups.map((g) => g.name)
-      : ['Sheets', 'Core CS & AI', 'Other'];
+      : ['Sheets', 'Core CS & AI', 'System Design', 'Other'];
 
-    const groupOrder = [...orderedNames];
-    Object.keys(grouped).forEach((gName) => {
-      if (!groupOrder.includes(gName)) groupOrder.push(gName);
+    const ordered = [];
+    preferred.forEach((name) => {
+      if (grouped.has(name) && grouped.get(name).length) {
+        ordered.push({ name, items: grouped.get(name) });
+        grouped.delete(name);
+      }
     });
-
-    const htmlParts = [];
-
-    groupOrder.forEach((gName) => {
-      const list = grouped[gName];
-      if (!list || !list.length) return;
-      htmlParts.push(`
-        <div class="sidebar-group">
-          <div class="sidebar-label">${escapeHtml(gName)}</div>
-          ${list
-            .map(
-              (c) => `
-              <button type="button" class="sidebar-link ${activeCategory === c.slug ? 'active' : ''}" data-cat="${escapeHtml(c.slug)}">
-                <span>${escapeHtml(c.name)}</span>
-              </button>
-            `
-            )
-            .join('')}
-        </div>
-      `);
+    grouped.forEach((items, name) => {
+      if (items.length) ordered.push({ name, items });
     });
+    return ordered;
+  };
 
-    htmlParts.push(`
-      <div class="sidebar-group">
-        <div class="sidebar-label">Explore</div>
-        <button type="button" class="sidebar-link ${activeCategory === 'all' ? 'active' : ''}" data-cat="all">
-          <span>All Prep Sheets</span>
-        </button>
+  const switchCategory = (nextCatSlug) => {
+    activeCategory = nextCatSlug;
+    searchInput.value = '';
+    selectedSlug = null;
+    closeMobileSheet(false);
+
+    const catObj = categories.find((c) => c.slug === activeCategory);
+    if (catObj) activeGroup = catObj.group || 'Sheets';
+    else if (activeCategory === 'all') activeGroup = 'All';
+
+    const nextUrl =
+      activeCategory === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(activeCategory)}`;
+    window.history.replaceState({}, '', nextUrl);
+    renderCategoryExplorer();
+    updateOverallProgress();
+    renderView();
+  };
+
+  const renderCategoryExplorer = () => {
+    if (!prepCatBar) return;
+    const groups = getOrderedGroups();
+    if (!groups.length) {
+      prepCatBar.innerHTML = '';
+      return;
+    }
+
+    if (activeGroup !== 'All' && !groups.some((g) => g.name === activeGroup)) {
+      const currentCat = categories.find((c) => c.slug === activeCategory);
+      activeGroup = currentCat ? currentCat.group || groups[0].name : groups[0].name;
+    }
+
+    const visibleCats =
+      activeGroup === 'All'
+        ? categories
+        : (groups.find((g) => g.name === activeGroup)?.items || categories);
+
+    const groupTabsHtml = [
+      ...groups.map(
+        (g) =>
+          `<button type="button" class="prep-group-tab ${activeGroup === g.name ? 'active' : ''}" data-group="${escapeHtml(g.name)}">${escapeHtml(g.name)}</button>`
+      ),
+      `<button type="button" class="prep-group-tab ${activeGroup === 'All' ? 'active' : ''}" data-group="All">All (${categories.length})</button>`
+    ].join('');
+
+    const catPillsHtml = [
+      ...visibleCats.map((c) => {
+        const badge = c.slug === 'company-aptitude' ? '<span class="prep-cat-pill-badge">New</span>' : '';
+        return `<button type="button" class="prep-cat-pill ${activeCategory === c.slug ? 'active' : ''}" data-cat="${escapeHtml(c.slug)}"><span>${escapeHtml(c.name)}</span>${badge}</button>`;
+      }),
+      activeGroup === 'All'
+        ? `<button type="button" class="prep-cat-pill ${activeCategory === 'all' ? 'active' : ''}" data-cat="all"><span>All Prep Sheets</span></button>`
+        : ''
+    ].join('');
+
+    prepCatBar.innerHTML = `
+      <div class="prep-cat-group-row">
+        <div class="prep-cat-groups">${groupTabsHtml}</div>
+        <a href="/" class="prep-cat-live-link">Live Tech Jobs &rarr;</a>
       </div>
-    `);
+      <div class="prep-cat-pills">${catPillsHtml}</div>
+    `;
 
-    dynamicSidebarNav.innerHTML = htmlParts.join('');
-
-    dynamicSidebarNav.querySelectorAll('[data-cat]').forEach((btn) => {
+    prepCatBar.querySelectorAll('[data-group]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        activeCategory = btn.getAttribute('data-cat');
-        searchInput.value = '';
-        selectedSlug = null;
-        closeMobileSheet(false);
-        const nextUrl =
-          activeCategory === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(activeCategory)}`;
-        window.history.replaceState({}, '', nextUrl);
-        renderSidebar();
-        updateOverallProgress();
-        renderView();
-        if (isMobileSidebar()) toggleSidebar(false);
+        const nextGroup = btn.getAttribute('data-group');
+        activeGroup = nextGroup;
+        if (nextGroup === 'All') {
+          renderCategoryExplorer();
+          return;
+        }
+        const grp = groups.find((g) => g.name === nextGroup);
+        if (grp && grp.items.length && !grp.items.some((c) => c.slug === activeCategory)) {
+          switchCategory(grp.items[0].slug);
+          return;
+        }
+        renderCategoryExplorer();
+      });
+    });
+
+    prepCatBar.querySelectorAll('[data-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchCategory(btn.getAttribute('data-cat'));
       });
     });
   };
@@ -2483,13 +2510,16 @@
       activeCategory = categories[0].slug;
     }
 
+    const activeCatObj = categories.find((c) => c.slug === activeCategory);
+    activeGroup = activeCategory === 'all' ? 'All' : (activeCatObj?.group || 'Sheets');
+
     const hashMatch = window.location.hash.match(/^#prep-(.+)$/i);
     if (hashMatch) {
       const hashSlug = decodeURIComponent(hashMatch[1]);
       if (allItems.some((i) => i.slug === hashSlug)) selectedSlug = hashSlug;
     }
 
-    renderSidebar();
+    renderCategoryExplorer();
     updateOverallProgress();
     renderView();
 
@@ -2522,7 +2552,7 @@
         .then((grps) => {
           if (Array.isArray(grps) && grps.length) {
             sidebarGroups = grps;
-            renderSidebar();
+            renderCategoryExplorer();
           }
         })
         .catch(() => {});

@@ -11,7 +11,7 @@
       <div class="tu-footer-inner">
         <div class="tu-footer-brand">
           <a href="/"><img src="/images/logo1.png" alt="TechUpdates" /></a>
-          <p>Tech jobs, DSA sheets, OA questions, and interview notes.</p>
+          <p>Tech jobs, DSA sheets, aptitude PYQs, OA questions, and interview notes.</p>
         </div>
         <div class="tu-footer-col">
           <h4>Platform</h4>
@@ -19,6 +19,7 @@
           <a href="/prep">Prep Hub</a>
           <a href="/oa">OA Questions</a>
           <a href="/experiences">Experiences</a>
+          <a href="/calendar">Calendar</a>
         </div>
         <div class="tu-footer-col">
           <h4>Resources</h4>
@@ -57,7 +58,6 @@
   const loadGlobalWidgets = () => {
     if (/^\/(?:admin|signin)/i.test(window.location.pathname)) return;
     loadScriptOnce('tuPushAlertsScript', '/js/push-alerts.js?v=2');
-    loadScriptOnce('tuHiringBannerScript', '/js/hiring-banner.js?v=2');
   };
 
   const boot = () => {
