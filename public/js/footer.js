@@ -50,7 +50,7 @@
     if (document.getElementById('tuPushAlertsScript')) return;
     const s = document.createElement('script');
     s.id = 'tuPushAlertsScript';
-    s.src = '/js/push-alerts.js?v=1';
+    s.src = '/js/push-alerts.js?v=2';
     s.defer = true;
     document.body.appendChild(s);
   };

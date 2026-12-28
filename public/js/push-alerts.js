@@ -4,11 +4,16 @@
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return;
   if (!window.isSecureContext && window.location.hostname !== 'localhost') return;
 
-  const PROMPT_SEEN_KEY = 'tu_push_prompt_shown_v1';
+  const LEGACY_PROMPT_KEY = 'tu_push_prompt_shown_v1';
   const SESSION_SYNC_KEY = 'tu_push_synced_session_v1';
 
   let cachedVapidKey = null;
   let swRegPromise = null;
+
+  // Clear old one-time lock so devices that never clicked Allow will see the prompt again
+  try {
+    localStorage.removeItem(LEGACY_PROMPT_KEY);
+  } catch {}
 
   const injectStyles = () => {
     if (document.getElementById('tuPushStyles')) return;
@@ -237,6 +242,24 @@
     return swRegPromise;
   };
 
+  const findBellButtons = () => {
+    const found = new Set();
+    document.querySelectorAll('#tuNotifBtn, [data-push-toggle]').forEach((el) => found.add(el));
+    document.querySelectorAll('.navbar .nav-icon-btn').forEach((btn) => {
+      if (btn.id === 'tuMenuToggleBtn') return;
+      const aria = `${btn.getAttribute('aria-label') || ''} ${btn.getAttribute('title') || ''}`.toLowerCase();
+      if (/notif|alert|bell/.test(aria)) {
+        found.add(btn);
+        return;
+      }
+      const svgHtml = btn.innerHTML || '';
+      if (/M18\s+8A6\s+6/i.test(svgHtml)) {
+        found.add(btn);
+      }
+    });
+    return [...found];
+  };
+
   const updateBellUI = (subscribed) => {
     const bells = findBellButtons();
     bells.forEach((btn) => {
@@ -274,7 +297,6 @@
 
     if (res.ok) {
       try {
-        localStorage.setItem(PROMPT_SEEN_KEY, '1');
         sessionStorage.setItem(SESSION_SYNC_KEY, '1');
       } catch {}
       updateBellUI(true);
@@ -289,9 +311,6 @@
       buttonEl.disabled = true;
       buttonEl.textContent = 'Enabling...';
     }
-    try {
-      localStorage.setItem(PROMPT_SEEN_KEY, '1');
-    } catch {}
 
     try {
       const permission = await Notification.requestPermission();
@@ -312,24 +331,6 @@
         buttonEl.textContent = 'Allow Alerts';
       }
     }
-  };
-
-  const findBellButtons = () => {
-    const found = new Set();
-    document.querySelectorAll('#tuNotifBtn, [data-push-toggle]').forEach((el) => found.add(el));
-    document.querySelectorAll('.navbar .nav-icon-btn').forEach((btn) => {
-      if (btn.id === 'tuMenuToggleBtn') return;
-      const aria = `${btn.getAttribute('aria-label') || ''} ${btn.getAttribute('title') || ''}`.toLowerCase();
-      if (/notif|alert|bell/.test(aria)) {
-        found.add(btn);
-        return;
-      }
-      const svgHtml = btn.innerHTML || '';
-      if (/M18\s+8A6\s+6/i.test(svgHtml)) {
-        found.add(btn);
-      }
-    });
-    return [...found];
   };
 
   const bindBellButtons = () => {
@@ -353,20 +354,12 @@
     });
   };
 
-  const showOneTimePrompt = async () => {
-    try {
-      if (localStorage.getItem(PROMPT_SEEN_KEY) === '1') return;
-    } catch {
-      return;
-    }
+  const showAlertPrompt = async () => {
+    if (Notification.permission !== 'default') return;
+    if (document.getElementById('tuPushPrompt')) return;
 
     const publicKey = await fetchVapidKey();
     if (!publicKey) return;
-
-    // Mark seen immediately so refreshing or closing never triggers it a second time on this device
-    try {
-      localStorage.setItem(PROMPT_SEEN_KEY, '1');
-    } catch {}
 
     injectStyles();
 
@@ -382,7 +375,7 @@
         </div>
         <div class="tu-push-copy">
           <div class="tu-push-title">Get Instant Job &amp; Internship Alerts</div>
-          <div class="tu-push-desc">Receive a direct mobile/Chrome notification with the company logo &amp; role the moment a verified drive goes live.</div>
+          <div class="tu-push-desc">Receive a direct notification with the company logo &amp; role the moment a verified drive goes live.</div>
         </div>
         <button type="button" class="tu-push-close" aria-label="Dismiss">&times;</button>
       </div>
@@ -411,10 +404,8 @@
   const init = async () => {
     bindBellButtons();
 
+    // Already allowed on this device: keep subscription synced silently and never show popup again
     if (Notification.permission === 'granted') {
-      try {
-        localStorage.setItem(PROMPT_SEEN_KEY, '1');
-      } catch {}
       updateBellUI(true);
       try {
         if (sessionStorage.getItem(SESSION_SYNC_KEY) !== '1') {
@@ -424,21 +415,13 @@
       return;
     }
 
+    // Explicitly blocked in browser settings: do not prompt
     if (Notification.permission === 'denied') {
-      try {
-        localStorage.setItem(PROMPT_SEEN_KEY, '1');
-      } catch {}
       return;
     }
 
-    // Default state: show the one-time prompt smoothly after page settles
-    try {
-      if (localStorage.getItem(PROMPT_SEEN_KEY) === '1') return;
-    } catch {
-      return;
-    }
-
-    setTimeout(showOneTimePrompt, 2500);
+    // Permission is still 'default': show prompt on load/refresh until user presses Allow
+    setTimeout(showAlertPrompt, 1800);
   };
 
   if (document.readyState === 'loading') {
