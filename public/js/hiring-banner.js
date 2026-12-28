@@ -2,7 +2,7 @@
   if (typeof window === 'undefined') return;
   if (/^\/(?:admin|signin)/i.test(window.location.pathname)) return;
 
-  const CACHE_KEY = 'tu_live_hiring_banner_v1';
+  const CACHE_KEY = 'tu_live_hiring_banner_v2';
   const CACHE_TTL_MS = 3 * 60 * 1000;
   const MAX_CARDS = 24;
 
@@ -51,21 +51,21 @@
       .tu-hiring-strip {
         position: relative;
         display: flex;
-        align-items: center;
+        flex-direction: column;
         gap: 12px;
         width: 100%;
-        margin: 14px 0 18px;
-        padding: 8px 12px;
-        border-radius: 16px;
+        margin: 18px 0 22px;
+        padding: 14px 16px 16px;
+        border-radius: 18px;
         border: 1px solid var(--border, #e2e8f0);
         background: linear-gradient(
-          90deg,
-          rgba(245, 146, 29, 0.08) 0%,
-          var(--surface, #ffffff) 26%,
-          var(--surface, #ffffff) 78%,
-          rgba(29, 91, 167, 0.07) 100%
+          105deg,
+          rgba(245, 146, 29, 0.09) 0%,
+          var(--surface, #ffffff) 32%,
+          var(--surface, #ffffff) 74%,
+          rgba(29, 91, 167, 0.08) 100%
         );
-        box-shadow: var(--shadow-sm, 0 2px 10px rgba(15, 23, 42, 0.05));
+        box-shadow: var(--shadow-sm, 0 4px 18px rgba(15, 23, 42, 0.06));
         overflow: hidden;
         font-family: 'Roboto', -apple-system, BlinkMacSystemFont, sans-serif;
         box-sizing: border-box;
@@ -73,47 +73,61 @@
 
       [data-theme="dark"] .tu-hiring-strip {
         background: linear-gradient(
-          90deg,
-          rgba(245, 146, 29, 0.12) 0%,
-          var(--surface, #111827) 26%,
-          var(--surface, #111827) 78%,
-          rgba(59, 130, 246, 0.12) 100%
+          105deg,
+          rgba(245, 146, 29, 0.14) 0%,
+          var(--surface, #111827) 32%,
+          var(--surface, #111827) 74%,
+          rgba(59, 130, 246, 0.14) 100%
         );
       }
 
       .tu-hiring-strip.is-standalone {
         max-width: 1200px;
         width: calc(100% - 32px);
-        margin: 12px auto 6px;
+        margin: 16px auto 10px;
+      }
+
+      .tu-hiring-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .tu-hiring-header-left {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
       }
 
       .tu-hiring-lead {
         display: inline-flex;
         align-items: center;
         gap: 7px;
-        padding: 6px 11px;
+        padding: 5px 12px;
         border-radius: 999px;
-        background: rgba(22, 163, 74, 0.11);
-        border: 1px solid rgba(22, 163, 74, 0.28);
+        background: rgba(22, 163, 74, 0.12);
+        border: 1px solid rgba(22, 163, 74, 0.3);
         color: #15803d;
-        font-size: 0.72rem;
+        font-size: 0.75rem;
         font-weight: 800;
         letter-spacing: 0.04em;
         text-transform: uppercase;
         white-space: nowrap;
         flex-shrink: 0;
-        z-index: 2;
       }
 
       [data-theme="dark"] .tu-hiring-lead {
         background: rgba(34, 197, 94, 0.16);
-        border-color: rgba(74, 222, 128, 0.32);
+        border-color: rgba(74, 222, 128, 0.34);
         color: #4ade80;
       }
 
       .tu-hiring-pulse {
-        width: 7px;
-        height: 7px;
+        width: 8px;
+        height: 8px;
         border-radius: 50%;
         background: #16a34a;
         box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55);
@@ -131,21 +145,35 @@
         100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
       }
 
+      .tu-hiring-count {
+        font-size: 0.86rem;
+        font-weight: 700;
+        color: var(--dark, #0f172a);
+        white-space: nowrap;
+      }
+
+      .tu-hiring-hint {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--muted, #64748b);
+        white-space: nowrap;
+      }
+
       .tu-hiring-viewport {
-        flex: 1;
-        min-width: 0;
+        width: 100%;
         overflow: hidden;
         position: relative;
-        -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 97%, transparent 100%);
-        mask-image: linear-gradient(to right, transparent 0%, #000 3%, #000 97%, transparent 100%);
+        padding: 3px 0 4px;
+        -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 2.5%, #000 97.5%, transparent 100%);
+        mask-image: linear-gradient(to right, transparent 0%, #000 2.5%, #000 97.5%, transparent 100%);
       }
 
       .tu-hiring-track {
         display: flex;
-        align-items: center;
-        gap: 10px;
+        align-items: stretch;
+        gap: 14px;
         width: max-content;
-        animation: tuHiringMarquee var(--tu-marquee-dur, 38s) linear infinite;
+        animation: tuHiringMarquee var(--tu-marquee-dur, 44s) linear infinite;
         will-change: transform;
       }
 
@@ -159,32 +187,35 @@
         100% { transform: translate3d(-50%, 0, 0); }
       }
 
-      .tu-hiring-chip {
+      .tu-hiring-card {
         display: inline-flex;
         align-items: center;
-        gap: 9px;
-        padding: 5px 11px 5px 6px;
-        border-radius: 999px;
+        gap: 13px;
+        min-width: 275px;
+        max-width: 340px;
+        padding: 11px 15px;
+        border-radius: 14px;
         border: 1px solid var(--border, #e2e8f0);
         background: var(--bg, #f8fafc);
         color: var(--dark, #0f172a);
         text-decoration: none !important;
-        white-space: nowrap;
         flex-shrink: 0;
-        transition: border-color 0.16s ease, transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+        transition: border-color 0.18s ease, transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+        box-sizing: border-box;
       }
 
-      .tu-hiring-chip:hover {
+      .tu-hiring-card:hover {
         border-color: var(--orange, #f5921d);
         background: var(--surface, #ffffff);
-        transform: translateY(-1px);
-        box-shadow: 0 4px 12px rgba(245, 146, 29, 0.14);
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(245, 146, 29, 0.15);
       }
 
       .tu-hiring-logo {
-        width: 28px;
-        height: 28px;
-        border-radius: 50%;
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
         border: 1px solid var(--border, #e2e8f0);
         background: #ffffff;
         display: inline-flex;
@@ -192,7 +223,7 @@
         justify-content: center;
         overflow: hidden;
         flex-shrink: 0;
-        padding: 3px;
+        padding: 5px;
         box-sizing: border-box;
       }
 
@@ -204,82 +235,110 @@
       }
 
       .tu-hiring-fallback {
-        font-size: 0.68rem;
+        font-size: 0.92rem;
         font-weight: 800;
         color: var(--blue, #1d5ba7);
         letter-spacing: -0.02em;
       }
 
-      .tu-hiring-meta {
+      .tu-hiring-info {
         display: flex;
-        align-items: baseline;
-        gap: 6px;
+        flex-direction: column;
+        gap: 4px;
+        min-width: 0;
+        flex: 1;
+      }
+
+      .tu-hiring-top-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
         min-width: 0;
       }
 
       .tu-hiring-company {
-        font-size: 0.82rem;
+        font-size: 0.96rem;
         font-weight: 800;
         color: var(--dark, #0f172a);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        line-height: 1.2;
       }
 
       .tu-hiring-role {
-        font-size: 0.77rem;
+        font-size: 0.84rem;
         font-weight: 500;
         color: var(--muted, #64748b);
-        max-width: 150px;
+        white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+        line-height: 1.25;
       }
 
       .tu-hiring-tag {
-        font-size: 0.66rem;
+        font-size: 0.67rem;
         font-weight: 800;
         letter-spacing: 0.03em;
         text-transform: uppercase;
-        padding: 2px 8px;
+        padding: 3px 9px;
         border-radius: 999px;
+        white-space: nowrap;
         flex-shrink: 0;
       }
 
       .tu-hiring-tag.is-hot {
         background: rgba(22, 163, 74, 0.13);
         color: #15803d;
-        border: 1px solid rgba(22, 163, 74, 0.28);
+        border: 1px solid rgba(22, 163, 74, 0.3);
       }
 
       .tu-hiring-tag.is-open {
-        background: rgba(245, 146, 29, 0.14);
+        background: rgba(245, 146, 29, 0.15);
         color: #c2410c;
-        border: 1px solid rgba(245, 146, 29, 0.32);
+        border: 1px solid rgba(245, 146, 29, 0.34);
       }
 
       [data-theme="dark"] .tu-hiring-tag.is-hot {
-        background: rgba(34, 197, 94, 0.16);
+        background: rgba(34, 197, 94, 0.18);
         color: #4ade80;
       }
 
       [data-theme="dark"] .tu-hiring-tag.is-open {
-        background: rgba(245, 146, 29, 0.18);
+        background: rgba(245, 146, 29, 0.2);
         color: #fbbf24;
       }
 
       @media (max-width: 680px) {
         .tu-hiring-strip {
-          padding: 7px 9px;
-          gap: 8px;
-          margin: 10px 0 14px;
-          border-radius: 13px;
+          padding: 12px 12px 14px;
+          gap: 10px;
+          margin: 14px 0 18px;
+          border-radius: 15px;
         }
-        .tu-hiring-lead-text {
+        .tu-hiring-hint {
           display: none;
         }
-        .tu-hiring-lead {
-          padding: 5px 8px;
-          font-size: 0.68rem;
+        .tu-hiring-count {
+          font-size: 0.81rem;
+        }
+        .tu-hiring-card {
+          min-width: 240px;
+          max-width: 285px;
+          padding: 10px 12px;
+          gap: 10px;
+        }
+        .tu-hiring-logo {
+          width: 42px;
+          height: 42px;
+          border-radius: 10px;
+        }
+        .tu-hiring-company {
+          font-size: 0.9rem;
         }
         .tu-hiring-role {
-          max-width: 112px;
+          font-size: 0.8rem;
         }
       }
 
@@ -313,7 +372,6 @@
       const active = list.filter((j) => j && j._id && j.isActive !== false && (j.company || j.title));
       if (!active.length) return null;
 
-      // Prioritize unique companies first so a wide variety of brand logos scroll across
       const picked = [];
       const seenCompany = new Set();
       const remainder = [];
@@ -337,6 +395,7 @@
         _id: String(j._id),
         company: String(j.company || 'TechUpdates').trim(),
         title: String(j.title || 'Hiring Now').trim(),
+        location: String(j.location || '').trim(),
         logoUrl: resolveLogoUrl(j),
         createdAt: j.createdAt || ''
       }));
@@ -355,7 +414,6 @@
     const path = window.location.pathname || '/';
     const isHome = path === '/' || path === '/index.html';
 
-    // 1. Homepage: right below the hero subtitle ("Engineering internships & entry-level jobs")
     if (isHome) {
       const h1 = document.querySelector('h1');
       if (h1) {
@@ -367,7 +425,6 @@
       }
     }
 
-    // 2. Prep Hub: right below prep subtitle or heading
     const prepSub = document.getElementById('prepSubtitle');
     if (prepSub && prepSub.parentNode) {
       return { anchor: prepSub, position: 'afterend', standalone: false };
@@ -377,13 +434,11 @@
       return { anchor: prepHeading, position: 'afterend', standalone: false };
     }
 
-    // 3. Job detail / Experience article detail: right above the detail card
     const detailCard = document.querySelector('#jobDetailContainer, #expArticleContainer');
     if (detailCard && detailCard.parentNode) {
       return { anchor: detailCard, position: 'beforebegin', standalone: false };
     }
 
-    // 4. Other pages (OA, Experiences, Calendar, Blog): right below page header or main H1 subtitle
     const pageHeader = document.querySelector('.tu-page-header, .page-hero, .hero-section');
     if (pageHeader && pageHeader.parentNode) {
       return { anchor: pageHeader, position: 'afterend', standalone: false };
@@ -398,7 +453,6 @@
       return { anchor: mainH1, position: 'afterend', standalone: false };
     }
 
-    // 5. Fallback: directly below the top navbar
     const nav = document.querySelector('.navbar, header');
     if (nav && nav.parentNode) {
       return { anchor: nav, position: 'afterend', standalone: true };
@@ -407,7 +461,7 @@
     return null;
   };
 
-  const buildChipHtml = (job, isHome) => {
+  const buildCardHtml = (job, isHome) => {
     const href = isHome ? `/#job-${encodeURIComponent(job._id)}` : `/job/${encodeURIComponent(createJobSlug(job))}`;
     const initials = getInitials(job.company);
     const hot = isRecentJob(job.createdAt);
@@ -419,13 +473,15 @@
       : `<span class="tu-hiring-fallback">${escapeHtml(initials)}</span>`;
 
     return `
-      <a href="${href}" class="tu-hiring-chip" title="${escapeHtml(job.company)} — ${escapeHtml(job.title)}">
+      <a href="${href}" class="tu-hiring-card" title="${escapeHtml(job.company)} — ${escapeHtml(job.title)}">
         <span class="tu-hiring-logo">${logoInner}</span>
-        <span class="tu-hiring-meta">
-          <span class="tu-hiring-company">${escapeHtml(job.company)}</span>
+        <span class="tu-hiring-info">
+          <span class="tu-hiring-top-row">
+            <span class="tu-hiring-company">${escapeHtml(job.company)}</span>
+            <span class="tu-hiring-tag ${tagClass}">${tagLabel}</span>
+          </span>
           <span class="tu-hiring-role">${escapeHtml(job.title)}</span>
         </span>
-        <span class="tu-hiring-tag ${tagClass}">${tagLabel}</span>
       </a>
     `;
   };
@@ -443,24 +499,28 @@
     const path = window.location.pathname || '/';
     const isHome = path === '/' || path === '/index.html';
 
-    // Ensure enough cards so the infinite track fills wide screens seamlessly
     let baseList = data.jobs.slice();
     while (baseList.length < 8) {
       baseList = baseList.concat(data.jobs);
     }
 
-    const singleLoopHtml = baseList.map((j) => buildChipHtml(j, isHome)).join('');
-    const durationSec = Math.max(24, Math.round(baseList.length * 3.1));
+    const singleLoopHtml = baseList.map((j) => buildCardHtml(j, isHome)).join('');
+    const durationSec = Math.max(28, Math.round(baseList.length * 3.8));
 
     const strip = document.createElement('section');
     strip.id = 'tuLiveHiringBanner';
     strip.className = `tu-hiring-strip${mount.standalone ? ' is-standalone' : ''}`;
     strip.setAttribute('aria-label', 'Actively hiring companies');
     strip.innerHTML = `
-      <div class="tu-hiring-lead" title="${data.totalActive} active roles open now">
-        <span class="tu-hiring-pulse" aria-hidden="true"></span>
-        <span>Live</span>
-        <span class="tu-hiring-lead-text">&middot; ${data.totalActive} Open</span>
+      <div class="tu-hiring-header">
+        <div class="tu-hiring-header-left">
+          <span class="tu-hiring-lead">
+            <span class="tu-hiring-pulse" aria-hidden="true"></span>
+            <span>Actively Hiring</span>
+          </span>
+          <span class="tu-hiring-count">${data.totalActive} Verified Openings Live</span>
+        </div>
+        <span class="tu-hiring-hint">Click any role to apply &rarr;</span>
       </div>
       <div class="tu-hiring-viewport">
         <div class="tu-hiring-track" style="--tu-marquee-dur:${durationSec}s;">

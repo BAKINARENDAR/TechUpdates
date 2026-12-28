@@ -57,7 +57,7 @@
   const loadGlobalWidgets = () => {
     if (/^\/(?:admin|signin)/i.test(window.location.pathname)) return;
     loadScriptOnce('tuPushAlertsScript', '/js/push-alerts.js?v=2');
-    loadScriptOnce('tuHiringBannerScript', '/js/hiring-banner.js?v=1');
+    loadScriptOnce('tuHiringBannerScript', '/js/hiring-banner.js?v=2');
   };
 
   const boot = () => {
