@@ -1,4 +1,4 @@
-/* TechUpdates Prep Hub — Unified Split-Pane, Frosted Theme & Zero-Image Study Guide System */
+/* TechUpdates Prep Hub — Unified Split-Pane, Frosted Theme, Zero-Image Q&A & Syntax-Highlighted Code Editor */
 .prep-page-body {
   background: var(--bg);
   color: var(--text);
@@ -925,7 +925,7 @@
 
 .hiring-cross-links { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* ---------------- CORE CS, AI & SYSTEM DESIGN ZERO-IMAGE GUIDE CARD ---------------- */
+/* ---------------- CORE CS, AI & SYSTEM DESIGN Q&A GUIDE CARD (ZERO IMAGES) ---------------- */
 .guide-card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -940,24 +940,23 @@
 }
 
 .guide-card h2 {
-  font-size: 1.34rem;
+  font-size: 1.32rem;
   font-weight: 800;
   color: var(--dark);
   margin: 30px 0 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
   letter-spacing: -0.015em;
-  scroll-margin-top: 84px;
 }
 
 .guide-card h2:first-child { margin-top: 0; }
 
 .guide-card h3.qa-question {
-  font-size: 1.08rem;
+  font-size: 1.07rem;
   font-weight: 700;
   color: var(--dark);
-  margin: 22px 0 8px;
-  line-height: 1.35;
+  margin: 24px 0 8px;
+  line-height: 1.38;
 }
 
 .guide-card h4.qa-subhead {
@@ -1006,55 +1005,20 @@
   color: var(--text);
 }
 
-/* Auto Table of Contents Jump Pills */
-.guide-toc {
-  margin: 0 0 22px;
-  padding: 14px 16px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: var(--bg-soft);
-}
-
-.guide-toc-title {
-  font-size: 0.74rem;
+.guide-card .qa-output-label {
+  font-size: 0.78rem;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   color: var(--muted);
-  margin-bottom: 10px;
-}
-
-.guide-toc-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.guide-toc-links a {
-  display: inline-flex;
-  align-items: center;
-  padding: 5px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--dark);
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-decoration: none;
-  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
-}
-
-.guide-toc-links a:hover {
-  border-color: var(--blue);
-  color: var(--blue);
-  background: var(--chip-bg);
+  margin: 14px 0 6px;
 }
 
 /* Theme-Matched Tables */
 .guide-card .qa-table-wrap {
   width: 100%;
   overflow-x: auto;
-  margin: 18px 0;
+  margin: 14px 0 18px;
   border-radius: 12px;
   border: 1px solid var(--border);
   background: var(--surface);
@@ -1095,7 +1059,7 @@
 .guide-card .qa-table tbody tr:last-child td { border-bottom: none; }
 .guide-card .qa-table tbody tr:nth-child(even) { background: var(--bg-soft); }
 
-/* Pure-CSS Diagram Containers (Zero Images) */
+/* Pure-CSS Box Containers (Zero Images) */
 .tu-diagram-panel {
   margin: 18px 0 20px;
   padding: 16px 18px;
@@ -1131,19 +1095,8 @@
   line-height: 1.5;
 }
 
-/* 1. Connected Flow Boxes (```flow) */
-.tu-flow-rows {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.tu-flow-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
+.tu-flow-rows { display: flex; flex-direction: column; gap: 10px; }
+.tu-flow-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 
 .tu-flow-node {
   padding: 8px 13px;
@@ -1160,13 +1113,11 @@
 .tu-flow-node.is-accent {
   border-color: rgba(245, 146, 29, 0.45);
   background: rgba(245, 146, 29, 0.12);
-  color: var(--dark);
 }
 
 .tu-flow-node.is-primary {
   border-color: rgba(29, 91, 167, 0.38);
   background: rgba(29, 91, 167, 0.1);
-  color: var(--dark);
 }
 
 [data-theme="dark"] .tu-flow-node.is-primary {
@@ -1182,19 +1133,9 @@
   margin-top: 2px;
 }
 
-.tu-flow-arrow {
-  font-size: 0.92rem;
-  font-weight: 800;
-  color: var(--blue);
-  user-select: none;
-}
+.tu-flow-arrow { font-size: 0.92rem; font-weight: 800; color: var(--blue); user-select: none; }
 
-/* 2. Stacked Architecture / Layer Boxes (```layers) */
-.tu-layers-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
+.tu-layers-stack { display: flex; flex-direction: column; gap: 7px; }
 
 .tu-layer-row {
   display: grid;
@@ -1208,9 +1149,7 @@
   box-shadow: var(--shadow-sm);
 }
 
-.tu-layer-row.is-two-col {
-  grid-template-columns: minmax(140px, 220px) minmax(0, 1fr);
-}
+.tu-layer-row.is-two-col { grid-template-columns: minmax(140px, 220px) minmax(0, 1fr); }
 
 .tu-layer-badge {
   display: inline-flex;
@@ -1226,24 +1165,10 @@
   font-weight: 800;
 }
 
-.tu-layer-name {
-  font-size: 0.87rem;
-  font-weight: 700;
-  color: var(--dark);
-}
+.tu-layer-name { font-size: 0.87rem; font-weight: 700; color: var(--dark); }
+.tu-layer-desc { font-size: 0.83rem; color: var(--muted); line-height: 1.45; }
 
-.tu-layer-desc {
-  font-size: 0.83rem;
-  color: var(--muted);
-  line-height: 1.45;
-}
-
-/* 3. Multi-Column Concept / UML / Header Boxes (```boxes) */
-.tu-box-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 10px;
-}
+.tu-box-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
 
 .tu-box-card {
   padding: 12px 14px;
@@ -1262,17 +1187,9 @@
   border-bottom: 1px solid var(--border);
 }
 
-.tu-box-card-body {
-  font-size: 0.83rem;
-  color: var(--text);
-  line-height: 1.5;
-}
+.tu-box-card-body { font-size: 0.83rem; color: var(--text); line-height: 1.5; }
+.tu-box-card-body div + div { margin-top: 3px; }
 
-.tu-box-card-body div + div {
-  margin-top: 3px;
-}
-
-/* 4. Callout / Formula / Key Takeaway Box (```box) */
 .tu-note-box {
   margin: 16px 0 18px;
   padding: 14px 16px;
@@ -1282,26 +1199,17 @@
   background: var(--bg-soft);
 }
 
-.tu-note-box-title {
-  font-size: 0.86rem;
-  font-weight: 800;
-  color: var(--dark);
-  margin-bottom: 5px;
-}
+.tu-note-box-title { font-size: 0.86rem; font-weight: 800; color: var(--dark); margin-bottom: 5px; }
+.tu-note-box-body { font-size: 0.9rem; color: var(--text); line-height: 1.6; }
 
-.tu-note-box-body {
-  font-size: 0.9rem;
-  color: var(--text);
-  line-height: 1.6;
-}
-
-/* 5. Code Blocks with Copy Header & Terminal Output Blocks */
+/* ---------------- VS CODE-STYLE SYNTAX-HIGHLIGHTED CODE EDITOR ---------------- */
 .tu-code-wrap {
-  margin: 16px 0;
+  margin: 14px 0 18px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid #30363d;
-  background: #161b22;
+  border: 1px solid #2d3748;
+  background: #0d1117;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16);
 }
 
 .tu-code-head {
@@ -1309,40 +1217,104 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 8px 14px;
-  background: #1f2630;
-  border-bottom: 1px solid #30363d;
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: #cbd5e1;
-  letter-spacing: 0.03em;
+  padding: 9px 14px;
+  background: #161b22;
+  border-bottom: 1px solid #2d3748;
+}
+
+.tu-code-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.tu-code-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tu-code-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.tu-code-dots i:nth-child(1) { background: #ff5f56; }
+.tu-code-dots i:nth-child(2) { background: #ffbd2e; }
+.tu-code-dots i:nth-child(3) { background: #27c93f; }
+
+.tu-code-lang {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #e2e8f0;
+  background: rgba(148, 163, 184, 0.14);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  padding: 2px 9px;
+  border-radius: 999px;
 }
 
 .tu-code-copy {
   border: 1px solid #3b4452;
-  background: #27303d;
+  background: #21262d;
   color: #f8fafc;
   font-family: inherit;
   font-size: 0.73rem;
   font-weight: 600;
-  padding: 3px 11px;
+  padding: 4px 12px;
   border-radius: 999px;
   cursor: pointer;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
-.tu-code-copy:hover { background: #334155; border-color: #60a5fa; }
-.tu-code-copy.copied { background: #15803d; border-color: #22c55e; }
+.tu-code-copy:hover { background: #30363d; border-color: #60a5fa; }
+.tu-code-copy.copied { background: #15803d; border-color: #22c55e; color: #ffffff; }
 
-.guide-card .tu-code-wrap pre,
+.tu-code-body {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  background: #0d1117;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: 0.84rem;
+  line-height: 1.62;
+}
+
+.tu-code-gutter {
+  display: flex;
+  flex-direction: column;
+  padding: 14px 10px 14px 14px;
+  text-align: right;
+  color: #6e7681;
+  background: #0d1117;
+  border-right: 1px solid #21262d;
+  user-select: none;
+  -webkit-user-select: none;
+  flex-shrink: 0;
+  min-width: 40px;
+}
+
+.tu-code-gutter span {
+  display: block;
+  height: 1.62em;
+}
+
+.guide-card .tu-code-body pre,
 .guide-card pre {
   margin: 0;
   padding: 14px 16px;
-  background: #161b22;
+  background: transparent;
   color: #e6edf3;
-  overflow-x: auto;
-  font-size: 0.84rem;
-  line-height: 1.6;
+  overflow: visible;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  flex: 1;
+  min-width: 0;
 }
 
 .guide-card pre code {
@@ -1350,18 +1322,30 @@
   color: inherit;
   padding: 0;
   font-size: inherit;
+  font-family: inherit;
+  white-space: pre;
+  display: block;
 }
 
+/* Syntax Highlighting Tokens */
+.tu-code-body .tok-kw { color: #c084fc; font-weight: 600; }
+.tu-code-body .tok-type { color: #38bdf8; }
+.tu-code-body .tok-fn { color: #fbbf24; }
+.tu-code-body .tok-str { color: #4ade80; }
+.tu-code-body .tok-num { color: #fb923c; }
+.tu-code-body .tok-cmt { color: #8b949e; font-style: italic; }
+
+/* Terminal / Error Output Panel */
 .tu-output-wrap {
-  margin: -6px 0 18px;
+  margin: 10px 0 18px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid #263238;
-  background: #0d1117;
+  border: 1px solid #2d3748;
+  background: #0a0f18;
 }
 
 .tu-output-head {
-  padding: 6px 14px;
+  padding: 7px 14px;
   background: #141b24;
   border-bottom: 1px solid #263238;
   font-size: 0.72rem;
@@ -1374,11 +1358,16 @@
 .guide-card .tu-output-wrap pre {
   margin: 0;
   padding: 12px 16px;
-  background: #0d1117;
+  background: #0a0f18;
   color: #86efac;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 0.83rem;
-  line-height: 1.55;
+  line-height: 1.58;
   overflow-x: auto;
+}
+
+.tu-output-wrap .tu-out-err {
+  color: #fca5a5;
 }
 
 /* ---------------- MOBILE DRAWER & RESPONSIVE ---------------- */
@@ -1460,5 +1449,8 @@
   }
   .tu-diagram-panel {
     padding: 13px 12px;
+  }
+  .tu-code-body {
+    font-size: 0.79rem;
   }
 }

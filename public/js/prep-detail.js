@@ -34,13 +34,6 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
-  const slugifyHeading = (text) =>
-    String(text || '')
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-+|-+$/g, '')
-      .slice(0, 64) || 'section';
-
   const getLeadingPatternNum = (label) => {
     const m = String(label || '').trim().match(/^(\d+)\.\s+/);
     return m ? Number(m[1]) : null;
@@ -110,6 +103,213 @@
     }
   };
 
+  /* ---------------- AUTO-DETECT + SINGLE-PASS SYNTAX HIGHLIGHTER ---------------- */
+  const SQL_KW = new Set([
+    'SELECT', 'FROM', 'WHERE', 'INSERT', 'INTO', 'VALUES', 'UPDATE', 'SET', 'DELETE',
+    'CREATE', 'ALTER', 'DROP', 'TRUNCATE', 'RENAME', 'TABLE', 'DATABASE', 'VIEW', 'INDEX',
+    'TRIGGER', 'PROCEDURE', 'FUNCTION', 'USER', 'COLUMN', 'ADD', 'MODIFY', 'PRIMARY',
+    'FOREIGN', 'KEY', 'REFERENCES', 'UNIQUE', 'NOT', 'NULL', 'CHECK', 'DEFAULT',
+    'AUTO_INCREMENT', 'CONSTRAINT', 'ON', 'CASCADE', 'RESTRICT', 'ACTION', 'NO', 'GRANT',
+    'REVOKE', 'PRIVILEGES', 'TO', 'SHOW', 'GRANTS', 'START', 'TRANSACTION', 'BEGIN',
+    'COMMIT', 'ROLLBACK', 'SAVEPOINT', 'RELEASE', 'AS', 'DISTINCT', 'AND', 'OR', 'IN',
+    'BETWEEN', 'LIKE', 'IS', 'ORDER', 'BY', 'ASC', 'DESC', 'LIMIT', 'OFFSET', 'TOP',
+    'FETCH', 'FIRST', 'ROWS', 'ONLY', 'GROUP', 'HAVING', 'CASE', 'WHEN', 'THEN', 'ELSE',
+    'END', 'JOIN', 'INNER', 'LEFT', 'RIGHT', 'FULL', 'OUTER', 'CROSS', 'NATURAL', 'UNION',
+    'ALL', 'INTERSECT', 'EXCEPT', 'MINUS', 'EXISTS', 'ANY', 'WITH', 'RECURSIVE', 'OVER',
+    'PARTITION', 'EXPLAIN', 'DELIMITER', 'BEFORE', 'AFTER', 'FOR', 'EACH', 'ROW', 'IF',
+    'SIGNAL', 'SQLSTATE', 'MESSAGE_TEXT', 'DECLARE', 'EXIT', 'CONTINUE', 'HANDLER',
+    'SQLEXCEPTION', 'FOUND', 'RESIGNAL', 'CALL', 'RETURNS', 'RETURN', 'DETERMINISTIC',
+    'CURSOR', 'OPEN', 'LOOP', 'LEAVE', 'CLOSE', 'IDENTIFIED', 'USING'
+  ]);
+
+  const SQL_TYPES = new Set([
+    'INT', 'INTEGER', 'BIGINT', 'SMALLINT', 'TINYINT', 'DECIMAL', 'NUMERIC', 'FLOAT',
+    'DOUBLE', 'CHAR', 'VARCHAR', 'TEXT', 'DATE', 'DATETIME', 'TIMESTAMP', 'BOOLEAN',
+    'BOOL', 'ENUM', 'BLOB', 'JSON'
+  ]);
+
+  const SQL_FUNCS = new Set([
+    'COUNT', 'SUM', 'AVG', 'MIN', 'MAX', 'ROUND', 'COALESCE', 'IFNULL', 'NULLIF',
+    'ROW_NUMBER', 'RANK', 'DENSE_RANK', 'LAG', 'LEAD', 'NTILE', 'FIRST_VALUE',
+    'LAST_VALUE', 'CONCAT', 'SUBSTRING', 'LENGTH', 'UPPER', 'LOWER', 'NOW', 'CURDATE',
+    'CURRENT_TIMESTAMP'
+  ]);
+
+  const C_LIKE_KW = new Set([
+    'if', 'else', 'for', 'while', 'do', 'switch', 'case', 'default', 'break', 'continue',
+    'return', 'class', 'struct', 'interface', 'enum', 'record', 'extends', 'implements',
+    'public', 'private', 'protected', 'static', 'final', 'const', 'let', 'var', 'void',
+    'new', 'this', 'super', 'try', 'catch', 'finally', 'throw', 'throws', 'import',
+    'package', 'export', 'from', 'async', 'await', 'function', 'virtual', 'override',
+    'friend', 'using', 'namespace', 'template', 'typename', 'sizeof', 'volatile',
+    'synchronized', 'abstract', 'true', 'false', 'null', 'nullptr', 'undefined', 'typeof'
+  ]);
+
+  const C_LIKE_TYPES = new Set([
+    'int', 'long', 'short', 'double', 'float', 'char', 'bool', 'boolean', 'byte', 'auto',
+    'size_t', 'uint32_t', 'pid_t', 'ssize_t', 'String', 'List', 'Map', 'Set', 'Queue',
+    'Deque', 'ArrayList', 'HashMap', 'HashSet', 'ConcurrentHashMap', 'Optional', 'Thread',
+    'ExecutorService', 'Future', 'AtomicInteger', 'AtomicReference', 'ReentrantLock',
+    'BlockingQueue', 'string', 'vector', 'map', 'set', 'pair'
+  ]);
+
+  const PY_KW = new Set([
+    'def', 'class', 'if', 'elif', 'else', 'for', 'while', 'in', 'not', 'and', 'or', 'is',
+    'return', 'yield', 'import', 'from', 'as', 'try', 'except', 'finally', 'raise', 'with',
+    'pass', 'break', 'continue', 'lambda', 'async', 'await', 'True', 'False', 'None',
+    'global', 'nonlocal', 'assert', 'del'
+  ]);
+
+  const PY_TYPES = new Set([
+    'int', 'float', 'str', 'bool', 'list', 'dict', 'set', 'tuple', 'range', 'len',
+    'print', 'enumerate', 'zip', 'map', 'filter', 'sum', 'min', 'max', 'sorted', 'open'
+  ]);
+
+  const detectCodeLanguage = (hint, code) => {
+    const h = String(hint || '').trim().toLowerCase();
+    const raw = String(code || '');
+
+    if (h === 'output' || h === 'terminal') return 'output';
+    if (h === 'text' || h === 'txt' || h === 'plain') {
+      if (/^(?:ERROR\b|Traceback\b|Exception\b|\+[-+]+\+)/m.test(raw)) return 'output';
+      return 'text';
+    }
+    if (['sql', 'mysql', 'postgresql', 'postgres', 'sqlite'].includes(h)) return 'sql';
+    if (['cpp', 'c++', 'cc', 'cxx'].includes(h)) return 'cpp';
+    if (h === 'c') return 'c';
+    if (h === 'java') return 'java';
+    if (['py', 'python'].includes(h)) return 'python';
+    if (['js', 'javascript', 'ts', 'typescript', 'jsx', 'tsx'].includes(h)) return 'javascript';
+    if (['sh', 'bash', 'shell', 'cmd'].includes(h)) return 'bash';
+    if (h === 'json') return 'json';
+
+    // Auto-detect from code content when no language tag is provided
+    if (/^(?:ERROR\s+\d+|ERROR:|Traceback|Exception\b)/m.test(raw)) return 'output';
+    if (/\b(?:SELECT\s+[\s\S]+?\bFROM\b|CREATE\s+(?:TABLE|VIEW|INDEX|TRIGGER|PROCEDURE|FUNCTION|USER)\b|ALTER\s+TABLE\b|INSERT\s+INTO\b|UPDATE\s+\w+\s+SET\b|DELETE\s+FROM\b|TRUNCATE\s+TABLE\b|START\s+TRANSACTION\b|GRANT\s+\w+|REVOKE\s+\w+)\b/i.test(raw)) {
+      return 'sql';
+    }
+    if (/#include\s*<|std::|\bcout\s*<<|\bcin\s*>>/.test(raw)) return 'cpp';
+    if (/\bpublic\s+class\b|\bSystem\.out\.print|\bimplements\s+\w+/.test(raw)) return 'java';
+    if (/^\s*def\s+\w+\s*\(|^\s*import\s+\w+|^\s*from\s+\w+\s+import\b/m.test(raw)) return 'python';
+    if (/\b(?:const|let|async)\s+\w+|=>|console\.log\(/.test(raw)) return 'javascript';
+    return h || 'code';
+  };
+
+  const formatLangLabel = (lang, explicitLabel = '') => {
+    if (explicitLabel) return explicitLabel;
+    const map = {
+      sql: 'SQL · MySQL 8',
+      cpp: 'C++',
+      c: 'C',
+      java: 'Java',
+      python: 'Python',
+      javascript: 'JavaScript',
+      bash: 'Shell',
+      json: 'JSON',
+      text: 'Text',
+      code: 'Code'
+    };
+    return map[lang] || lang.toUpperCase();
+  };
+
+  const highlightCode = (code, lang) => {
+    const src = String(code || '');
+    if (!src) return '';
+
+    if (lang === 'sql') {
+      const rx = /(--[^\n]*|\/\*[\s\S]*?\*\/|'(?:''|\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|`[^`]+`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = rx.exec(src)) !== null) {
+        if (m.index > last) out += escapeHtml(src.slice(last, m.index));
+        const tok = m[0];
+        if (tok.startsWith('--') || tok.startsWith('/*')) {
+          out += `<span class="tok-cmt">${escapeHtml(tok)}</span>`;
+        } else if (tok.startsWith("'") || tok.startsWith('"') || tok.startsWith('`')) {
+          out += `<span class="tok-str">${escapeHtml(tok)}</span>`;
+        } else if (/^\d/.test(tok)) {
+          out += `<span class="tok-num">${escapeHtml(tok)}</span>`;
+        } else {
+          const upper = tok.toUpperCase();
+          const nextChar = src[rx.lastIndex] || '';
+          if (SQL_KW.has(upper)) {
+            out += `<span class="tok-kw">${escapeHtml(tok)}</span>`;
+          } else if (SQL_TYPES.has(upper)) {
+            out += `<span class="tok-type">${escapeHtml(tok)}</span>`;
+          } else if (SQL_FUNCS.has(upper) || nextChar === '(') {
+            out += `<span class="tok-fn">${escapeHtml(tok)}</span>`;
+          } else {
+            out += escapeHtml(tok);
+          }
+        }
+        last = rx.lastIndex;
+      }
+      if (last < src.length) out += escapeHtml(src.slice(last));
+      return out;
+    }
+
+    if (lang === 'python') {
+      const rx = /(#[^\n]*|"""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = rx.exec(src)) !== null) {
+        if (m.index > last) out += escapeHtml(src.slice(last, m.index));
+        const tok = m[0];
+        if (tok.startsWith('#')) {
+          out += `<span class="tok-cmt">${escapeHtml(tok)}</span>`;
+        } else if (tok.startsWith('"') || tok.startsWith("'")) {
+          out += `<span class="tok-str">${escapeHtml(tok)}</span>`;
+        } else if (/^\d/.test(tok)) {
+          out += `<span class="tok-num">${escapeHtml(tok)}</span>`;
+        } else if (PY_KW.has(tok)) {
+          out += `<span class="tok-kw">${escapeHtml(tok)}</span>`;
+        } else if (PY_TYPES.has(tok) || src[rx.lastIndex] === '(') {
+          out += `<span class="tok-fn">${escapeHtml(tok)}</span>`;
+        } else {
+          out += escapeHtml(tok);
+        }
+        last = rx.lastIndex;
+      }
+      if (last < src.length) out += escapeHtml(src.slice(last));
+      return out;
+    }
+
+    if (['c', 'cpp', 'java', 'javascript', 'json'].includes(lang)) {
+      const rx = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|^\s*#[a-zA-Z_]+[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\b\d+(?:\.\d+)?[fFlLuU]?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/gm;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = rx.exec(src)) !== null) {
+        if (m.index > last) out += escapeHtml(src.slice(last, m.index));
+        const tok = m[0];
+        if (tok.startsWith('//') || tok.startsWith('/*')) {
+          out += `<span class="tok-cmt">${escapeHtml(tok)}</span>`;
+        } else if (/^\s*#/.test(tok)) {
+          out += `<span class="tok-kw">${escapeHtml(tok)}</span>`;
+        } else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('`')) {
+          out += `<span class="tok-str">${escapeHtml(tok)}</span>`;
+        } else if (/^\d/.test(tok)) {
+          out += `<span class="tok-num">${escapeHtml(tok)}</span>`;
+        } else if (C_LIKE_KW.has(tok)) {
+          out += `<span class="tok-kw">${escapeHtml(tok)}</span>`;
+        } else if (C_LIKE_TYPES.has(tok)) {
+          out += `<span class="tok-type">${escapeHtml(tok)}</span>`;
+        } else if (src[rx.lastIndex] === '(') {
+          out += `<span class="tok-fn">${escapeHtml(tok)}</span>`;
+        } else {
+          out += escapeHtml(tok);
+        }
+        last = rx.lastIndex;
+      }
+      if (last < src.length) out += escapeHtml(src.slice(last));
+      return out;
+    }
+
+    return escapeHtml(src);
+  };
+
   const isPipeTableLine = (line) => {
     const t = String(line || '').trim();
     return t.startsWith('|') && t.endsWith('|') && t.length > 2;
@@ -125,6 +325,7 @@
     if (/^\d+\.\s+/.test(line)) return true;
     if (/^(?:Q\d+[\.\):]|Question\s*\d*[:\.\)])\s+/i.test(line)) return true;
     if (/^(?:Ans(?:wer)?|Example)\s*[:\.\-]?\s*/i.test(line)) return true;
+    if (/^\*\*Output(?:\s*\([^)]*\))?:\*\*$/i.test(line)) return true;
     if (line.endsWith('?') && line.length <= 150) return true;
     if (line.endsWith(':') && line.length <= 85 && !/[.!?]/.test(line.slice(0, -1))) return true;
     return false;
@@ -143,9 +344,10 @@
   const renderSpecialBlock = (headerInfo, rawBody) => {
     const info = String(headerInfo || '').trim();
     const parts = info.split(/\s+/);
-    const kind = (parts[0] || '').toLowerCase();
+    const rawKind = (parts[0] || '').toLowerCase();
     const labelRest = parts.slice(1).join(' ').trim();
-    const bodyLines = String(rawBody || '').replace(/\r\n/g, '\n').trimEnd().split('\n');
+    const cleanBody = String(rawBody || '').replace(/\r\n/g, '\n').replace(/\n+$/, '');
+    const bodyLines = cleanBody.split('\n');
 
     const extractMeta = (lines) => {
       let title = labelRest;
@@ -165,7 +367,7 @@
       return { title, note, content };
     };
 
-    if (kind === 'flow' || kind === 'diagram') {
+    if (rawKind === 'flow' || rawKind === 'diagram') {
       const { title, note, content } = extractMeta(bodyLines);
       const rowsHtml = content
         .map((row) => {
@@ -186,7 +388,7 @@
                 clean = clean.slice(1).trim();
               }
               const [mainTxt, subTxt] = clean.split(/\s*::\s*/);
-              return `<div class="${cls}">${formatInline(mainTxt)}${subTxt ? `<span>${formatInline(subTxt)}</span>` : ''}</div>`;
+              return `<div class="${cls}">${formatInline(escapeHtml(mainTxt))}${subTxt ? `<span>${formatInline(escapeHtml(subTxt))}</span>` : ''}</div>`;
             })
             .join('');
           return `<div class="tu-flow-row">${cells}</div>`;
@@ -194,45 +396,45 @@
         .join('');
 
       return `<div class="tu-diagram-panel">
-        ${title ? `<div class="tu-diagram-title">${formatInline(title)}</div>` : ''}
+        ${title ? `<div class="tu-diagram-title">${formatInline(escapeHtml(title))}</div>` : ''}
         <div class="tu-flow-rows">${rowsHtml}</div>
-        ${note ? `<div class="tu-diagram-note">${formatInline(note)}</div>` : ''}
+        ${note ? `<div class="tu-diagram-note">${formatInline(escapeHtml(note))}</div>` : ''}
       </div>`;
     }
 
-    if (kind === 'layers') {
+    if (rawKind === 'layers') {
       const { title, note, content } = extractMeta(bodyLines);
       const rowsHtml = content
         .map((row) => {
           const cols = row.split('|').map((c) => c.trim()).filter(Boolean);
           if (cols.length >= 3) {
             return `<div class="tu-layer-row">
-              <span class="tu-layer-badge">${formatInline(cols[0])}</span>
-              <span class="tu-layer-name">${formatInline(cols[1])}</span>
-              <span class="tu-layer-desc">${formatInline(cols.slice(2).join(' · '))}</span>
+              <span class="tu-layer-badge">${formatInline(escapeHtml(cols[0]))}</span>
+              <span class="tu-layer-name">${formatInline(escapeHtml(cols[1]))}</span>
+              <span class="tu-layer-desc">${formatInline(escapeHtml(cols.slice(2).join(' · ')))}</span>
             </div>`;
           }
           if (cols.length === 2) {
             return `<div class="tu-layer-row is-two-col">
-              <span class="tu-layer-name">${formatInline(cols[0])}</span>
-              <span class="tu-layer-desc">${formatInline(cols[1])}</span>
+              <span class="tu-layer-name">${formatInline(escapeHtml(cols[0]))}</span>
+              <span class="tu-layer-desc">${formatInline(escapeHtml(cols[1]))}</span>
             </div>`;
           }
           return `<div class="tu-layer-row is-two-col">
-            <span class="tu-layer-name">${formatInline(cols[0] || '')}</span>
+            <span class="tu-layer-name">${formatInline(escapeHtml(cols[0] || ''))}</span>
             <span class="tu-layer-desc"></span>
           </div>`;
         })
         .join('');
 
       return `<div class="tu-diagram-panel">
-        ${title ? `<div class="tu-diagram-title">${formatInline(title)}</div>` : ''}
+        ${title ? `<div class="tu-diagram-title">${formatInline(escapeHtml(title))}</div>` : ''}
         <div class="tu-layers-stack">${rowsHtml}</div>
-        ${note ? `<div class="tu-diagram-note">${formatInline(note)}</div>` : ''}
+        ${note ? `<div class="tu-diagram-note">${formatInline(escapeHtml(note))}</div>` : ''}
       </div>`;
     }
 
-    if (kind === 'boxes') {
+    if (rawKind === 'boxes') {
       const { title, note, content } = extractMeta(bodyLines);
       const cardsHtml = content
         .map((row) => {
@@ -243,45 +445,63 @@
             ? rest
                 .split(/\s*;\s*/)
                 .filter(Boolean)
-                .map((part) => `<div>${formatInline(part)}</div>`)
+                .map((part) => `<div>${formatInline(escapeHtml(part))}</div>`)
                 .join('')
             : '';
           return `<div class="tu-box-card">
-            <div class="tu-box-card-head">${formatInline(head)}</div>
+            <div class="tu-box-card-head">${formatInline(escapeHtml(head))}</div>
             ${linesHtml ? `<div class="tu-box-card-body">${linesHtml}</div>` : ''}
           </div>`;
         })
         .join('');
 
       return `<div class="tu-diagram-panel">
-        ${title ? `<div class="tu-diagram-title">${formatInline(title)}</div>` : ''}
+        ${title ? `<div class="tu-diagram-title">${formatInline(escapeHtml(title))}</div>` : ''}
         <div class="tu-box-grid">${cardsHtml}</div>
-        ${note ? `<div class="tu-diagram-note">${formatInline(note)}</div>` : ''}
+        ${note ? `<div class="tu-diagram-note">${formatInline(escapeHtml(note))}</div>` : ''}
       </div>`;
     }
 
-    if (kind === 'box') {
+    if (rawKind === 'box') {
       const { title, content } = extractMeta(bodyLines);
       return `<div class="tu-note-box">
-        ${title ? `<div class="tu-note-box-title">${formatInline(title)}</div>` : ''}
-        <div class="tu-note-box-body">${content.map((l) => `<div>${formatInline(l)}</div>`).join('')}</div>
+        ${title ? `<div class="tu-note-box-title">${formatInline(escapeHtml(title))}</div>` : ''}
+        <div class="tu-note-box-body">${content.map((l) => `<div>${formatInline(escapeHtml(l))}</div>`).join('')}</div>
       </div>`;
     }
 
-    if (kind === 'output') {
+    const detectedLang = detectCodeLanguage(rawKind, cleanBody);
+
+    if (detectedLang === 'output') {
+      const outHtml = bodyLines
+        .map((l) =>
+          /^ERROR\b|Exception\b|Traceback\b/i.test(l.trim())
+            ? `<span class="tu-out-err">${escapeHtml(l)}</span>`
+            : escapeHtml(l)
+        )
+        .join('\n');
       return `<div class="tu-output-wrap">
-        <div class="tu-output-head">${labelRest ? formatInline(labelRest) : 'Output Terminal'}</div>
-        <pre><code>${rawBody.trimEnd()}</code></pre>
+        <div class="tu-output-head">${escapeHtml(labelRest || 'Output Terminal')}</div>
+        <pre><code>${outHtml}</code></pre>
       </div>`;
     }
 
-    const displayLabel = labelRest || (kind ? kind.toUpperCase() : 'CODE');
+    const displayLabel = formatLangLabel(detectedLang, labelRest);
+    const gutterHtml = bodyLines.map((_, idx) => `<span>${idx + 1}</span>`).join('');
+    const highlighted = highlightCode(cleanBody, detectedLang);
+
     return `<div class="tu-code-wrap">
       <div class="tu-code-head">
-        <span>${escapeHtml(displayLabel)}</span>
+        <div class="tu-code-head-left">
+          <span class="tu-code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="tu-code-lang">${escapeHtml(displayLabel)}</span>
+        </div>
         <button type="button" class="tu-code-copy">Copy</button>
       </div>
-      <pre><code class="lang-${escapeHtml(kind || 'text')}">${rawBody.trimEnd()}</code></pre>
+      <div class="tu-code-body">
+        <div class="tu-code-gutter" aria-hidden="true">${gutterHtml}</div>
+        <pre><code class="lang-${escapeHtml(detectedLang)}">${highlighted}</code></pre>
+      </div>
     </div>`;
   };
 
@@ -289,14 +509,17 @@
     if (!md || !md.trim()) return '';
     const blocks = [];
 
-    // Strip any markdown image syntax so guides stay 100% pure text & boxes
-    let cleanedMd = String(md).replace(/!\[[^\]]*\]\(\s*(?:https?:\/\/|\/)[^)\s]+\s*\)/g, '');
+    // Strip markdown images so guides remain pure text, tables, boxes & code editors
+    const cleanedMd = String(md).replace(/!\[[^\]]*\]\(\s*(?:https?:\/\/|\/)[^)\s]+\s*\)/g, '');
 
-    let safe = escapeHtml(cleanedMd).replace(/```([^\n]*)\n([\s\S]*?)```/g, (_, info, body) => {
+    // Extract fenced code/box blocks BEFORE escaping HTML so syntax highlighter sees real tokens
+    const withPlaceholders = cleanedMd.replace(/```([^\n]*)\r?\n([\s\S]*?)```/g, (_, info, body) => {
       const idx = blocks.length;
       blocks.push(renderSpecialBlock(info, body));
       return `\n__BLOCK_${idx}__\n`;
     });
+
+    const safe = escapeHtml(withPlaceholders);
 
     const rawLines = safe.split(/\r?\n/);
     const lines = [];
@@ -322,22 +545,9 @@
     }
 
     const out = [];
-    const tocItems = [];
-    const usedIds = new Set();
     let inUl = false;
     let inOl = false;
     let tableRows = [];
-
-    const nextHeadingId = (text) => {
-      const base = slugifyHeading(text.replace(/<[^>]+>/g, ''));
-      let id = base;
-      let n = 2;
-      while (usedIds.has(id)) {
-        id = `${base}-${n++}`;
-      }
-      usedIds.add(id);
-      return id;
-    };
 
     const closeLists = () => {
       if (inUl) { out.push('</ul>'); inUl = false; }
@@ -383,11 +593,6 @@
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       if (!line) {
-        if (tableRows.length) {
-          let nextNonEmpty = i + 1;
-          while (nextNonEmpty < lines.length && !lines[nextNonEmpty]) nextNonEmpty += 1;
-          if (nextNonEmpty < lines.length && isPipeTableLine(lines[nextNonEmpty])) continue;
-        }
         closeLists();
         flushTable();
         continue;
@@ -413,16 +618,14 @@
         out.push(`<h3 class="qa-question">${formatInline(line.slice(4))}</h3>`);
       } else if (line.startsWith('## ')) {
         closeLists();
-        const headingText = line.slice(3).trim();
-        const id = nextHeadingId(headingText);
-        tocItems.push({ id, text: headingText });
-        out.push(`<h2 id="${id}">${formatInline(headingText)}</h2>`);
+        out.push(`<h2>${formatInline(line.slice(3).trim())}</h2>`);
       } else if (line.startsWith('# ')) {
         closeLists();
-        const headingText = line.slice(2).trim();
-        const id = nextHeadingId(headingText);
-        tocItems.push({ id, text: headingText });
-        out.push(`<h2 id="${id}">${formatInline(headingText)}</h2>`);
+        out.push(`<h2>${formatInline(line.slice(2).trim())}</h2>`);
+      } else if (/^\*\*Output(?:\s*\([^)]*\))?:\*\*$/i.test(line)) {
+        closeLists();
+        const label = line.replace(/^\*\*|\*\*$/g, '').replace(/:$/, '');
+        out.push(`<div class="qa-output-label">${formatInline(label)}</div>`);
       } else if (
         /^(?:Q\d+[\.\):]|Question\s*\d*[:\.\)])\s+/i.test(line) ||
         (line.endsWith('?') && line.length <= 150)
@@ -474,20 +677,7 @@
     closeLists();
     flushTable();
 
-    const tocHtml =
-      tocItems.length >= 3
-        ? `<nav class="guide-toc" aria-label="Contents">
-            <div class="guide-toc-title">Jump to Section</div>
-            <div class="guide-toc-links">
-              ${tocItems.map((t) => `<a href="#${t.id}">${formatInline(t.text)}</a>`).join('')}
-            </div>
-          </nav>`
-        : '';
-
-    return (
-      tocHtml +
-      out.join('\n').replace(/__BLOCK_(\d+)__/g, (_, i) => blocks[Number(i)] || '')
-    );
+    return out.join('\n').replace(/__BLOCK_(\d+)__/g, (_, i) => blocks[Number(i)] || '');
   };
 
   const bindCodeCopyButtons = (root) => {
