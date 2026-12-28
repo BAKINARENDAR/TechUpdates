@@ -45,19 +45,24 @@
     existing.innerHTML = html;
   };
 
-  const loadPushAlerts = () => {
-    if (/^\/(?:admin|signin)/i.test(window.location.pathname)) return;
-    if (document.getElementById('tuPushAlertsScript')) return;
+  const loadScriptOnce = (id, src) => {
+    if (document.getElementById(id)) return;
     const s = document.createElement('script');
-    s.id = 'tuPushAlertsScript';
-    s.src = '/js/push-alerts.js?v=2';
+    s.id = id;
+    s.src = src;
     s.defer = true;
     document.body.appendChild(s);
   };
 
+  const loadGlobalWidgets = () => {
+    if (/^\/(?:admin|signin)/i.test(window.location.pathname)) return;
+    loadScriptOnce('tuPushAlertsScript', '/js/push-alerts.js?v=2');
+    loadScriptOnce('tuHiringBannerScript', '/js/hiring-banner.js?v=1');
+  };
+
   const boot = () => {
     renderFooter();
-    loadPushAlerts();
+    loadGlobalWidgets();
   };
 
   if (document.readyState === 'loading') {
