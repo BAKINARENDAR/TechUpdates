@@ -149,7 +149,10 @@ const isRichPrepItem = (item) => {
   if (!item) return false;
   const contentLen = String(item.content || '').trim().length;
   const probCount = Array.isArray(item.problems) ? item.problems.length : Number(item.problemCount || 0);
-  return contentLen >= 450 || probCount >= 40;
+  const aptCount = Array.isArray(item.aptitudeQuestions)
+    ? item.aptitudeQuestions.length
+    : Number(item.aptitudeCount || 0);
+  return contentLen >= 450 || probCount >= 40 || aptCount >= 10;
 };
 
 const getPublicExpEntries = (exp) => {
@@ -825,6 +828,7 @@ const renderJobPage = async (req, res, job) => {
             )
             .join('')}
           <li><a href="/prep">Company Wise DSA &amp; Interview Prep Hub</a></li>
+          <li><a href="/prep?category=company-aptitude">Company Wise Aptitude PYQs &amp; Solutions</a></li>
           <li><a href="/oa">Company-Wise Online Assessment (OA) Questions</a></li>
           <li><a href="/experiences">Company-Wise Interview Experiences</a></li>
           <li><a href="/calendar">Internship &amp; Placement Calendar 2027–2028</a></li>
@@ -911,11 +915,11 @@ const renderJobPage = async (req, res, job) => {
         <div class="jd-prep-banner">
           <div>
             <strong>Preparing for ${escapeHtml(job.company)}?</strong>
-            <span>Practice company-wise DSA sheets &amp; OA questions.</span>
+            <span>Practice company-wise DSA sheets, aptitude PYQs &amp; OA questions.</span>
           </div>
           <div class="jd-prep-links">
             <a href="/prep"><span>DSA Hub</span>${BLOG_ARROW_RIGHT}</a>
-            <a href="/oa"><span>OA</span>${BLOG_ARROW_RIGHT}</a>
+            <a href="/prep?category=company-aptitude"><span>Aptitude</span>${BLOG_ARROW_RIGHT}</a>
           </div>
         </div>
 
@@ -992,9 +996,12 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
   const cleanSummary = stripCycleYears(item.summary || '').replace(/curated(?=\d)/gi, 'curated ');
   const canonicalUrl = `${BASE_URL}/prep/${item.slug}`;
   const pageTitle = cleanTitle;
+  const aptList = Array.isArray(item.aptitudeQuestions) ? item.aptitudeQuestions : [];
   const metaDesc = (
     cleanSummary ||
-    `Practice ${cleanTitle} with curated interview questions, topic breakdown, and study notes.`
+    (aptList.length
+      ? `Practice ${aptList.length} solved ${item.companyName || cleanTitle} aptitude questions with test pattern and step-by-step solutions.`
+      : `Practice ${cleanTitle} with curated interview questions, topic breakdown, and study notes.`)
   ).slice(0, 158);
 
   const schemaObj = {
@@ -1033,6 +1040,16 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
         .join('')}</ul>`
     : '';
 
+  const ssrAptitude = aptList.length
+    ? `<ol>${aptList
+        .slice(0, 50)
+        .map(
+          (q) =>
+            `<li><strong>Q${q.number} (${escapeHtml(q.section)} - ${escapeHtml(q.topic)}):</strong> ${escapeHtml(q.question)} <em>Answer: ${escapeHtml(q.answerRaw)}</em></li>`
+        )
+        .join('')}</ol>`
+    : '';
+
   const ssrGuide = item.content
     ? `<div class="prep-guide-ssr">${escapeHtml(item.content).replace(/\n/g, '<br>')}</div>`
     : '';
@@ -1055,6 +1072,7 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
       <h1>${escapeHtml(cleanTitle)}</h1>
       <p>${escapeHtml(cleanSummary)}</p>
       ${ssrProblems}
+      ${ssrAptitude}
       ${ssrGuide}
       ${relatedPrepNav}
     </article>`;
@@ -1095,7 +1113,10 @@ app.get('/llms.txt', async (req, res) => {
   try {
     const [cats, items, oaItems, expItems] = await Promise.all([
       getPrepCategories(),
-      PrepItem.find({}, 'title slug category content problems.pid').sort({ order: 1, createdAt: -1 }).limit(200).lean(),
+      PrepItem.find({}, 'title slug category content problems.pid aptitudeQuestions.qid')
+        .sort({ order: 1, createdAt: -1 })
+        .limit(250)
+        .lean(),
       OAQuestion.find({}, 'title slug company').sort({ company: 1 }).limit(100).lean(),
       InterviewExperience.find(
         {},
@@ -1125,13 +1146,14 @@ app.get('/llms.txt', async (req, res) => {
 
     const body = [
       '# TechUpdates',
-      '> Verified software engineering jobs, internships, placement calendar, company-wise DSA sheets, Online Assessment questions, and original Interview Experiences.',
+      '> Verified software engineering jobs, internships, placement calendar, company-wise DSA sheets, company-wise aptitude PYQs, Online Assessment questions, and original Interview Experiences.',
       '',
       '## Main Sections',
       `- [Live Tech Jobs](${BASE_URL}/)`,
       `- [Internship & Placement Calendar 2027-2028](${BASE_URL}/calendar)`,
       `- [Blog & Placement Guide](${BASE_URL}/blog)`,
       `- [Prep & DSA Hub](${BASE_URL}/prep)`,
+      `- [Company-Wise Aptitude Questions](${BASE_URL}/prep?category=company-aptitude)`,
       `- [Company-Wise Online Assessment Questions](${BASE_URL}/oa)`,
       `- [Company-Wise Interview Experiences](${BASE_URL}/experiences)`,
       '',
@@ -1182,7 +1204,7 @@ app.get('/sitemap.xml', async (req, res) => {
       INDEX_JOB_PAGES
         ? Job.find({}, '_id title company updatedAt createdAt').sort({ _id: -1 }).limit(35000).lean()
         : Promise.resolve([]),
-      PrepItem.find({}, 'slug category content problems.pid updatedAt createdAt')
+      PrepItem.find({}, 'slug category content problems.pid aptitudeQuestions.qid updatedAt createdAt')
         .sort({ order: 1, _id: -1 })
         .limit(9000)
         .lean(),
@@ -1425,10 +1447,10 @@ app.get('/prep', async (req, res) => {
       getPrepCategories(),
       PrepItem.find(
         {},
-        'title slug category itemType companyName logoUrl summary content problems.pid order views updatedAt createdAt'
+        'title slug category itemType companyName logoUrl summary examSubtitle content problems.pid aptitudeQuestions.qid order views updatedAt createdAt'
       )
         .sort({ order: 1, createdAt: -1 })
-        .limit(300)
+        .limit(350)
         .lean(),
       Job.distinct('company')
     ]);
@@ -1467,19 +1489,26 @@ app.get('/prep', async (req, res) => {
         Boolean(comp) &&
         normalizedActive.some((jc) => jc === comp || jc.includes(comp) || comp.includes(jc));
       const problems = Array.isArray(item.problems) ? item.problems : [];
-      const problemIds = problems.map((p) => p.pid);
+      const aptitudeQs = Array.isArray(item.aptitudeQuestions) ? item.aptitudeQuestions : [];
+      const isAptitude = item.itemType === 'aptitude' || aptitudeQs.length > 0;
+      const problemIds = isAptitude
+        ? aptitudeQs.map((q) => q.qid).filter(Boolean)
+        : problems.map((p) => p.pid);
+
       return {
         _id: item._id,
         title: cleanPageTitle(item.title),
         slug: item.slug,
         category: item.category,
-        itemType: item.itemType,
+        itemType: isAptitude ? 'aptitude' : item.itemType,
         companyName: item.companyName,
         logoUrl: item.logoUrl || (item.companyName ? `/api/prep/${item._id}/logo` : ''),
         summary: stripCycleYears(item.summary || '').replace(/curated(?=\d)/gi, 'curated '),
+        examSubtitle: item.examSubtitle || '',
         order: item.order,
         views: item.views || 0,
         problemCount: problemIds.length,
+        aptitudeCount: aptitudeQs.length,
         problemIds,
         isHiring,
         updatedAt: item.updatedAt,
@@ -1591,7 +1620,10 @@ app.get('/prep/:slug', async (req, res) => {
     const [categories, item, allPrepLinks] = await Promise.all([
       getPrepCategories(),
       PrepItem.findOneAndUpdate({ slug }, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean(),
-      PrepItem.find({}, 'title slug content problems.pid').sort({ order: 1, createdAt: -1 }).limit(150).lean()
+      PrepItem.find({}, 'title slug content problems.pid aptitudeQuestions.qid')
+        .sort({ order: 1, createdAt: -1 })
+        .limit(180)
+        .lean()
     ]);
 
     let matchingJobs = [];
@@ -1928,6 +1960,7 @@ app.get('/experiences/:companySlug/:articleSlug', async (req, res) => {
           .join('')}
         <li><a href="/experiences/${escapeHtml(item.slug)}">All ${escapeHtml(item.company)} Interview Experiences</a></li>
         <li><a href="/prep?category=company-dsa">Company-Wise DSA &amp; Interview Prep Hub</a></li>
+        <li><a href="/prep?category=company-aptitude">Company-Wise Aptitude PYQs &amp; Solutions</a></li>
         <li><a href="/oa">Company-Wise Online Assessment (OA) Questions</a></li>
         <li><a href="/calendar">Internship &amp; Placement Calendar 2027–2028</a></li>
         <li><a href="/">Latest Verified Engineering Jobs &amp; Internships</a></li>

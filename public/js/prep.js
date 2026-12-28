@@ -341,8 +341,14 @@
 
   const updateOverallProgress = () => {
     const solvedSet = getSolvedSet();
+    const scopeItems =
+      activeCategory && activeCategory !== 'all'
+        ? allItems.filter((i) => i.category === activeCategory)
+        : allItems;
+    const pool = scopeItems.length ? scopeItems : allItems;
+
     const allPids = new Set();
-    allItems.forEach((item) => {
+    pool.forEach((item) => {
       (item.problemIds || []).forEach((pid) => allPids.add(pid));
     });
 
@@ -399,7 +405,8 @@
     'new', 'this', 'super', 'try', 'catch', 'finally', 'throw', 'throws', 'import',
     'package', 'export', 'from', 'async', 'await', 'function', 'virtual', 'override',
     'friend', 'using', 'namespace', 'template', 'typename', 'sizeof', 'volatile',
-    'synchronized', 'abstract', 'true', 'false', 'null', 'nullptr', 'undefined', 'typeof'
+    'synchronized', 'abstract', 'true', 'false', 'null', 'nullptr', 'undefined', 'typeof',
+    'goto'
   ]);
 
   const C_LIKE_TYPES = new Set([
@@ -422,11 +429,22 @@
     'print', 'enumerate', 'zip', 'map', 'filter', 'sum', 'min', 'max', 'sorted', 'open'
   ]);
 
+  const PSEUDO_KW = new Set([
+    'IF', 'ELSE', 'ELSEIF', 'THEN', 'END', 'WHILE', 'FOR', 'DO', 'EACH', 'FROM', 'TO',
+    'FUNCTION', 'RETURN', 'SET', 'READ', 'INPUT', 'PRINT', 'DISPLAY', 'WRITE', 'OTHERWISE',
+    'AND', 'OR', 'NOT', 'EQUALS', 'MOD', 'SWAP', 'TRUE', 'FALSE', 'NULL', 'BREAK', 'CONTINUE'
+  ]);
+
+  const PSEUDO_TYPES = new Set([
+    'INTEGER', 'INT', 'STRING', 'CHAR', 'FLOAT', 'DOUBLE', 'BOOLEAN', 'ARRAY', 'VOID'
+  ]);
+
   const detectCodeLanguage = (hint, code) => {
     const h = String(hint || '').trim().toLowerCase();
     const raw = String(code || '');
 
     if (h === 'output' || h === 'terminal') return 'output';
+    if (h === 'pseudocode' || h === 'pseudo') return 'pseudocode';
     if (h === 'text' || h === 'txt' || h === 'plain') {
       if (/^(?:ERROR\b|Traceback\b|Exception\b|\+[-+]+\+)/m.test(raw)) return 'output';
       return 'text';
@@ -440,15 +458,18 @@
     if (['sh', 'bash', 'shell', 'cmd'].includes(h)) return 'bash';
     if (h === 'json') return 'json';
 
-    // Auto-detect from code content when no language tag is provided
     if (/^(?:ERROR\s+\d+|ERROR:|Traceback|Exception\b)/m.test(raw)) return 'output';
     if (/\b(?:SELECT\s+[\s\S]+?\bFROM\b|CREATE\s+(?:TABLE|VIEW|INDEX|TRIGGER|PROCEDURE|FUNCTION|USER)\b|ALTER\s+TABLE\b|INSERT\s+INTO\b|UPDATE\s+\w+\s+SET\b|DELETE\s+FROM\b|TRUNCATE\s+TABLE\b|START\s+TRANSACTION\b|GRANT\s+\w+|REVOKE\s+\w+)\b/i.test(raw)) {
       return 'sql';
     }
     if (/#include\s*<|std::|\bcout\s*<<|\bcin\s*>>/.test(raw)) return 'cpp';
+    if (/\bprintf\s*\(|\bint\s+main\s*\(/.test(raw)) return 'c';
     if (/\bpublic\s+class\b|\bSystem\.out\.print|\bimplements\s+\w+/.test(raw)) return 'java';
     if (/^\s*def\s+\w+\s*\(|^\s*import\s+\w+|^\s*from\s+\w+\s+import\b/m.test(raw)) return 'python';
     if (/\b(?:const|let|async)\s+\w+|=>|console\.log\(/.test(raw)) return 'javascript';
+    if (/\b(?:End\s+(?:While|If|Function)|Integer\s+\w+|Set\s+\w+|Read\s+\w+|EQUALS|NOT\s+EQUALS)\b/i.test(raw)) {
+      return 'pseudocode';
+    }
     return h || 'code';
   };
 
@@ -461,6 +482,7 @@
       java: 'Java',
       python: 'Python',
       javascript: 'JavaScript',
+      pseudocode: 'Pseudocode',
       bash: 'Shell',
       json: 'JSON',
       text: 'Text',
@@ -495,6 +517,38 @@
           } else if (SQL_TYPES.has(upper)) {
             out += `<span class="tok-type">${escapeHtml(tok)}</span>`;
           } else if (SQL_FUNCS.has(upper) || nextChar === '(') {
+            out += `<span class="tok-fn">${escapeHtml(tok)}</span>`;
+          } else {
+            out += escapeHtml(tok);
+          }
+        }
+        last = rx.lastIndex;
+      }
+      if (last < src.length) out += escapeHtml(src.slice(last));
+      return out;
+    }
+
+    if (lang === 'pseudocode') {
+      const rx = /(\/\/[^\n]*|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\b\d+(?:\.\d+)?\b|\b[A-Za-z_][A-Za-z0-9_]*\b)/g;
+      let out = '';
+      let last = 0;
+      let m;
+      while ((m = rx.exec(src)) !== null) {
+        if (m.index > last) out += escapeHtml(src.slice(last, m.index));
+        const tok = m[0];
+        if (tok.startsWith('//')) {
+          out += `<span class="tok-cmt">${escapeHtml(tok)}</span>`;
+        } else if (tok.startsWith("'") || tok.startsWith('"')) {
+          out += `<span class="tok-str">${escapeHtml(tok)}</span>`;
+        } else if (/^\d/.test(tok)) {
+          out += `<span class="tok-num">${escapeHtml(tok)}</span>`;
+        } else {
+          const upper = tok.toUpperCase();
+          if (PSEUDO_KW.has(upper)) {
+            out += `<span class="tok-kw">${escapeHtml(tok)}</span>`;
+          } else if (PSEUDO_TYPES.has(upper)) {
+            out += `<span class="tok-type">${escapeHtml(tok)}</span>`;
+          } else if (src[rx.lastIndex] === '(') {
             out += `<span class="tok-fn">${escapeHtml(tok)}</span>`;
           } else {
             out += escapeHtml(tok);
@@ -565,6 +619,44 @@
     }
 
     return escapeHtml(src);
+  };
+
+  const renderCodeEditorHtml = (rawCode, langHint = '', explicitLabel = '') => {
+    const cleanBody = String(rawCode || '').replace(/\r\n/g, '\n').replace(/\n+$/, '');
+    const bodyLines = cleanBody.split('\n');
+    const detectedLang = detectCodeLanguage(langHint, cleanBody);
+
+    if (detectedLang === 'output') {
+      const outHtml = bodyLines
+        .map((l) =>
+          /^ERROR\b|Exception\b|Traceback\b/i.test(l.trim())
+            ? `<span class="tu-out-err">${escapeHtml(l)}</span>`
+            : escapeHtml(l)
+        )
+        .join('\n');
+      return `<div class="tu-output-wrap">
+        <div class="tu-output-head">${escapeHtml(explicitLabel || 'Output Terminal')}</div>
+        <pre><code>${outHtml}</code></pre>
+      </div>`;
+    }
+
+    const displayLabel = formatLangLabel(detectedLang, explicitLabel);
+    const gutterHtml = bodyLines.map((_, idx) => `<span>${idx + 1}</span>`).join('');
+    const highlighted = highlightCode(cleanBody, detectedLang);
+
+    return `<div class="tu-code-wrap">
+      <div class="tu-code-head">
+        <div class="tu-code-head-left">
+          <span class="tu-code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+          <span class="tu-code-lang">${escapeHtml(displayLabel)}</span>
+        </div>
+        <button type="button" class="tu-code-copy">Copy</button>
+      </div>
+      <div class="tu-code-body">
+        <div class="tu-code-gutter" aria-hidden="true">${gutterHtml}</div>
+        <pre><code class="lang-${escapeHtml(detectedLang)}">${highlighted}</code></pre>
+      </div>
+    </div>`;
   };
 
   const isPipeTableLine = (line) => {
@@ -727,49 +819,14 @@
       </div>`;
     }
 
-    const detectedLang = detectCodeLanguage(rawKind, cleanBody);
-
-    if (detectedLang === 'output') {
-      const outHtml = bodyLines
-        .map((l) =>
-          /^ERROR\b|Exception\b|Traceback\b/i.test(l.trim())
-            ? `<span class="tu-out-err">${escapeHtml(l)}</span>`
-            : escapeHtml(l)
-        )
-        .join('\n');
-      return `<div class="tu-output-wrap">
-        <div class="tu-output-head">${escapeHtml(labelRest || 'Output Terminal')}</div>
-        <pre><code>${outHtml}</code></pre>
-      </div>`;
-    }
-
-    const displayLabel = formatLangLabel(detectedLang, labelRest);
-    const gutterHtml = bodyLines.map((_, idx) => `<span>${idx + 1}</span>`).join('');
-    const highlighted = highlightCode(cleanBody, detectedLang);
-
-    return `<div class="tu-code-wrap">
-      <div class="tu-code-head">
-        <div class="tu-code-head-left">
-          <span class="tu-code-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <span class="tu-code-lang">${escapeHtml(displayLabel)}</span>
-        </div>
-        <button type="button" class="tu-code-copy">Copy</button>
-      </div>
-      <div class="tu-code-body">
-        <div class="tu-code-gutter" aria-hidden="true">${gutterHtml}</div>
-        <pre><code class="lang-${escapeHtml(detectedLang)}">${highlighted}</code></pre>
-      </div>
-    </div>`;
+    return renderCodeEditorHtml(cleanBody, rawKind, labelRest);
   };
 
   const renderMarkdown = (md) => {
     if (!md || !md.trim()) return '';
     const blocks = [];
 
-    // Strip markdown images so guides remain pure text, tables, boxes & code editors
     const cleanedMd = String(md).replace(/!\[[^\]]*\]\(\s*(?:https?:\/\/|\/)[^)\s]+\s*\)/g, '');
-
-    // Extract fenced code/box blocks BEFORE escaping HTML so syntax highlighter sees real tokens
     const withPlaceholders = cleanedMd.replace(/```([^\n]*)\r?\n([\s\S]*?)```/g, (_, info, body) => {
       const idx = blocks.length;
       blocks.push(renderSpecialBlock(info, body));
@@ -1077,7 +1134,555 @@
       .join('');
   };
 
+  /* ---------------- INTERACTIVE APTITUDE RENDERER ---------------- */
+  const renderTestPatternHtml = (item, prefix) => {
+    const rows = Array.isArray(item.testPattern?.rows) ? item.testPattern.rows : [];
+    const notes = Array.isArray(item.testPattern?.notes) ? item.testPattern.notes : [];
+    if (!rows.length && !notes.length) return '';
+
+    const tableHtml = rows.length
+      ? `<div class="qa-table-wrap">
+          <table class="qa-table">
+            <thead>
+              <tr><th>Section</th><th>Questions</th><th>Time</th><th>Notes</th></tr>
+            </thead>
+            <tbody>
+              ${rows
+                .map(
+                  (r) => `<tr>
+                    <td><strong>${escapeHtml(r.section)}</strong></td>
+                    <td>${escapeHtml(r.questions || '—')}</td>
+                    <td>${escapeHtml(r.time || '—')}</td>
+                    <td>${escapeHtml(r.notes || '')}</td>
+                  </tr>`
+                )
+                .join('')}
+            </tbody>
+          </table>
+        </div>`
+      : '';
+
+    const notesHtml = notes.length
+      ? `<ul class="apt-pattern-notes">${notes.map((n) => `<li>${escapeHtml(n)}</li>`).join('')}</ul>`
+      : '';
+
+    return `
+      <div class="apt-pattern-card" id="${prefix}PatternCard">
+        <button type="button" class="apt-pattern-toggle" id="${prefix}PatternToggle" aria-expanded="false">
+          <span class="apt-pattern-toggle-left">
+            ${CHEVRON_SVG}
+            <span class="apt-pattern-title">${escapeHtml(item.companyName || item.title)} Test Pattern</span>
+          </span>
+          <span class="apt-pattern-sub">${escapeHtml(item.examSubtitle || `${rows.length} sections`)}</span>
+        </button>
+        <div class="apt-pattern-body">
+          ${tableHtml}
+          ${notesHtml}
+        </div>
+      </div>
+    `;
+  };
+
+  const renderAptitudeCardHtml = (q, solvedSet, state) => {
+    const isSolved = solvedSet.has(q.qid);
+    const chosenKey = state.chosen.get(q.qid) || '';
+    const isSolOpen = state.showAllSolutions || state.openSolutions.has(q.qid);
+    const options = Array.isArray(q.options) ? q.options : [];
+    const singleCol = options.some((o) => String(o.text || '').length > 52);
+
+    const codeHtml = q.code ? renderCodeEditorHtml(q.code, q.codeLang || 'pseudocode') : '';
+
+    const optionsHtml = options.length
+      ? `<div class="apt-options-list${singleCol ? ' is-single-col' : ''}">
+          ${options
+            .map((opt) => {
+              let cls = 'apt-opt-btn';
+              if (chosenKey) {
+                if (q.answerKey && opt.key === q.answerKey) cls += ' is-correct';
+                else if (opt.key === chosenKey && q.answerKey && opt.key !== q.answerKey) cls += ' is-wrong';
+              }
+              return `
+                <button type="button" class="${cls}" data-apt-opt="${escapeHtml(opt.key)}" data-qid="${escapeHtml(q.qid)}">
+                  <span class="apt-opt-key">${escapeHtml(opt.key)}</span>
+                  <span class="apt-opt-text">${escapeHtml(opt.text)}</span>
+                </button>
+              `;
+            })
+            .join('')}
+        </div>`
+      : '<div class="apt-typed-note">Typed / numeric answer question — work it out, then click Show Solution to verify.</div>';
+
+    let feedbackHtml = '';
+    if (chosenKey && q.answerKey) {
+      feedbackHtml =
+        chosenKey === q.answerKey
+          ? '<span class="apt-feedback-pill is-correct">Correct!</span>'
+          : `<span class="apt-feedback-pill is-wrong">Incorrect &middot; Answer: ${escapeHtml(q.answerKey)}</span>`;
+    }
+
+    const stepsHtml =
+      Array.isArray(q.steps) && q.steps.length
+        ? `<ol class="apt-sol-steps">${q.steps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>`
+        : '';
+
+    const conceptHtml = q.concept
+      ? `<div class="apt-sol-concept"><strong>Concept / Shortcut:</strong> ${escapeHtml(q.concept)}</div>`
+      : '';
+
+    return `
+      <article class="apt-q-card${isSolved ? ' is-solved' : ''}${isSolOpen ? ' sol-open' : ''}" data-qid="${escapeHtml(q.qid)}">
+        <div class="apt-q-head">
+          <div class="apt-q-head-left">
+            <span class="apt-q-num">Q${q.number}</span>
+            <span class="apt-q-sec">${escapeHtml(q.section)}</span>
+            <span class="apt-q-topic">${escapeHtml(q.topic)}</span>
+          </div>
+          <div class="apt-q-head-right">
+            <label class="apt-q-solved-label">
+              <input type="checkbox" class="circle-check apt-solved-check" data-qid="${escapeHtml(q.qid)}" ${isSolved ? 'checked' : ''} aria-label="Mark Q${q.number} solved" />
+              <span>${isSolved ? 'Solved' : 'Mark solved'}</span>
+            </label>
+          </div>
+        </div>
+        ${q.question ? `<div class="apt-q-prompt">${escapeHtml(q.question)}</div>` : ''}
+        ${codeHtml}
+        ${optionsHtml}
+        <div class="apt-q-actions">
+          <button type="button" class="apt-sol-toggle${isSolOpen ? ' is-open' : ''}" data-sol-toggle="${escapeHtml(q.qid)}">
+            ${isSolOpen ? 'Hide Solution' : 'Show Solution'}
+          </button>
+          ${feedbackHtml}
+        </div>
+        <div class="apt-solution-box">
+          <div class="apt-sol-answer">Answer: ${escapeHtml(q.answerRaw || q.answerText || '')}</div>
+          ${stepsHtml ? `<div class="apt-sol-heading">Step-by-Step Solution</div>${stepsHtml}` : ''}
+          ${conceptHtml}
+        </div>
+      </article>
+    `;
+  };
+
+  const mountAptitudeSheet = (container, item, { prefix, inSplitPane = false } = {}) => {
+    const questions = Array.isArray(item.aptitudeQuestions) ? item.aptitudeQuestions : [];
+    const pageUrl = `/prep/${encodeURIComponent(item.slug)}`;
+    const fullShareUrl = `${window.location.origin}${pageUrl}`;
+
+    const sectionOrder = [];
+    const sectionCounts = new Map();
+    const topicCounts = new Map();
+    questions.forEach((q) => {
+      const sec = q.section || 'General Aptitude';
+      const top = q.topic || 'General';
+      if (!sectionCounts.has(sec)) {
+        sectionOrder.push(sec);
+        sectionCounts.set(sec, 0);
+      }
+      sectionCounts.set(sec, sectionCounts.get(sec) + 1);
+      topicCounts.set(top, (topicCounts.get(top) || 0) + 1);
+    });
+
+    const sortedTopics = [...topicCounts.entries()].sort((a, b) => b[1] - a[1]);
+
+    const logoHtml = item.logoUrl
+      ? `<img src="${escapeHtml(item.logoUrl)}" alt="${escapeHtml(item.companyName || item.title)}" onerror="this.parentElement.innerHTML='<span class=\\'jcard-logo-fallback\\'>${escapeHtml((item.companyName || item.title).slice(0, 2).toUpperCase())}</span>'" />`
+      : `<span class="jcard-logo-fallback">${escapeHtml((item.companyName || item.title).slice(0, 2).toUpperCase())}</span>`;
+
+    const hiringBanner =
+      Array.isArray(item.matchingJobs) && item.matchingJobs.length
+        ? `
+          <div class="hiring-cross-banner">
+            <div>
+              <strong style="font-size:0.88rem; color:var(--dark);">${escapeHtml(item.companyName)} is actively hiring on TechUpdates!</strong>
+              <div style="font-size:0.8rem; color:var(--muted);">Apply directly while you practice.</div>
+            </div>
+            <div class="hiring-cross-links">
+              ${item.matchingJobs
+                .map(
+                  (j) =>
+                    `<a href="${escapeHtml(j.url)}" class="btn-orange" style="padding:7px 13px; font-size:0.8rem;"><span>${escapeHtml(j.title)}</span>${ARROW_RIGHT_SVG}</a>`
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+        : '';
+
+    const statsCardHtml = `
+      <div class="stats-banner-card">
+        <div class="diff-counts">
+          <span>Questions <strong>${questions.length}</strong></span>
+          <span>Sections <strong>${sectionOrder.length}</strong></span>
+          <span>Topics <strong>${sortedTopics.length}</strong></span>
+        </div>
+        <div class="progress-inline-box">
+          <div class="progress-top">
+            <strong id="${prefix}AptProgressText">0 / ${questions.length} Solved</strong>
+            <span class="streak-badge" id="${prefix}AptStreakBadge">${getStreakCount()} Day Streak</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="${prefix}AptProgressFill"></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const patternHtml = renderTestPatternHtml(item, prefix);
+
+    const filterHtml = `
+      <div class="filter-panel-card">
+        <div class="filter-row-top">
+          <input
+            type="text"
+            id="${prefix}AptSearch"
+            class="prep-search-input"
+            placeholder="Search questions, topic, formula..."
+            autocomplete="off"
+          />
+          <div class="topics-dropdown-wrap">
+            <button type="button" id="${prefix}AptTopicsBtn" class="btn-pill-outline">
+              <span id="${prefix}AptTopicsLabel">Topics</span>
+              <span>&#9662;</span>
+            </button>
+            <div id="${prefix}AptTopicsMenu" class="topics-menu">
+              <button type="button" class="topic-menu-item active" data-topic="All">
+                <span>All Topics</span>
+                <span>${questions.length}</span>
+              </button>
+              ${sortedTopics
+                .map(
+                  ([topic, count]) => `
+                  <button type="button" class="topic-menu-item" data-topic="${escapeHtml(topic)}">
+                    <span>${escapeHtml(topic)}</span>
+                    <span>${count}</span>
+                  </button>
+                `
+                )
+                .join('')}
+            </div>
+          </div>
+          <button type="button" id="${prefix}AptUnsolvedBtn" class="btn-pill-outline">Unsolved</button>
+        </div>
+        <div class="filter-row-bottom">
+          <span class="filter-label">Section</span>
+          <div class="pill-group" id="${prefix}AptSectionFilters">
+            <button type="button" class="diff-tab-btn active" data-sec="All">All (${questions.length})</button>
+            ${sectionOrder
+              .map(
+                (sec) =>
+                  `<button type="button" class="diff-tab-btn" data-sec="${escapeHtml(sec)}">${escapeHtml(sec)} (${sectionCounts.get(sec)})</button>`
+              )
+              .join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="page-meta-row">
+        <div class="page-meta-left">
+          <span id="${prefix}AptPageInfo">Page 1 of 1</span>
+          <span>&middot;</span>
+          <span id="${prefix}AptFilteredCount">${questions.length} questions</span>
+        </div>
+        <div class="pattern-toolbar-actions">
+          <button type="button" id="${prefix}AptToggleAllSol" class="pattern-ctrl-btn">Show all solutions</button>
+        </div>
+      </div>
+
+      <div class="apt-q-list" id="${prefix}AptList"></div>
+      <div class="pagination-bar" id="${prefix}AptPagination"></div>
+    `;
+
+    const innerContent = `
+      ${hiringBanner}
+      ${statsCardHtml}
+      ${patternHtml}
+      ${filterHtml}
+    `;
+
+    if (inSplitPane) {
+      container.innerHTML = `
+        <div class="pane-mobile-topbar">
+          <button type="button" class="pane-back-btn" id="${prefix}CloseSheetBtn" aria-label="Back to all companies">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            <span>All companies</span>
+          </button>
+          <div class="pane-head-actions">
+            <button type="button" class="pane-icon-btn" data-copy-share="1" title="Copy link" aria-label="Copy link">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+            </button>
+            <a href="${pageUrl}" class="pane-icon-btn" title="Open full page" aria-label="Open full page">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="pane-scroll-body" id="${prefix}ScrollBody">
+          <div class="pane-head" style="margin-bottom:14px;">
+            <div class="jcard-identity">
+              <div class="jcard-logo pane-logo">${logoHtml}</div>
+              <div>
+                <div class="jcard-company">Aptitude PYQs</div>
+                <h2 class="pane-title">${escapeHtml(item.companyName || item.title)}</h2>
+              </div>
+            </div>
+            <div class="pane-head-actions pane-desktop-actions">
+              <button type="button" class="pane-icon-btn" data-copy-share="1" title="Copy link" aria-label="Copy link">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg>
+              </button>
+              <a href="${pageUrl}" class="pane-icon-btn" title="Open full page" aria-label="Open full page">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              </a>
+            </div>
+          </div>
+          ${innerContent}
+        </div>
+      `;
+
+      document.getElementById(`${prefix}CloseSheetBtn`)?.addEventListener('click', () => closeMobileSheet(true));
+      container.querySelectorAll('[data-copy-share="1"]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          navigator.clipboard.writeText(fullShareUrl).catch(() => {});
+          btn.classList.add('copied');
+          setTimeout(() => btn.classList.remove('copied'), 1200);
+        });
+      });
+    } else {
+      container.innerHTML = innerContent;
+    }
+
+    const patternCard = document.getElementById(`${prefix}PatternCard`);
+    const patternToggle = document.getElementById(`${prefix}PatternToggle`);
+    patternToggle?.addEventListener('click', () => {
+      const open = patternCard.classList.toggle('is-open');
+      patternToggle.setAttribute('aria-expanded', String(open));
+    });
+
+    const listEl = document.getElementById(`${prefix}AptList`);
+    const paginationEl = document.getElementById(`${prefix}AptPagination`);
+    const pageInfoEl = document.getElementById(`${prefix}AptPageInfo`);
+    const countEl = document.getElementById(`${prefix}AptFilteredCount`);
+    const searchEl = document.getElementById(`${prefix}AptSearch`);
+    const topicsBtn = document.getElementById(`${prefix}AptTopicsBtn`);
+    const topicsLabel = document.getElementById(`${prefix}AptTopicsLabel`);
+    const topicsMenu = document.getElementById(`${prefix}AptTopicsMenu`);
+    const unsolvedBtn = document.getElementById(`${prefix}AptUnsolvedBtn`);
+    const toggleAllSolBtn = document.getElementById(`${prefix}AptToggleAllSol`);
+    const progTextEl = document.getElementById(`${prefix}AptProgressText`);
+    const progFillEl = document.getElementById(`${prefix}AptProgressFill`);
+    const streakEl = document.getElementById(`${prefix}AptStreakBadge`);
+    const scrollBody = document.getElementById(`${prefix}ScrollBody`);
+
+    const state = {
+      section: 'All',
+      topic: 'All',
+      onlyUnsolved: false,
+      currentPage: 1,
+      showAllSolutions: false,
+      chosen: new Map(),
+      openSolutions: new Set()
+    };
+
+    const qMap = new Map(questions.map((q) => [q.qid, q]));
+
+    const updateProgress = () => {
+      const solvedSet = getSolvedSet();
+      const done = questions.filter((q) => solvedSet.has(q.qid)).length;
+      const pct = questions.length ? Math.round((done / questions.length) * 100) : 0;
+      progTextEl.textContent = `${done} / ${questions.length} Solved (${pct}%)`;
+      progFillEl.style.width = `${pct}%`;
+      const streak = getStreakCount();
+      streakEl.textContent = streak > 0 ? `${streak} Day Streak` : 'Start Streak';
+      updateOverallProgress();
+    };
+
+    const getFiltered = () => {
+      const solvedSet = getSolvedSet();
+      const qTxt = (searchEl.value || '').trim().toLowerCase();
+      return questions.filter((q) => {
+        if (state.onlyUnsolved && solvedSet.has(q.qid)) return false;
+        if (state.section !== 'All' && q.section !== state.section) return false;
+        if (state.topic !== 'All' && q.topic !== state.topic) return false;
+        if (qTxt) {
+          const hay = `${q.question} ${q.section} ${q.topic} ${q.concept} ${q.code}`.toLowerCase();
+          if (!hay.includes(qTxt)) return false;
+        }
+        return true;
+      });
+    };
+
+    const renderPagination = (totalPages) => {
+      if (totalPages <= 1) {
+        paginationEl.innerHTML = '';
+        return;
+      }
+      const range = buildPageRange(state.currentPage, totalPages);
+      const btns = [];
+      btns.push(
+        `<button type="button" class="page-btn" data-page="${state.currentPage - 1}" ${state.currentPage === 1 ? 'disabled' : ''}>&lsaquo; Previous</button>`
+      );
+      range.forEach((p) => {
+        if (p === '...') btns.push('<span class="page-ellipsis">...</span>');
+        else btns.push(`<button type="button" class="page-btn ${p === state.currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`);
+      });
+      btns.push(
+        `<button type="button" class="page-btn" data-page="${state.currentPage + 1}" ${state.currentPage === totalPages ? 'disabled' : ''}>Next &rsaquo;</button>`
+      );
+      paginationEl.innerHTML = btns.join('');
+    };
+
+    const renderList = () => {
+      const solvedSet = getSolvedSet();
+      const filtered = getFiltered();
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (state.currentPage > totalPages) state.currentPage = totalPages;
+
+      const startIdx = (state.currentPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(startIdx, startIdx + PAGE_SIZE);
+
+      pageInfoEl.textContent = `Page ${state.currentPage} of ${totalPages}`;
+      countEl.textContent = `${filtered.length} ${filtered.length === 1 ? 'question' : 'questions'}`;
+
+      if (!pageItems.length) {
+        listEl.innerHTML =
+          '<div class="questions-card" style="text-align:center; color:var(--muted); padding:28px;">No matching aptitude questions found.</div>';
+        paginationEl.innerHTML = '';
+        return;
+      }
+
+      listEl.innerHTML = pageItems.map((q) => renderAptitudeCardHtml(q, solvedSet, state)).join('');
+      bindCodeCopyButtons(listEl);
+      renderPagination(totalPages);
+    };
+
+    listEl.addEventListener('click', (e) => {
+      const optBtn = e.target.closest('[data-apt-opt]');
+      if (optBtn) {
+        const qid = optBtn.getAttribute('data-qid');
+        const key = optBtn.getAttribute('data-apt-opt');
+        const qObj = qMap.get(qid);
+        if (!qObj) return;
+        state.chosen.set(qid, key);
+        if (qObj.answerKey && key === qObj.answerKey) {
+          const solvedSet = getSolvedSet();
+          if (!solvedSet.has(qid)) {
+            solvedSet.add(qid);
+            saveSolvedSet(solvedSet);
+            bumpStreak();
+            updateProgress();
+          }
+        }
+        renderList();
+        return;
+      }
+
+      const solBtn = e.target.closest('[data-sol-toggle]');
+      if (solBtn) {
+        const qid = solBtn.getAttribute('data-sol-toggle');
+        const card = solBtn.closest('.apt-q-card');
+        const nextOpen = !card.classList.contains('sol-open');
+        if (nextOpen) state.openSolutions.add(qid);
+        else {
+          state.openSolutions.delete(qid);
+          state.showAllSolutions = false;
+          toggleAllSolBtn.textContent = 'Show all solutions';
+          toggleAllSolBtn.classList.remove('is-active');
+        }
+        card.classList.toggle('sol-open', nextOpen);
+        solBtn.classList.toggle('is-open', nextOpen);
+        solBtn.textContent = nextOpen ? 'Hide Solution' : 'Show Solution';
+      }
+    });
+
+    listEl.addEventListener('change', (e) => {
+      if (!e.target.classList.contains('apt-solved-check')) return;
+      const qid = e.target.getAttribute('data-qid');
+      const solvedSet = getSolvedSet();
+      if (e.target.checked) {
+        solvedSet.add(qid);
+        bumpStreak();
+      } else {
+        solvedSet.delete(qid);
+      }
+      saveSolvedSet(solvedSet);
+      updateProgress();
+      renderList();
+    });
+
+    toggleAllSolBtn.addEventListener('click', () => {
+      state.showAllSolutions = !state.showAllSolutions;
+      if (!state.showAllSolutions) state.openSolutions.clear();
+      toggleAllSolBtn.textContent = state.showAllSolutions ? 'Hide all solutions' : 'Show all solutions';
+      toggleAllSolBtn.classList.toggle('is-active', state.showAllSolutions);
+      renderList();
+    });
+
+    paginationEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-page]');
+      if (!btn || btn.disabled) return;
+      state.currentPage = Number(btn.getAttribute('data-page')) || 1;
+      renderList();
+      if (scrollBody) scrollBody.scrollTo({ top: 0, behavior: 'smooth' });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    container.querySelectorAll(`#${prefix}AptSectionFilters .diff-tab-btn`).forEach((btn) => {
+      btn.addEventListener('click', () => {
+        container.querySelectorAll(`#${prefix}AptSectionFilters .diff-tab-btn`).forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.section = btn.getAttribute('data-sec');
+        state.currentPage = 1;
+        renderList();
+      });
+    });
+
+    topicsBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      topicsMenu.classList.toggle('open');
+    });
+
+    topicsMenu.addEventListener('click', (e) => {
+      const itemBtn = e.target.closest('[data-topic]');
+      if (!itemBtn) return;
+      topicsMenu.querySelectorAll('.topic-menu-item').forEach((b) => b.classList.remove('active'));
+      itemBtn.classList.add('active');
+      state.topic = itemBtn.getAttribute('data-topic');
+      topicsLabel.textContent = state.topic === 'All' ? 'Topics' : state.topic;
+      topicsBtn.classList.toggle('has-selection', state.topic !== 'All');
+      topicsMenu.classList.remove('open');
+      state.currentPage = 1;
+      renderList();
+    });
+
+    document.addEventListener('click', () => {
+      if (topicsMenu) topicsMenu.classList.remove('open');
+    });
+
+    unsolvedBtn.addEventListener('click', () => {
+      state.onlyUnsolved = !state.onlyUnsolved;
+      unsolvedBtn.classList.toggle('has-selection', state.onlyUnsolved);
+      state.currentPage = 1;
+      renderList();
+    });
+
+    searchEl.addEventListener('input', () => {
+      state.currentPage = 1;
+      renderList();
+    });
+
+    updateProgress();
+    renderList();
+  };
+
+  /* ---------------- INTERACTIVE DSA / GUIDE SHEET RENDERER ---------------- */
   const mountInteractiveSheet = (container, item, { prefix, inSplitPane = false } = {}) => {
+    if (
+      item &&
+      (item.itemType === 'aptitude' ||
+        (Array.isArray(item.aptitudeQuestions) && item.aptitudeQuestions.length > 0))
+    ) {
+      mountAptitudeSheet(container, item, { prefix, inSplitPane });
+      return;
+    }
+
     const problems = Array.isArray(item.problems) ? item.problems : [];
     const hasProblems = problems.length > 0;
     const isPatternWise =
@@ -1596,7 +2201,7 @@
     }
 
     prepDetailPane.innerHTML =
-      '<div class="job-detail-placeholder"><strong>Loading sheet...</strong><span>Fetching questions and study notes.</span></div>';
+      '<div class="job-detail-placeholder"><strong>Loading sheet...</strong><span>Fetching questions and solutions.</span></div>';
 
     try {
       const res = await fetch(`/api/prep/${encodeURIComponent(summaryItem.slug)}?noTrack=1`);
@@ -1699,6 +2304,7 @@
           activeCategory === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(activeCategory)}`;
         window.history.replaceState({}, '', nextUrl);
         renderSidebar();
+        updateOverallProgress();
         renderView();
         if (isMobileSidebar()) toggleSidebar(false);
       });
@@ -1708,12 +2314,14 @@
   const buildCardHtml = (item, solvedSet, idx) => {
     const isSelected = item.slug === selectedSlug;
     const delayMs = Math.min(idx * 18, 180);
+    const isAptitude = item.itemType === 'aptitude' || (Number(item.aptitudeCount) || 0) > 0;
     const logoHtml = item.logoUrl
       ? `<img src="${escapeHtml(item.logoUrl)}" alt="${escapeHtml(item.companyName || item.title)}" loading="lazy" onerror="this.parentElement.innerHTML='<span class=\\'jcard-logo-fallback\\'>${escapeHtml((item.companyName || item.title).slice(0, 2).toUpperCase())}</span>'" />`
       : `<span class="jcard-logo-fallback">${escapeHtml((item.companyName || item.title).slice(0, 2).toUpperCase())}</span>`;
 
     const countText = item.problemCount > 0 ? `${item.problemCount} Qs` : 'Guide';
-    const ctaText = item.problemCount > 0 ? 'Open Sheet' : 'Read Guide';
+    const cardTag = isAptitude ? 'Aptitude PYQs' : item.problemCount > 0 ? 'DSA Sheet' : 'Study Guide';
+    const ctaText = isAptitude ? 'Practice PYQs' : item.problemCount > 0 ? 'Open Sheet' : 'Read Guide';
     const hiringBadge = item.isHiring ? '<span class="sidebar-pill-hiring">Hiring</span>' : '';
 
     let solvedCount = 0;
@@ -1734,7 +2342,7 @@
           <div class="jcard-identity">
             <div class="jcard-logo">${logoHtml}</div>
             <div>
-              <div class="jcard-company">${escapeHtml(item.problemCount > 0 ? 'DSA Sheet' : 'Study Guide')}</div>
+              <div class="jcard-company">${escapeHtml(cardTag)}</div>
               <h2 class="jcard-title">${escapeHtml(item.companyName || item.title)}</h2>
             </div>
           </div>
@@ -1816,7 +2424,8 @@
 
     showSplitMode(isCoreCs);
     if (!isCoreCs && hubSheetCount) {
-      hubSheetCount.textContent = `${filtered.length} ${filtered.length === 1 ? 'Sheet' : 'Sheets'} Available`;
+      const unit = activeCategory === 'company-aptitude' ? 'Companies' : filtered.length === 1 ? 'Sheet' : 'Sheets';
+      hubSheetCount.textContent = `${filtered.length} ${unit} Available`;
     }
 
     if (!filtered.length) {

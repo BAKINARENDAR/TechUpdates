@@ -65,7 +65,10 @@ const extractCategorySeoFields = (body = {}) => ({
   targetKeyword: String(body.targetKeyword || '').trim()
 });
 
-const buildAutoSummary = ({ title, companyName, problemCount, hasContent }) => {
+const buildAutoSummary = ({ title, companyName, problemCount, aptitudeCount = 0, hasContent }) => {
+  if (companyName && aptitudeCount > 0) {
+    return `Practice ${aptitudeCount} solved ${companyName} campus placement aptitude PYQs with test pattern and step-by-step solutions.`;
+  }
   if (companyName && problemCount > 0) {
     return `Practice ${problemCount} real coding interview questions asked in ${companyName} interviews, organized by topic and difficulty.`;
   }
@@ -642,13 +645,17 @@ router.get('/', async (req, res) => {
         { summary: { $regex: search, $options: 'i' } },
         { content: { $regex: search, $options: 'i' } },
         { 'problems.title': { $regex: search, $options: 'i' } },
-        { 'problems.topic': { $regex: search, $options: 'i' } }
+        { 'problems.topic': { $regex: search, $options: 'i' } },
+        { 'aptitudeQuestions.question': { $regex: search, $options: 'i' } },
+        { 'aptitudeQuestions.topic': { $regex: search, $options: 'i' } }
       ];
     }
 
     const [items, activeJobCompanies] = await Promise.all([
       PrepItem.find(filter)
-        .select('title slug category itemType companyName logoUrl summary problems.pid problems.difficulty order views updatedAt createdAt')
+        .select(
+          'title slug category itemType companyName logoUrl summary examSubtitle problems.pid problems.difficulty aptitudeQuestions.qid order views updatedAt createdAt'
+        )
         .sort({ order: 1, createdAt: -1 })
         .lean(),
       Job.distinct('company')
@@ -674,20 +681,26 @@ router.get('/', async (req, res) => {
           Boolean(comp) &&
           normalizedActive.some((jc) => jc === comp || jc.includes(comp) || comp.includes(jc));
         const problems = Array.isArray(item.problems) ? item.problems : [];
-        const problemIds = problems.map((p) => p.pid);
+        const aptitudeQs = Array.isArray(item.aptitudeQuestions) ? item.aptitudeQuestions : [];
+        const isAptitude = item.itemType === 'aptitude' || aptitudeQs.length > 0;
+        const problemIds = isAptitude
+          ? aptitudeQs.map((q) => q.qid).filter(Boolean)
+          : problems.map((p) => p.pid);
 
         return {
           _id: item._id,
           title: item.title,
           slug: item.slug,
           category: item.category,
-          itemType: item.itemType,
+          itemType: isAptitude ? 'aptitude' : item.itemType,
           companyName: item.companyName,
           logoUrl,
           summary: item.summary,
+          examSubtitle: item.examSubtitle || '',
           order: item.order,
           views: item.views || 0,
           problemCount: problemIds.length,
+          aptitudeCount: aptitudeQs.length,
           problemIds,
           isHiring,
           updatedAt: item.updatedAt,
@@ -783,6 +796,7 @@ router.post('/', checkAdmin, async (req, res) => {
 
     const companyName = String(req.body.companyName || '').trim();
     const normalizedProblems = normalizeProblems(req.body.problems, slug);
+    const aptitudeQuestions = Array.isArray(req.body.aptitudeQuestions) ? req.body.aptitudeQuestions : [];
     const content = String(req.body.content || '');
     const summary =
       String(req.body.summary || '').trim() ||
@@ -790,22 +804,33 @@ router.post('/', checkAdmin, async (req, res) => {
         title,
         companyName,
         problemCount: normalizedProblems.length,
+        aptitudeCount: aptitudeQuestions.length,
         hasContent: Boolean(content.trim())
       });
     const logoUrl = companyName
       ? await resolveLogoInput(req.body.logoUrl, companyName, '')
       : await resolveLogoInput(req.body.logoUrl, '', '');
 
+    const itemType =
+      aptitudeQuestions.length > 0
+        ? 'aptitude'
+        : normalizedProblems.length > 0
+          ? 'sheet'
+          : 'guide';
+
     const doc = new PrepItem({
       title,
       slug,
       category,
-      itemType: normalizedProblems.length > 0 ? 'sheet' : 'guide',
+      itemType,
       companyName,
       logoUrl,
       summary,
+      examSubtitle: String(req.body.examSubtitle || '').trim(),
+      testPattern: req.body.testPattern || { rows: [], notes: [] },
       content,
       problems: normalizedProblems,
+      aptitudeQuestions,
       order: 100
     });
 
@@ -843,6 +868,14 @@ router.put('/:id', checkAdmin, async (req, res) => {
 
     const companyName = String(req.body.companyName || '').trim();
     const normalizedProblems = normalizeProblems(req.body.problems, slug);
+    const existingAptCount = Array.isArray(existingDoc.aptitudeQuestions)
+      ? existingDoc.aptitudeQuestions.length
+      : 0;
+    const incomingAptQs = Array.isArray(req.body.aptitudeQuestions)
+      ? req.body.aptitudeQuestions
+      : null;
+    const finalAptCount = incomingAptQs !== null ? incomingAptQs.length : existingAptCount;
+
     const nextContent =
       typeof req.body.content === 'string' ? req.body.content : existingDoc.content || '';
     const summary =
@@ -851,17 +884,25 @@ router.put('/:id', checkAdmin, async (req, res) => {
         title,
         companyName,
         problemCount: normalizedProblems.length,
+        aptitudeCount: finalAptCount,
         hasContent: Boolean(nextContent.trim())
       });
     const logoUrl = companyName
       ? await resolveLogoInput(req.body.logoUrl, companyName, '')
       : await resolveLogoInput(req.body.logoUrl, '', '');
 
+    const nextItemType =
+      finalAptCount > 0 && normalizedProblems.length === 0
+        ? 'aptitude'
+        : normalizedProblems.length > 0
+          ? 'sheet'
+          : 'guide';
+
     const updates = {
       title,
       slug,
       category,
-      itemType: normalizedProblems.length > 0 ? 'sheet' : 'guide',
+      itemType: nextItemType,
       companyName,
       logoUrl,
       summary,
@@ -870,6 +911,15 @@ router.put('/:id', checkAdmin, async (req, res) => {
 
     if (typeof req.body.content === 'string') {
       updates.content = req.body.content;
+    }
+    if (typeof req.body.examSubtitle === 'string') {
+      updates.examSubtitle = req.body.examSubtitle.trim();
+    }
+    if (req.body.testPattern && typeof req.body.testPattern === 'object') {
+      updates.testPattern = req.body.testPattern;
+    }
+    if (incomingAptQs !== null) {
+      updates.aptitudeQuestions = incomingAptQs;
     }
 
     const updated = await PrepItem.findByIdAndUpdate(
