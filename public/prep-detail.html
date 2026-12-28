@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=13" />
-  <link rel="stylesheet" href="/css/prep.css?v=7" />
+  <link rel="stylesheet" href="/css/prep.css?v=8" />
   <script src="/js/theme.js?v=2"></script>
   <script>document.documentElement.classList.add('js-boot');</script>
   <style>.js-boot .prep-ssr-only { display: none !important; }</style>
@@ -67,11 +67,11 @@
       </div>
     </header>
 
-    <div class="prep-main" style="padding-bottom:0;">
+    <div class="prep-main prep-detail-bar-wrap">
       <section class="prep-cat-explorer is-detail-collapsible" id="prepDetailCatBar" aria-label="Switch Prep Category"></section>
     </div>
 
-    <main class="prep-main" id="prepDetailMain" style="padding-top:12px;">
+    <main class="prep-main prep-detail-main" id="prepDetailMain">
       <!-- SSR_PREP_START --><!-- SSR_PREP_END -->
     </main>
 
@@ -119,7 +119,8 @@
   </nav>
 
   <!-- PREP_INITIAL_DATA -->
-  <script src="/js/prep-detail.js?v=4"></script>
-  <script src="/js/footer.js?v=5"></script>
+  <script src="/js/prep-shared.js?v=1"></script>
+  <script src="/js/prep-detail.js?v=5"></script>
+  <script src="/js/footer.js?v=6"></script>
 </body>
 </html>
