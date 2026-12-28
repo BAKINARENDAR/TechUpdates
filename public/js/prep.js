@@ -29,32 +29,6 @@
     prepSplitWrap.parentNode.insertBefore(directSheetWrap, prepSplitWrap.nextSibling);
   }
 
-  if (!document.getElementById('qaGuideDynamicStyles')) {
-    const styleEl = document.createElement('style');
-    styleEl.id = 'qaGuideDynamicStyles';
-    styleEl.textContent = `
-      .guide-card h2 { font-size: 1.28rem; font-weight: 800; margin: 24px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
-      .guide-card h2:first-child { margin-top: 0; }
-      .guide-card h3.qa-question { font-size: 1.05rem; font-weight: 800; margin: 22px 0 8px; }
-      .guide-card h4.qa-subhead { font-size: 0.96rem; font-weight: 700; margin: 14px 0 6px; }
-      .guide-card p { margin: 0 0 12px; }
-      .guide-card ul, .guide-card ol { margin: 8px 0 14px 22px; }
-      .guide-card li { margin-bottom: 6px; }
-      .guide-card figure.qa-diagram { margin: 20px 0; padding: 12px; border: 1px solid var(--border); border-radius: 10px; text-align: center; }
-      .guide-card figure.qa-diagram img { max-width: 100%; height: auto; border-radius: 6px; display: inline-block; }
-      .guide-card .qa-example-box { margin: 12px 0 16px; padding: 12px 15px; border-left: 3px solid var(--blue); border-radius: 0 8px 8px 0; }
-      .guide-card .qa-table-wrap { width: 100%; overflow-x: auto; margin: 16px 0; border-radius: 10px; border: 1px solid var(--border); }
-      .guide-card .qa-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; text-align: left; }
-      .guide-card .qa-table thead { background: #0f172a; color: #ffffff; }
-      .guide-card .qa-table th { padding: 10px 12px; font-weight: 700; border-right: 1px solid #334155; }
-      .guide-card .qa-table th:last-child { border-right: none; }
-      .guide-card .qa-table td { padding: 9px 12px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); vertical-align: top; }
-      .guide-card .qa-table td:last-child { border-right: none; }
-      .guide-card .qa-table tbody tr:last-child td { border-bottom: none; }
-    `;
-    document.head.appendChild(styleEl);
-  }
-
   const SOLVED_KEY = 'techupdates_prep_solved_v1';
   const STREAK_KEY = 'techupdates_prep_streak_v1';
   const SITE_ORIGIN = 'https://techupdates.me';
@@ -156,6 +130,13 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
+  const slugifyHeading = (text) =>
+    String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64) || 'section';
+
   const formatAccentHeadingHtml = (text) => {
     const clean = String(text || '').trim();
     if (!clean) return '';
@@ -254,7 +235,7 @@
   `;
 
   const EXTERNAL_SVG = `
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#1d5ba7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
       <polyline points="15 3 21 3 21 9"></polyline>
       <line x1="10" y1="14" x2="21" y2="3"></line>
@@ -292,12 +273,8 @@
 
     const h1 = isAll ? 'All Prep Sheets' : catObj.h1 || catObj.name;
     const intro = isAll ? '' : catObj.intro || '';
-    const seoTitle = isAll
-      ? 'Prep Hub'
-      : catObj.seoTitle || `${catObj.name}`;
-    const seoDescription = isAll
-      ? 'TechUpdates Prep Hub'
-      : catObj.seoDescription || `${catObj.name}`;
+    const seoTitle = isAll ? 'Prep Hub' : catObj.seoTitle || `${catObj.name}`;
+    const seoDescription = isAll ? 'TechUpdates Prep Hub' : catObj.seoDescription || `${catObj.name}`;
     const ogTitle = isAll ? seoTitle : catObj.ogTitle || seoTitle;
     const ogDescription = isAll ? seoDescription : catObj.ogDescription || seoDescription;
     const ogImage = (!isAll && catObj.ogImage) || `${SITE_ORIGIN}/images/logo2.png`;
@@ -397,7 +374,7 @@
 
   const isStructuralLine = (line) => {
     if (!line) return true;
-    if (/^__(?:CODEBLOCK|IMGBLOCK)_\d+__$/.test(line)) return true;
+    if (/^__BLOCK_\d+__$/.test(line)) return true;
     if (/^#{1,4}\s+/.test(line)) return true;
     if (isPipeTableLine(line)) return true;
     if (/^---+$/.test(line)) return true;
@@ -407,46 +384,176 @@
     if (/^(?:Ans(?:wer)?|Example)\s*[:\.\-]?\s*/i.test(line)) return true;
     if (line.endsWith('?') && line.length <= 150) return true;
     if (line.endsWith(':') && line.length <= 85 && !/[.!?]/.test(line.slice(0, -1))) return true;
-    if (
-      line.length <= 65 &&
-      !/[.!?,;]$/.test(line) &&
-      /^[A-Z0-9]/.test(line) &&
-      line.split(/\s+/).length <= 8
-    ) {
-      return true;
-    }
     return false;
   };
 
-  const renderMarkdown = (md) => {
-    if (!md || !md.trim()) return '';
-    const codeBlocks = [];
-    const imgBlocks = [];
-
-    let safe = escapeHtml(md).replace(/```([a-zA-Z0-9+#-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
-      const idx = codeBlocks.length;
-      codeBlocks.push(`<pre><code class="lang-${lang}">${code.trimEnd()}</code></pre>`);
-      return `\n__CODEBLOCK_${idx}__\n`;
-    });
-
-    safe = safe.replace(/!\[([^\]]*)\]\(\s*((?:https?:\/\/|\/)[^)\s]+)\s*\)/g, (_, alt, src) => {
-      const idx = imgBlocks.length;
-      const cleanAlt = alt.trim() || 'Study Diagram';
-      imgBlocks.push(
-        `<figure class="qa-diagram"><img src="${src}" alt="${cleanAlt}" loading="lazy" /></figure>`
+  const formatInline = (text) =>
+    text
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+      .replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
       );
-      return `\n__IMGBLOCK_${idx}__\n`;
-    });
 
-    const formatInline = (text) =>
-      text
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-        .replace(
-          /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-          '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:var(--blue); text-decoration:underline;">$1</a>'
-        );
+  const renderSpecialBlock = (headerInfo, rawBody) => {
+    const info = String(headerInfo || '').trim();
+    const parts = info.split(/\s+/);
+    const kind = (parts[0] || '').toLowerCase();
+    const labelRest = parts.slice(1).join(' ').trim();
+    const bodyLines = String(rawBody || '').replace(/\r\n/g, '\n').trimEnd().split('\n');
+
+    const extractMeta = (lines) => {
+      let title = labelRest;
+      let note = '';
+      const content = [];
+      for (const l of lines) {
+        const t = l.trim();
+        if (!t) continue;
+        if (/^title\s*:/i.test(t)) {
+          title = t.replace(/^title\s*:/i, '').trim();
+        } else if (/^note\s*:/i.test(t)) {
+          note = t.replace(/^note\s*:/i, '').trim();
+        } else {
+          content.push(t);
+        }
+      }
+      return { title, note, content };
+    };
+
+    if (kind === 'flow' || kind === 'diagram') {
+      const { title, note, content } = extractMeta(bodyLines);
+      const rowsHtml = content
+        .map((row) => {
+          const tokens = row.split(/\s*(<->|->|<-|→|↔)\s*/).filter(Boolean);
+          const cells = tokens
+            .map((tok) => {
+              if (/^(?:<->|->|<-|→|↔)$/.test(tok)) {
+                const sym = tok === '<->' ? '&#8596;' : tok === '<-' ? '&#8592;' : '&#8594;';
+                return `<span class="tu-flow-arrow" aria-hidden="true">${sym}</span>`;
+              }
+              let cls = 'tu-flow-node';
+              let clean = tok.trim();
+              if (clean.startsWith('!')) {
+                cls += ' is-accent';
+                clean = clean.slice(1).trim();
+              } else if (clean.startsWith('*')) {
+                cls += ' is-primary';
+                clean = clean.slice(1).trim();
+              }
+              const [mainTxt, subTxt] = clean.split(/\s*::\s*/);
+              return `<div class="${cls}">${formatInline(mainTxt)}${subTxt ? `<span>${formatInline(subTxt)}</span>` : ''}</div>`;
+            })
+            .join('');
+          return `<div class="tu-flow-row">${cells}</div>`;
+        })
+        .join('');
+
+      return `<div class="tu-diagram-panel">
+        ${title ? `<div class="tu-diagram-title">${formatInline(title)}</div>` : ''}
+        <div class="tu-flow-rows">${rowsHtml}</div>
+        ${note ? `<div class="tu-diagram-note">${formatInline(note)}</div>` : ''}
+      </div>`;
+    }
+
+    if (kind === 'layers') {
+      const { title, note, content } = extractMeta(bodyLines);
+      const rowsHtml = content
+        .map((row) => {
+          const cols = row.split('|').map((c) => c.trim()).filter(Boolean);
+          if (cols.length >= 3) {
+            return `<div class="tu-layer-row">
+              <span class="tu-layer-badge">${formatInline(cols[0])}</span>
+              <span class="tu-layer-name">${formatInline(cols[1])}</span>
+              <span class="tu-layer-desc">${formatInline(cols.slice(2).join(' · '))}</span>
+            </div>`;
+          }
+          if (cols.length === 2) {
+            return `<div class="tu-layer-row is-two-col">
+              <span class="tu-layer-name">${formatInline(cols[0])}</span>
+              <span class="tu-layer-desc">${formatInline(cols[1])}</span>
+            </div>`;
+          }
+          return `<div class="tu-layer-row is-two-col">
+            <span class="tu-layer-name">${formatInline(cols[0] || '')}</span>
+            <span class="tu-layer-desc"></span>
+          </div>`;
+        })
+        .join('');
+
+      return `<div class="tu-diagram-panel">
+        ${title ? `<div class="tu-diagram-title">${formatInline(title)}</div>` : ''}
+        <div class="tu-layers-stack">${rowsHtml}</div>
+        ${note ? `<div class="tu-diagram-note">${formatInline(note)}</div>` : ''}
+      </div>`;
+    }
+
+    if (kind === 'boxes') {
+      const { title, note, content } = extractMeta(bodyLines);
+      const cardsHtml = content
+        .map((row) => {
+          const idx = row.indexOf('|');
+          const head = idx >= 0 ? row.slice(0, idx).trim() : row;
+          const rest = idx >= 0 ? row.slice(idx + 1).trim() : '';
+          const linesHtml = rest
+            ? rest
+                .split(/\s*;\s*/)
+                .filter(Boolean)
+                .map((part) => `<div>${formatInline(part)}</div>`)
+                .join('')
+            : '';
+          return `<div class="tu-box-card">
+            <div class="tu-box-card-head">${formatInline(head)}</div>
+            ${linesHtml ? `<div class="tu-box-card-body">${linesHtml}</div>` : ''}
+          </div>`;
+        })
+        .join('');
+
+      return `<div class="tu-diagram-panel">
+        ${title ? `<div class="tu-diagram-title">${formatInline(title)}</div>` : ''}
+        <div class="tu-box-grid">${cardsHtml}</div>
+        ${note ? `<div class="tu-diagram-note">${formatInline(note)}</div>` : ''}
+      </div>`;
+    }
+
+    if (kind === 'box') {
+      const { title, content } = extractMeta(bodyLines);
+      return `<div class="tu-note-box">
+        ${title ? `<div class="tu-note-box-title">${formatInline(title)}</div>` : ''}
+        <div class="tu-note-box-body">${content.map((l) => `<div>${formatInline(l)}</div>`).join('')}</div>
+      </div>`;
+    }
+
+    if (kind === 'output') {
+      return `<div class="tu-output-wrap">
+        <div class="tu-output-head">${labelRest ? formatInline(labelRest) : 'Output Terminal'}</div>
+        <pre><code>${rawBody.trimEnd()}</code></pre>
+      </div>`;
+    }
+
+    const displayLabel = labelRest || (kind ? kind.toUpperCase() : 'CODE');
+    return `<div class="tu-code-wrap">
+      <div class="tu-code-head">
+        <span>${escapeHtml(displayLabel)}</span>
+        <button type="button" class="tu-code-copy">Copy</button>
+      </div>
+      <pre><code class="lang-${escapeHtml(kind || 'text')}">${rawBody.trimEnd()}</code></pre>
+    </div>`;
+  };
+
+  const renderMarkdown = (md, idPrefix = 'sec') => {
+    if (!md || !md.trim()) return '';
+    const blocks = [];
+
+    // Strip any markdown image syntax so study guides remain 100% pure text & CSS boxes
+    const cleanedMd = String(md).replace(/!\[[^\]]*\]\(\s*(?:https?:\/\/|\/)[^)\s]+\s*\)/g, '');
+
+    const safe = escapeHtml(cleanedMd).replace(/```([^\n]*)\n([\s\S]*?)```/g, (_, info, body) => {
+      const idx = blocks.length;
+      blocks.push(renderSpecialBlock(info, body));
+      return `\n__BLOCK_${idx}__\n`;
+    });
 
     const rawLines = safe.split(/\r?\n/);
     const lines = [];
@@ -472,9 +579,22 @@
     }
 
     const out = [];
+    const tocItems = [];
+    const usedIds = new Set();
     let inUl = false;
     let inOl = false;
     let tableRows = [];
+
+    const nextHeadingId = (text) => {
+      const base = `${idPrefix}-${slugifyHeading(text.replace(/<[^>]+>/g, ''))}`;
+      let id = base;
+      let n = 2;
+      while (usedIds.has(id)) {
+        id = `${base}-${n++}`;
+      }
+      usedIds.add(id);
+      return id;
+    };
 
     const closeLists = () => {
       if (inUl) { out.push('</ul>'); inUl = false; }
@@ -535,12 +655,12 @@
       }
       flushTable();
 
-      if (/^__(?:CODEBLOCK|IMGBLOCK)_\d+__$/.test(line)) {
+      if (/^__BLOCK_\d+__$/.test(line)) {
         closeLists();
         out.push(line);
       } else if (/^---+$/.test(line)) {
         closeLists();
-        out.push('<hr style="border:0; border-top:1px solid var(--border); margin:20px 0;" />');
+        out.push('<hr />');
       } else if (line.startsWith('#### ')) {
         closeLists();
         out.push(`<h4 class="qa-subhead">${formatInline(line.slice(5))}</h4>`);
@@ -549,10 +669,16 @@
         out.push(`<h3 class="qa-question">${formatInline(line.slice(4))}</h3>`);
       } else if (line.startsWith('## ')) {
         closeLists();
-        out.push(`<h2>${formatInline(line.slice(3))}</h2>`);
+        const headingText = line.slice(3).trim();
+        const id = nextHeadingId(headingText);
+        tocItems.push({ id, text: headingText });
+        out.push(`<h2 id="${id}">${formatInline(headingText)}</h2>`);
       } else if (line.startsWith('# ')) {
         closeLists();
-        out.push(`<h2>${formatInline(line.slice(2))}</h2>`);
+        const headingText = line.slice(2).trim();
+        const id = nextHeadingId(headingText);
+        tocItems.push({ id, text: headingText });
+        out.push(`<h2 id="${id}">${formatInline(headingText)}</h2>`);
       } else if (
         /^(?:Q\d+[\.\):]|Question\s*\d*[:\.\)])\s+/i.test(line) ||
         (line.endsWith('?') && line.length <= 150)
@@ -603,10 +729,54 @@
     }
     closeLists();
     flushTable();
-    return out
-      .join('\n')
-      .replace(/__CODEBLOCK_(\d+)__/g, (_, i) => codeBlocks[Number(i)] || '')
-      .replace(/__IMGBLOCK_(\d+)__/g, (_, i) => imgBlocks[Number(i)] || '');
+
+    const tocHtml =
+      tocItems.length >= 3
+        ? `<nav class="guide-toc" aria-label="Contents">
+            <div class="guide-toc-title">Jump to Section</div>
+            <div class="guide-toc-links">
+              ${tocItems.map((t) => `<a href="#${t.id}">${formatInline(t.text)}</a>`).join('')}
+            </div>
+          </nav>`
+        : '';
+
+    return (
+      tocHtml +
+      out.join('\n').replace(/__BLOCK_(\d+)__/g, (_, i) => blocks[Number(i)] || '')
+    );
+  };
+
+  const bindGuideEnhancements = (root, scrollContainer = null) => {
+    if (!root) return;
+    root.querySelectorAll('.tu-code-copy').forEach((btn) => {
+      if (btn.dataset.bound === '1') return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const codeEl = btn.closest('.tu-code-wrap')?.querySelector('pre code');
+        if (!codeEl) return;
+        navigator.clipboard?.writeText(codeEl.textContent || '').catch(() => {});
+        btn.textContent = 'Copied';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = 'Copy';
+          btn.classList.remove('copied');
+        }, 1200);
+      });
+    });
+
+    if (scrollContainer) {
+      root.querySelectorAll('.guide-toc a[href^="#"]').forEach((link) => {
+        if (link.dataset.bound === '1') return;
+        link.dataset.bound = '1';
+        link.addEventListener('click', (e) => {
+          const targetId = link.getAttribute('href').slice(1);
+          const targetEl = root.querySelector(`#${CSS.escape(targetId)}`);
+          if (!targetEl) return;
+          e.preventDefault();
+          targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        });
+      });
+    }
   };
 
   const buildPageRange = (current, total) => {
@@ -738,7 +908,7 @@
       item.category === 'dsa-pattern-wise' ||
       problems.some((p) => String(p.family || '').trim() && String(p.subtopic || '').trim());
 
-    const guideHtml = renderMarkdown(item.content);
+    const guideHtml = renderMarkdown(item.content, `${prefix}-sec`);
     const pageUrl = `/prep/${encodeURIComponent(item.slug)}`;
     const fullShareUrl = `${window.location.origin}${pageUrl}`;
 
@@ -938,7 +1108,7 @@
             <div class="jcard-identity">
               <div class="jcard-logo pane-logo">${logoHtml}</div>
               <div>
-                <div class="jcard-company">${escapeHtml(item.companyName || 'Prep Resource')}</div>
+                <div class="jcard-company">${escapeHtml(item.companyName || 'Study Guide')}</div>
                 <h2 class="pane-title">${escapeHtml(item.title)}</h2>
               </div>
             </div>
@@ -967,6 +1137,9 @@
       container.innerHTML = innerContent;
     }
 
+    const scrollBody = document.getElementById(`${prefix}ScrollBody`);
+    bindGuideEnhancements(container, scrollBody);
+
     if (!hasProblems) return;
 
     const listWrap = document.getElementById(`${prefix}QuestionsList`);
@@ -983,7 +1156,6 @@
     const sheetProgressText = document.getElementById(`${prefix}ProgressText`);
     const sheetProgressFill = document.getElementById(`${prefix}ProgressFill`);
     const detailStreakBadge = document.getElementById(`${prefix}StreakBadge`);
-    const scrollBody = document.getElementById(`${prefix}ScrollBody`);
 
     const initialTree = buildPatternTree(problems);
     const accordionState = {

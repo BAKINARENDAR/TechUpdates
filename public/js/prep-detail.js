@@ -6,25 +6,6 @@
   const dynamicSidebarNav = document.getElementById('dynamicSidebarNav');
   const main = document.getElementById('prepDetailMain');
 
-  if (!document.getElementById('qaGuideDynamicStyles')) {
-    const styleEl = document.createElement('style');
-    styleEl.id = 'qaGuideDynamicStyles';
-    styleEl.textContent = `
-      .guide-card { line-height: 1.75; color: #1f2937; }
-      .guide-card h2 { font-size: 1.32rem; font-weight: 800; color: #0f172a; margin: 28px 0 12px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
-      .guide-card h2:first-child { margin-top: 0; }
-      .guide-card h3.qa-question { font-size: 1.08rem; font-weight: 800; color: #0f172a; margin: 24px 0 10px; }
-      .guide-card h4.qa-subhead { font-size: 0.98rem; font-weight: 700; color: #1e293b; margin: 16px 0 6px; }
-      .guide-card p { margin: 0 0 14px; }
-      .guide-card ul, .guide-card ol { margin: 8px 0 16px 22px; }
-      .guide-card li { margin-bottom: 6px; }
-      .guide-card figure.qa-diagram { margin: 22px 0; padding: 12px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; text-align: center; }
-      .guide-card figure.qa-diagram img { max-width: 100%; height: auto; border-radius: 6px; display: inline-block; }
-      .guide-card .qa-example-box { margin: 12px 0 16px; padding: 12px 15px; background: #f8fafc; border-left: 3px solid #1d5ba7; border-radius: 0 8px 8px 0; }
-    `;
-    document.head.appendChild(styleEl);
-  }
-
   const SOLVED_KEY = 'techupdates_prep_solved_v1';
   const STREAK_KEY = 'techupdates_prep_streak_v1';
   const PAGE_SIZE = 20;
@@ -53,6 +34,13 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
+  const slugifyHeading = (text) =>
+    String(text || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 64) || 'section';
+
   const getLeadingPatternNum = (label) => {
     const m = String(label || '').trim().match(/^(\d+)\.\s+/);
     return m ? Number(m[1]) : null;
@@ -66,7 +54,7 @@
   `;
 
   const EXTERNAL_SVG = `
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#1d5ba7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
       <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
       <polyline points="15 3 21 3 21 9"></polyline>
       <line x1="10" y1="14" x2="21" y2="3"></line>
@@ -122,57 +110,193 @@
     }
   };
 
+  const isPipeTableLine = (line) => {
+    const t = String(line || '').trim();
+    return t.startsWith('|') && t.endsWith('|') && t.length > 2;
+  };
+
   const isStructuralLine = (line) => {
     if (!line) return true;
-    if (/^__(?:CODEBLOCK|IMGBLOCK)_\d+__$/.test(line)) return true;
+    if (/^__BLOCK_\d+__$/.test(line)) return true;
     if (/^#{1,4}\s+/.test(line)) return true;
-    if (/^\|.+\|$/.test(line)) return true;
+    if (isPipeTableLine(line)) return true;
+    if (/^---+$/.test(line)) return true;
     if (/^(?:[-*•▪▸►➤]|&gt;)\s+/.test(line)) return true;
     if (/^\d+\.\s+/.test(line)) return true;
     if (/^(?:Q\d+[\.\):]|Question\s*\d*[:\.\)])\s+/i.test(line)) return true;
     if (/^(?:Ans(?:wer)?|Example)\s*[:\.\-]?\s*/i.test(line)) return true;
     if (line.endsWith('?') && line.length <= 150) return true;
     if (line.endsWith(':') && line.length <= 85 && !/[.!?]/.test(line.slice(0, -1))) return true;
-    if (
-      line.length <= 65 &&
-      !/[.!?,;]$/.test(line) &&
-      /^[A-Z0-9]/.test(line) &&
-      line.split(/\s+/).length <= 8
-    ) {
-      return true;
-    }
     return false;
+  };
+
+  const formatInline = (text) =>
+    text
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+      .replace(
+        /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+        '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+      );
+
+  const renderSpecialBlock = (headerInfo, rawBody) => {
+    const info = String(headerInfo || '').trim();
+    const parts = info.split(/\s+/);
+    const kind = (parts[0] || '').toLowerCase();
+    const labelRest = parts.slice(1).join(' ').trim();
+    const bodyLines = String(rawBody || '').replace(/\r\n/g, '\n').trimEnd().split('\n');
+
+    const extractMeta = (lines) => {
+      let title = labelRest;
+      let note = '';
+      const content = [];
+      for (const l of lines) {
+        const t = l.trim();
+        if (!t) continue;
+        if (/^title\s*:/i.test(t)) {
+          title = t.replace(/^title\s*:/i, '').trim();
+        } else if (/^note\s*:/i.test(t)) {
+          note = t.replace(/^note\s*:/i, '').trim();
+        } else {
+          content.push(t);
+        }
+      }
+      return { title, note, content };
+    };
+
+    if (kind === 'flow' || kind === 'diagram') {
+      const { title, note, content } = extractMeta(bodyLines);
+      const rowsHtml = content
+        .map((row) => {
+          const tokens = row.split(/\s*(<->|->|<-|→|↔)\s*/).filter(Boolean);
+          const cells = tokens
+            .map((tok) => {
+              if (/^(?:<->|->|<-|→|↔)$/.test(tok)) {
+                const sym = tok === '<->' ? '&#8596;' : tok === '<-' ? '&#8592;' : '&#8594;';
+                return `<span class="tu-flow-arrow" aria-hidden="true">${sym}</span>`;
+              }
+              let cls = 'tu-flow-node';
+              let clean = tok.trim();
+              if (clean.startsWith('!')) {
+                cls += ' is-accent';
+                clean = clean.slice(1).trim();
+              } else if (clean.startsWith('*')) {
+                cls += ' is-primary';
+                clean = clean.slice(1).trim();
+              }
+              const [mainTxt, subTxt] = clean.split(/\s*::\s*/);
+              return `<div class="${cls}">${formatInline(mainTxt)}${subTxt ? `<span>${formatInline(subTxt)}</span>` : ''}</div>`;
+            })
+            .join('');
+          return `<div class="tu-flow-row">${cells}</div>`;
+        })
+        .join('');
+
+      return `<div class="tu-diagram-panel">
+        ${title ? `<div class="tu-diagram-title">${formatInline(title)}</div>` : ''}
+        <div class="tu-flow-rows">${rowsHtml}</div>
+        ${note ? `<div class="tu-diagram-note">${formatInline(note)}</div>` : ''}
+      </div>`;
+    }
+
+    if (kind === 'layers') {
+      const { title, note, content } = extractMeta(bodyLines);
+      const rowsHtml = content
+        .map((row) => {
+          const cols = row.split('|').map((c) => c.trim()).filter(Boolean);
+          if (cols.length >= 3) {
+            return `<div class="tu-layer-row">
+              <span class="tu-layer-badge">${formatInline(cols[0])}</span>
+              <span class="tu-layer-name">${formatInline(cols[1])}</span>
+              <span class="tu-layer-desc">${formatInline(cols.slice(2).join(' · '))}</span>
+            </div>`;
+          }
+          if (cols.length === 2) {
+            return `<div class="tu-layer-row is-two-col">
+              <span class="tu-layer-name">${formatInline(cols[0])}</span>
+              <span class="tu-layer-desc">${formatInline(cols[1])}</span>
+            </div>`;
+          }
+          return `<div class="tu-layer-row is-two-col">
+            <span class="tu-layer-name">${formatInline(cols[0] || '')}</span>
+            <span class="tu-layer-desc"></span>
+          </div>`;
+        })
+        .join('');
+
+      return `<div class="tu-diagram-panel">
+        ${title ? `<div class="tu-diagram-title">${formatInline(title)}</div>` : ''}
+        <div class="tu-layers-stack">${rowsHtml}</div>
+        ${note ? `<div class="tu-diagram-note">${formatInline(note)}</div>` : ''}
+      </div>`;
+    }
+
+    if (kind === 'boxes') {
+      const { title, note, content } = extractMeta(bodyLines);
+      const cardsHtml = content
+        .map((row) => {
+          const idx = row.indexOf('|');
+          const head = idx >= 0 ? row.slice(0, idx).trim() : row;
+          const rest = idx >= 0 ? row.slice(idx + 1).trim() : '';
+          const linesHtml = rest
+            ? rest
+                .split(/\s*;\s*/)
+                .filter(Boolean)
+                .map((part) => `<div>${formatInline(part)}</div>`)
+                .join('')
+            : '';
+          return `<div class="tu-box-card">
+            <div class="tu-box-card-head">${formatInline(head)}</div>
+            ${linesHtml ? `<div class="tu-box-card-body">${linesHtml}</div>` : ''}
+          </div>`;
+        })
+        .join('');
+
+      return `<div class="tu-diagram-panel">
+        ${title ? `<div class="tu-diagram-title">${formatInline(title)}</div>` : ''}
+        <div class="tu-box-grid">${cardsHtml}</div>
+        ${note ? `<div class="tu-diagram-note">${formatInline(note)}</div>` : ''}
+      </div>`;
+    }
+
+    if (kind === 'box') {
+      const { title, content } = extractMeta(bodyLines);
+      return `<div class="tu-note-box">
+        ${title ? `<div class="tu-note-box-title">${formatInline(title)}</div>` : ''}
+        <div class="tu-note-box-body">${content.map((l) => `<div>${formatInline(l)}</div>`).join('')}</div>
+      </div>`;
+    }
+
+    if (kind === 'output') {
+      return `<div class="tu-output-wrap">
+        <div class="tu-output-head">${labelRest ? formatInline(labelRest) : 'Output Terminal'}</div>
+        <pre><code>${rawBody.trimEnd()}</code></pre>
+      </div>`;
+    }
+
+    const displayLabel = labelRest || (kind ? kind.toUpperCase() : 'CODE');
+    return `<div class="tu-code-wrap">
+      <div class="tu-code-head">
+        <span>${escapeHtml(displayLabel)}</span>
+        <button type="button" class="tu-code-copy">Copy</button>
+      </div>
+      <pre><code class="lang-${escapeHtml(kind || 'text')}">${rawBody.trimEnd()}</code></pre>
+    </div>`;
   };
 
   const renderMarkdown = (md) => {
     if (!md || !md.trim()) return '';
-    const codeBlocks = [];
-    const imgBlocks = [];
+    const blocks = [];
 
-    let safe = escapeHtml(md).replace(/```([a-zA-Z0-9+#-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
-      const idx = codeBlocks.length;
-      codeBlocks.push(`<pre><code class="lang-${lang}">${code.trimEnd()}</code></pre>`);
-      return `\n__CODEBLOCK_${idx}__\n`;
+    // Strip any markdown image syntax so guides stay 100% pure text & boxes
+    let cleanedMd = String(md).replace(/!\[[^\]]*\]\(\s*(?:https?:\/\/|\/)[^)\s]+\s*\)/g, '');
+
+    let safe = escapeHtml(cleanedMd).replace(/```([^\n]*)\n([\s\S]*?)```/g, (_, info, body) => {
+      const idx = blocks.length;
+      blocks.push(renderSpecialBlock(info, body));
+      return `\n__BLOCK_${idx}__\n`;
     });
-
-    safe = safe.replace(/!\[([^\]]*)\]\(\s*((?:https?:\/\/|\/)[^)\s]+)\s*\)/g, (_, alt, src) => {
-      const idx = imgBlocks.length;
-      const cleanAlt = alt.trim() || 'Study Diagram';
-      imgBlocks.push(
-        `<figure class="qa-diagram"><img src="${src}" alt="${cleanAlt}" loading="lazy" /></figure>`
-      );
-      return `\n__IMGBLOCK_${idx}__\n`;
-    });
-
-    const formatInline = (text) =>
-      text
-        .replace(/`([^`]+)`/g, '<code>$1</code>')
-        .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
-        .replace(/\*([^*]+)\*/g, '<em>$1</em>')
-        .replace(
-          /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-          '<a href="$2" target="_blank" rel="noopener noreferrer" style="color:#1d5ba7; text-decoration:underline;">$1</a>'
-        );
 
     const rawLines = safe.split(/\r?\n/);
     const lines = [];
@@ -198,9 +322,22 @@
     }
 
     const out = [];
+    const tocItems = [];
+    const usedIds = new Set();
     let inUl = false;
     let inOl = false;
     let tableRows = [];
+
+    const nextHeadingId = (text) => {
+      const base = slugifyHeading(text.replace(/<[^>]+>/g, ''));
+      let id = base;
+      let n = 2;
+      while (usedIds.has(id)) {
+        id = `${base}-${n++}`;
+      }
+      usedIds.add(id);
+      return id;
+    };
 
     const closeLists = () => {
       if (inUl) { out.push('</ul>'); inUl = false; }
@@ -212,14 +349,31 @@
       const parsed = tableRows.map((r) =>
         r.replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim())
       );
-      const hasDivider = parsed.length > 1 && parsed[1].every((c) => /^:?-{3,}:?$/.test(c));
-      const headCells = parsed[0];
-      const bodyRows = hasDivider ? parsed.slice(2) : parsed.slice(1);
+      const nonDividerRows = parsed.filter(
+        (row) => !row.every((c) => /^:?-{2,}:?$/.test(c) || c === '')
+      );
+      if (!nonDividerRows.length) {
+        tableRows = [];
+        return;
+      }
+      const colCount = Math.max(...nonDividerRows.map((r) => r.length));
+      const normalized = nonDividerRows.map((r) => {
+        const copy = r.slice();
+        while (copy.length < colCount) copy.push('');
+        return copy;
+      });
+      const headCells = normalized[0];
+      const bodyRows = normalized.slice(1);
 
-      let tbl = '<div style="overflow-x:auto; margin:16px 0;"><table style="width:100%; border-collapse:collapse; font-size:0.9rem;">';
-      tbl += '<thead><tr>' + headCells.map((c) => `<th style="text-align:left; padding:9px 12px; background:#f1f5f9; border:1px solid #e2e8f0; font-weight:700;">${formatInline(c)}</th>`).join('') + '</tr></thead>';
+      let tbl = '<div class="qa-table-wrap"><table class="qa-table">';
+      tbl += '<thead><tr>' + headCells.map((c) => `<th>${formatInline(c)}</th>`).join('') + '</tr></thead>';
       if (bodyRows.length) {
-        tbl += '<tbody>' + bodyRows.map((row) => '<tr>' + row.map((c) => `<td style="padding:8px 12px; border:1px solid #e2e8f0; vertical-align:top;">${formatInline(c)}</td>`).join('') + '</tr>').join('') + '</tbody>';
+        tbl +=
+          '<tbody>' +
+          bodyRows
+            .map((row) => '<tr>' + row.map((c) => `<td>${formatInline(c)}</td>`).join('') + '</tr>')
+            .join('') +
+          '</tbody>';
       }
       tbl += '</table></div>';
       out.push(tbl);
@@ -229,20 +383,28 @@
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
       if (!line) {
+        if (tableRows.length) {
+          let nextNonEmpty = i + 1;
+          while (nextNonEmpty < lines.length && !lines[nextNonEmpty]) nextNonEmpty += 1;
+          if (nextNonEmpty < lines.length && isPipeTableLine(lines[nextNonEmpty])) continue;
+        }
         closeLists();
         flushTable();
         continue;
       }
-      if (/^\|.+\|$/.test(line)) {
+      if (isPipeTableLine(line)) {
         closeLists();
         tableRows.push(line);
         continue;
       }
       flushTable();
 
-      if (/^__(?:CODEBLOCK|IMGBLOCK)_\d+__$/.test(line)) {
+      if (/^__BLOCK_\d+__$/.test(line)) {
         closeLists();
         out.push(line);
+      } else if (/^---+$/.test(line)) {
+        closeLists();
+        out.push('<hr />');
       } else if (line.startsWith('#### ')) {
         closeLists();
         out.push(`<h4 class="qa-subhead">${formatInline(line.slice(5))}</h4>`);
@@ -251,10 +413,16 @@
         out.push(`<h3 class="qa-question">${formatInline(line.slice(4))}</h3>`);
       } else if (line.startsWith('## ')) {
         closeLists();
-        out.push(`<h2>${formatInline(line.slice(3))}</h2>`);
+        const headingText = line.slice(3).trim();
+        const id = nextHeadingId(headingText);
+        tocItems.push({ id, text: headingText });
+        out.push(`<h2 id="${id}">${formatInline(headingText)}</h2>`);
       } else if (line.startsWith('# ')) {
         closeLists();
-        out.push(`<h2>${formatInline(line.slice(2))}</h2>`);
+        const headingText = line.slice(2).trim();
+        const id = nextHeadingId(headingText);
+        tocItems.push({ id, text: headingText });
+        out.push(`<h2 id="${id}">${formatInline(headingText)}</h2>`);
       } else if (
         /^(?:Q\d+[\.\):]|Question\s*\d*[:\.\)])\s+/i.test(line) ||
         (line.endsWith('?') && line.length <= 150)
@@ -278,10 +446,6 @@
         closeLists();
         const exBody = line.replace(/^Example\s*[:\-]\s+/i, '');
         out.push(`<div class="qa-example-box"><strong>Example:</strong> ${formatInline(exBody)}</div>`);
-      } else if (/^Example\s+[A-Z]/.test(line)) {
-        closeLists();
-        const exBody = line.replace(/^Example\s+/, '');
-        out.push(`<div class="qa-example-box"><strong>Example:</strong> ${formatInline(exBody)}</div>`);
       } else if (line.startsWith('&gt; ')) {
         closeLists();
         out.push(`<blockquote>${formatInline(line.slice(5))}</blockquote>`);
@@ -302,14 +466,6 @@
       } else if (line.endsWith(':') && line.length <= 85 && !/[.!?]/.test(line.slice(0, -1))) {
         closeLists();
         out.push(`<h4 class="qa-subhead">${formatInline(line)}</h4>`);
-      } else if (
-        line.length <= 65 &&
-        !/[.!?,;]$/.test(line) &&
-        /^[A-Z]/.test(line) &&
-        line.split(/\s+/).length <= 8
-      ) {
-        closeLists();
-        out.push(`<h2>${formatInline(line)}</h2>`);
       } else {
         closeLists();
         out.push(`<p>${formatInline(line)}</p>`);
@@ -317,10 +473,40 @@
     }
     closeLists();
     flushTable();
-    return out
-      .join('\n')
-      .replace(/__CODEBLOCK_(\d+)__/g, (_, i) => codeBlocks[Number(i)] || '')
-      .replace(/__IMGBLOCK_(\d+)__/g, (_, i) => imgBlocks[Number(i)] || '');
+
+    const tocHtml =
+      tocItems.length >= 3
+        ? `<nav class="guide-toc" aria-label="Contents">
+            <div class="guide-toc-title">Jump to Section</div>
+            <div class="guide-toc-links">
+              ${tocItems.map((t) => `<a href="#${t.id}">${formatInline(t.text)}</a>`).join('')}
+            </div>
+          </nav>`
+        : '';
+
+    return (
+      tocHtml +
+      out.join('\n').replace(/__BLOCK_(\d+)__/g, (_, i) => blocks[Number(i)] || '')
+    );
+  };
+
+  const bindCodeCopyButtons = (root) => {
+    if (!root) return;
+    root.querySelectorAll('.tu-code-copy').forEach((btn) => {
+      if (btn.dataset.bound === '1') return;
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
+        const codeEl = btn.closest('.tu-code-wrap')?.querySelector('pre code');
+        if (!codeEl) return;
+        navigator.clipboard?.writeText(codeEl.textContent || '').catch(() => {});
+        btn.textContent = 'Copied';
+        btn.classList.add('copied');
+        setTimeout(() => {
+          btn.textContent = 'Copy';
+          btn.classList.remove('copied');
+        }, 1200);
+      });
+    });
   };
 
   const renderSidebar = (categories, activeCatSlug) => {
@@ -384,7 +570,7 @@
           ${isLeetCode ? LEETCODE_SVG : EXTERNAL_SVG}
         </a>
       `
-      : '<span style="color:#9ca3af; font-size:0.84rem;">Conceptual</span>';
+      : '<span style="color:var(--muted); font-size:0.84rem;">Conceptual</span>';
 
     return `
       <div class="question-row ${checked ? 'is-solved' : ''}">
@@ -455,7 +641,7 @@
     if (!item) {
       renderSidebar(safeCats, '');
       main.innerHTML =
-        '<div class="guide-card"><p>Prep resource not found. <a href="/prep" style="color:#1d5ba7; text-decoration:underline;">Return to Prep Hub</a></p></div>';
+        '<div class="guide-card"><p>Prep resource not found. <a href="/prep">Return to Prep Hub</a></p></div>';
       document.documentElement.classList.remove('js-boot');
       return;
     }
@@ -515,7 +701,7 @@
           <div class="hiring-cross-banner">
             <div>
               <strong>${escapeHtml(item.companyName)} is actively hiring on TechUpdates!</strong>
-              <div style="font-size:0.84rem; color:#4b5563;">Apply directly to open roles while you practice.</div>
+              <div style="font-size:0.84rem; color:var(--muted);">Apply directly to open roles while you practice.</div>
             </div>
             <div class="hiring-cross-links">
               ${item.matchingJobs
@@ -624,6 +810,8 @@
       ${guideSectionHtml}
     `;
 
+    bindCodeCopyButtons(main);
+
     if (hasProblems) {
       const listWrap = document.getElementById('questionsListWrap');
       const paginationBar = document.getElementById('paginationBar');
@@ -719,7 +907,7 @@
 
         if (!pageItems.length) {
           listWrap.innerHTML =
-            '<div style="text-align:center; color:#6b7280; padding:32px;">No matching questions found.</div>';
+            '<div style="text-align:center; color:var(--muted); padding:32px;">No matching questions found.</div>';
           paginationBar.innerHTML = '';
           return;
         }
