@@ -10,6 +10,7 @@ const prepRoutes = require('./routes/prepRoutes');
 const oaRoutes = require('./routes/oaRoutes');
 const experienceRoutes = require('./routes/experienceRoutes');
 const calendarRoutes = require('./routes/calendarRoutes');
+const pushRoutes = require('./routes/pushRoutes');
 const Job = require('./models/Job');
 const DailyStat = require('./models/DailyStat');
 const PrepItem = require('./models/PrepItem');
@@ -389,6 +390,13 @@ app.get('/ads.txt', (req, res) => {
     return res.sendFile(adsPath);
   }
   return res.send('google.com, pub-2043240701877097, DIRECT, f08c47fec0942fa0\n');
+});
+
+app.get('/sw.js', (req, res) => {
+  res.set('Content-Type', 'application/javascript; charset=utf-8');
+  res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+  res.set('Service-Worker-Allowed', '/');
+  res.sendFile(path.join(__dirname, 'public', 'sw.js'));
 });
 
 app.get(['/', '/index.html'], (req, res) => {
@@ -1271,6 +1279,7 @@ app.use('/api/prep', prepRoutes);
 app.use('/api/oa', oaRoutes);
 app.use('/api/experiences', experienceRoutes);
 app.use('/api/calendar', calendarRoutes);
+app.use('/api/push', pushRoutes);
 
 app.get(['/admin', '/admin.html'], (req, res) => {
   res.set('Cache-Control', 'no-cache');

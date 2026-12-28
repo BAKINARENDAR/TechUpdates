@@ -45,9 +45,24 @@
     existing.innerHTML = html;
   };
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', renderFooter);
-  } else {
+  const loadPushAlerts = () => {
+    if (/^\/(?:admin|signin)/i.test(window.location.pathname)) return;
+    if (document.getElementById('tuPushAlertsScript')) return;
+    const s = document.createElement('script');
+    s.id = 'tuPushAlertsScript';
+    s.src = '/js/push-alerts.js?v=1';
+    s.defer = true;
+    document.body.appendChild(s);
+  };
+
+  const boot = () => {
     renderFooter();
+    loadPushAlerts();
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
   }
 })();

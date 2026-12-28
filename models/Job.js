@@ -80,4 +80,24 @@ const jobSchema = new mongoose.Schema(
 jobSchema.index({ createdAt: -1 });
 jobSchema.index({ isActive: 1, createdAt: -1 });
 
+jobSchema.pre('save', async function () {
+  this._wasNewJob = this.isNew;
+});
+
+jobSchema.post('save', function (doc) {
+  if (!this._wasNewJob) return;
+  this._wasNewJob = false;
+  if (!doc || doc.isActive === false) return;
+
+  try {
+    const { broadcastNewJobPush } = require('../utils/webPush');
+    const payload = typeof doc.toObject === 'function' ? doc.toObject() : doc;
+    broadcastNewJobPush(payload).catch((err) => {
+      console.error('Job post-save push broadcast error:', err.message);
+    });
+  } catch (err) {
+    console.error('Job post-save push init error:', err.message);
+  }
+});
+
 module.exports = mongoose.model('Job', jobSchema);
