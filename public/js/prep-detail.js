@@ -26,23 +26,23 @@
       const visibleCats = selectedGroup === 'All' ? categories : (orderedGroups.find((g) => g.name === selectedGroup)?.items || categories);
       const groupTabsHtml = [
         ...orderedGroups.map((g) => `<button type="button" class="prep-group-tab ${selectedGroup === g.name ? 'active' : ''}" data-sw-group="${S.escapeHtml(g.name)}">${S.escapeHtml(g.name)}</button>`),
-        `<button type="button" class="prep-group-tab ${selectedGroup === 'All' ? 'active' : ''}" data-sw-group="All">All (${categories.length})</button>`
+        `<button type="button" class="prep-group-tab ${selectedGroup === 'All' ? 'active' : ''}" data-sw-group="All">All</button>`
       ].join('');
       const pillsHtml = visibleCats.map((c) => {
         const href = c.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(c.slug)}`;
-        return `<a href="${href}" class="prep-cat-pill ${activeCatSlug === c.slug ? 'active' : ''}"><span>${S.escapeHtml(c.name)}</span>${c.slug === 'company-aptitude' ? '<span class="prep-cat-pill-badge">New</span>' : ''}</a>`;
+        return `<a href="${href}" class="prep-cat-pill ${activeCatSlug === c.slug ? 'active' : ''}"><span>${S.escapeHtml(c.name)}</span></a>`;
       }).join('');
 
       const bodyEl = prepDetailCatBar.querySelector('.prep-detail-switcher-body');
       if (!bodyEl) return;
-      bodyEl.innerHTML = `<div class="prep-cat-group-row"><div class="prep-cat-groups">${groupTabsHtml}</div><a href="/" class="prep-cat-live-link">Live Tech Jobs &rarr;</a></div><div class="prep-cat-pills">${pillsHtml}</div>`;
+      bodyEl.innerHTML = `<div class="prep-cat-group-row"><div class="prep-cat-groups">${groupTabsHtml}</div></div><div class="prep-cat-pills">${pillsHtml}</div>`;
       bodyEl.querySelectorAll('[data-sw-group]').forEach((btn) => {
         btn.addEventListener('click', () => { selectedGroup = btn.getAttribute('data-sw-group'); drawBody(); });
       });
     };
 
     const currentLabel = activeCatObj ? activeCatObj.name : 'Prep Hub';
-    prepDetailCatBar.innerHTML = `<button type="button" class="prep-detail-switcher-head" aria-expanded="false"><span class="pattern-trig-left">${S.CHEVRON_SVG}<span>Switch Subject &middot; ${S.escapeHtml(currentLabel)}</span></span><span style="font-size:0.76rem; font-weight:600; color:var(--muted);">All Prep Topics</span></button><div class="prep-detail-switcher-body"></div>`;
+    prepDetailCatBar.innerHTML = `<button type="button" class="prep-detail-switcher-head" aria-expanded="false"><span class="pattern-trig-left">${S.CHEVRON_SVG}<span>${S.escapeHtml(currentLabel)}</span></span><span style="font-size:0.78rem; font-weight:600; color:var(--muted);">Switch Topic</span></button><div class="prep-detail-switcher-body"></div>`;
     drawBody();
 
     const headBtn = prepDetailCatBar.querySelector('.prep-detail-switcher-head');
@@ -70,11 +70,11 @@
 
     const hiringBanner =
       Array.isArray(item.matchingJobs) && item.matchingJobs.length
-        ? `<div class="hiring-cross-banner"><div><strong>${S.escapeHtml(item.companyName)} is actively hiring on TechUpdates!</strong><div style="font-size:0.84rem; color:var(--muted);">Apply directly to open roles while you practice.</div></div><div class="hiring-cross-links">${item.matchingJobs.map((j) => `<a href="${S.escapeHtml(j.url)}" class="btn-orange" style="padding:8px 14px; font-size:0.84rem;">${S.escapeHtml(j.title)} &rarr;</a>`).join('')}</div></div>`
+        ? `<div class="hiring-cross-banner"><div><strong>${S.escapeHtml(item.companyName)} is actively hiring on TechUpdates!</strong><div style="font-size:0.84rem; color:var(--muted);">Apply directly to open roles while you practice.</div></div><div class="hiring-cross-links">${item.matchingJobs.map((j) => `<a href="${S.escapeHtml(j.url)}" class="btn-orange" style="padding:8px 14px; font-size:0.84rem;"><span>${S.escapeHtml(j.title)}</span>${S.ARROW_RIGHT_SVG}</a>`).join('')}</div></div>`
         : '';
 
     if (item.itemType === 'aptitude' || (Array.isArray(item.aptitudeQuestions) && item.aptitudeQuestions.length > 0)) {
-      main.innerHTML = `<a href="${backHref}" class="back-to-all">&larr; ${S.escapeHtml(backLabel)}</a><h1 class="prep-page-title">${S.escapeHtml(item.title)}</h1>${item.summary ? `<p class="prep-page-subtitle">${S.escapeHtml(item.summary)}</p>` : ''}${S.buildAptitudeMarkup(item, 'detail', { defaultPatternOpen: true, hiringBanner })}`;
+      main.innerHTML = `<a href="${backHref}" class="back-to-all">${S.ARROW_LEFT_SVG}<span>${S.escapeHtml(backLabel)}</span></a><h1 class="prep-page-title">${S.escapeHtml(item.title)}</h1>${item.summary ? `<p class="prep-page-subtitle">${S.escapeHtml(item.summary)}</p>` : ''}${S.buildAptitudeMarkup(item, 'detail', { defaultPatternOpen: true, hiringBanner })}`;
       S.bindAptitudeInteractive(main, item, 'detail');
       document.documentElement.classList.remove('js-boot');
       return;
@@ -115,10 +115,10 @@
       : '';
 
     const filterAndListHtml = hasProblems
-      ? `<div class="filter-panel-card"><div class="filter-row-top"><input type="text" id="probSearchInput" class="prep-search-input" placeholder="Search questions, e.g. Two Sum" /><div class="topics-dropdown-wrap"><button type="button" id="topicsDropdownBtn" class="btn-pill-outline"><span id="topicsBtnLabel">Topics</span><span>&#9662;</span></button><div id="topicsMenu" class="topics-menu"><button type="button" class="topic-menu-item active" data-topic="All"><span>All Topics</span><span>${problems.length}</span></button>${sortedTopics.map(([topic, count]) => `<button type="button" class="topic-menu-item" data-topic="${S.escapeHtml(topic)}"><span>${S.escapeHtml(topic)}</span><span>${count}</span></button>`).join('')}</div></div><button type="button" id="randomProbBtn" class="btn-pill-outline" title="Open a random question">Random</button></div><div class="filter-row-bottom"><span class="filter-label">Difficulty</span><div class="pill-group" id="diffFilters"><button type="button" class="diff-tab-btn active" data-filter="All">All</button><button type="button" class="diff-tab-btn" data-filter="Easy">Easy</button><button type="button" class="diff-tab-btn" data-filter="Medium">Medium</button><button type="button" class="diff-tab-btn" data-filter="Hard">Hard</button><button type="button" class="diff-tab-btn" data-filter="Unsolved">Unsolved</button></div></div></div><div class="page-meta-row"><span id="pageInfoText">Page 1 of 1</span><span id="filteredCountText">${problems.length} questions</span></div><div class="questions-card" id="questionsListWrap"></div><div class="pagination-bar" id="paginationBar"></div>`
+      ? `<div class="filter-panel-card"><div class="filter-row-top"><input type="text" id="probSearchInput" class="prep-search-input" placeholder="Search questions, e.g. Two Sum" /><div class="topics-dropdown-wrap"><button type="button" id="topicsDropdownBtn" class="btn-pill-outline"><span id="topicsBtnLabel">Topics</span>${S.CHEVRON_DOWN_SVG}</button><div id="topicsMenu" class="topics-menu"><button type="button" class="topic-menu-item active" data-topic="All"><span>All Topics</span><span>${problems.length}</span></button>${sortedTopics.map(([topic, count]) => `<button type="button" class="topic-menu-item" data-topic="${S.escapeHtml(topic)}"><span>${S.escapeHtml(topic)}</span><span>${count}</span></button>`).join('')}</div></div><button type="button" id="randomProbBtn" class="btn-pill-outline" title="Open a random question">Random</button></div><div class="filter-row-bottom"><span class="filter-label">Difficulty</span><div class="pill-group" id="diffFilters"><button type="button" class="diff-tab-btn active" data-filter="All">All</button><button type="button" class="diff-tab-btn" data-filter="Easy">Easy</button><button type="button" class="diff-tab-btn" data-filter="Medium">Medium</button><button type="button" class="diff-tab-btn" data-filter="Hard">Hard</button><button type="button" class="diff-tab-btn" data-filter="Unsolved">Unsolved</button></div></div></div><div class="page-meta-row"><span id="pageInfoText">Page 1 of 1</span><span id="filteredCountText">${problems.length} questions</span></div><div class="questions-card" id="questionsListWrap"></div><div class="pagination-bar" id="paginationBar"></div>`
       : '';
 
-    main.innerHTML = `<a href="${backHref}" class="back-to-all">&larr; ${S.escapeHtml(backLabel)}</a><h1 class="prep-page-title">${S.escapeHtml(displayHeading)}</h1>${displaySub ? `<p class="prep-page-subtitle">${S.escapeHtml(displaySub)}</p>` : ''}${hiringBanner}${statsCardHtml}${filterAndListHtml}${guideHtml ? `<section class="guide-card">${guideHtml}</section>` : ''}`;
+    main.innerHTML = `<a href="${backHref}" class="back-to-all">${S.ARROW_LEFT_SVG}<span>${S.escapeHtml(backLabel)}</span></a><h1 class="prep-page-title">${S.escapeHtml(displayHeading)}</h1>${displaySub ? `<p class="prep-page-subtitle">${S.escapeHtml(displaySub)}</p>` : ''}${hiringBanner}${statsCardHtml}${filterAndListHtml}${guideHtml ? `<section class="guide-card">${guideHtml}</section>` : ''}`;
     S.bindCodeCopyButtons(main);
 
     if (hasProblems) {
@@ -181,13 +181,7 @@
           return;
         }
         listWrap.innerHTML = S.renderGroupedRows(pageItems, solvedSet);
-        if (totalPages <= 1) { paginationBar.innerHTML = ''; return; }
-        const btns = [`<button type="button" class="page-btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>&lsaquo; Previous</button>`];
-        S.buildPageRange(currentPage, totalPages).forEach((p) => {
-          btns.push(p === '...' ? '<span class="page-ellipsis">...</span>' : `<button type="button" class="page-btn ${p === currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`);
-        });
-        btns.push(`<button type="button" class="page-btn" data-page="${currentPage + 1}" ${currentPage === totalPages ? 'disabled' : ''}>Next &rsaquo;</button>`);
-        paginationBar.innerHTML = btns.join('');
+        paginationBar.innerHTML = S.renderPaginationHtml(currentPage, totalPages);
       };
 
       listWrap.addEventListener('change', (e) => {

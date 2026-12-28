@@ -4,7 +4,11 @@
   const PAGE_SIZE = 20;
 
   const ARROW_RIGHT_SVG = `<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
+  const ARROW_LEFT_SVG = `<svg class="inline-arrow-svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>`;
   const CHEVRON_SVG = `<svg class="pattern-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`;
+  const CHEVRON_LEFT_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>`;
+  const CHEVRON_RIGHT_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>`;
+  const CHEVRON_DOWN_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>`;
   const LEETCODE_SVG = `<svg width="19" height="19" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M13.483 0a1.374 1.374 0 0 0-.961.438L7.116 6.226l-3.854 4.126a5.266 5.266 0 0 0-1.209 2.104 5.35 5.35 0 0 0-.125.513 5.527 5.527 0 0 0 .062 2.362 5.83 5.83 0 0 0 .349 1.017 5.938 5.938 0 0 0 1.271 1.818l4.277 4.193.039.038c2.248 2.165 5.852 2.133 8.063-.074l2.396-2.392c.54-.54.54-1.414.003-1.955a1.378 1.378 0 0 0-1.951-.003l-2.396 2.392a3.021 3.021 0 0 1-4.205.038l-.02-.019-4.276-4.193c-.652-.64-.972-1.469-.948-2.263a2.68 2.68 0 0 1 .066-.523 2.545 2.545 0 0 1 .619-1.164L9.13 8.114c1.058-1.134 3.204-1.27 4.43-.278l3.501 2.831c.593.48 1.461.387 1.94-.207a1.384 1.384 0 0 0-.207-1.943l-3.5-2.831c-.8-.647-1.766-1.045-2.774-1.202l2.015-2.158A1.384 1.384 0 0 0 13.483 0z" fill="#FFA116"/><path d="M10.172 13.09a1.26 1.26 0 0 0 0 2.52h8.625a1.26 1.26 0 0 0 0-2.52h-8.625z" fill="#1F2937"/></svg>`;
   const EXTERNAL_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path><polyline points="15 3 21 3 21 9"></polyline><line x1="10" y1="14" x2="21" y2="3"></line></svg>`;
 
@@ -146,6 +150,24 @@
     return pages;
   };
 
+  const renderPaginationHtml = (currentPage, totalPages) => {
+    if (totalPages <= 1) return '';
+    const btns = [
+      `<button type="button" class="page-btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>${CHEVRON_LEFT_SVG}<span>Previous</span></button>`
+    ];
+    buildPageRange(currentPage, totalPages).forEach((p) => {
+      btns.push(
+        p === '...'
+          ? '<span class="page-ellipsis">...</span>'
+          : `<button type="button" class="page-btn ${p === currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`
+      );
+    });
+    btns.push(
+      `<button type="button" class="page-btn" data-page="${currentPage + 1}" ${currentPage === totalPages ? 'disabled' : ''}><span>Next</span>${CHEVRON_RIGHT_SVG}</button>`
+    );
+    return btns.join('');
+  };
+
   const getTodayKey = () =>
     new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Kolkata',
@@ -237,7 +259,6 @@
     if (['js', 'javascript', 'ts', 'typescript', 'jsx', 'tsx'].includes(h)) return 'javascript';
     if (['sh', 'bash', 'shell', 'cmd'].includes(h)) return 'bash';
     if (h === 'json') return 'json';
-
     if (/^(?:ERROR\s+\d+|ERROR:|Traceback|Exception\b)/m.test(raw)) return 'output';
     if (/\b(?:SELECT\s+[\s\S]+?\bFROM\b|CREATE\s+(?:TABLE|VIEW|INDEX|TRIGGER|PROCEDURE|FUNCTION|USER)\b|ALTER\s+TABLE\b|INSERT\s+INTO\b|UPDATE\s+\w+\s+SET\b|DELETE\s+FROM\b|TRUNCATE\s+TABLE\b|START\s+TRANSACTION\b|GRANT\s+\w+|REVOKE\s+\w+)\b/i.test(raw)) return 'sql';
     if (/#include\s*<|std::|\bcout\s*<<|\bcin\s*>>/.test(raw)) return 'cpp';
@@ -407,8 +428,8 @@
       const rowsHtml = content.map((row) => {
         const cells = row.split(/\s*(<->|->|<-|→|↔)\s*/).filter(Boolean).map((tok) => {
           if (/^(?:<->|->|<-|→|↔)$/.test(tok)) {
-            const sym = tok === '<->' ? '&#8596;' : tok === '<-' ? '&#8592;' : '&#8594;';
-            return `<span class="tu-flow-arrow" aria-hidden="true">${sym}</span>`;
+            const icon = tok === '<-' ? ARROW_LEFT_SVG : ARROW_RIGHT_SVG;
+            return `<span class="tu-flow-arrow" aria-hidden="true">${icon}</span>`;
           }
           let cls = 'tu-flow-node';
           let clean = tok.trim();
@@ -647,7 +668,7 @@
         <div class="filter-row-top">
           <input type="text" id="${prefix}AptSearch" class="prep-search-input" placeholder="Search questions, topic, formula..." autocomplete="off" />
           <div class="topics-dropdown-wrap">
-            <button type="button" id="${prefix}AptTopicsBtn" class="btn-pill-outline"><span id="${prefix}AptTopicsLabel">Topics</span><span>&#9662;</span></button>
+            <button type="button" id="${prefix}AptTopicsBtn" class="btn-pill-outline"><span id="${prefix}AptTopicsLabel">Topics</span>${CHEVRON_DOWN_SVG}</button>
             <div id="${prefix}AptTopicsMenu" class="topics-menu">
               <button type="button" class="topic-menu-item active" data-topic="All"><span>All Topics</span><span>${questions.length}</span></button>
               ${sortedTopics.map(([topic, count]) => `<button type="button" class="topic-menu-item" data-topic="${escapeHtml(topic)}"><span>${escapeHtml(topic)}</span><span>${count}</span></button>`).join('')}
@@ -779,14 +800,7 @@
 
       listEl.innerHTML = pageItems.map((q) => renderCard(q, solvedSet)).join('');
       bindCodeCopyButtons(listEl);
-
-      if (totalPages <= 1) { paginationEl.innerHTML = ''; return; }
-      const btns = [`<button type="button" class="page-btn" data-page="${state.currentPage - 1}" ${state.currentPage === 1 ? 'disabled' : ''}>&lsaquo; Previous</button>`];
-      buildPageRange(state.currentPage, totalPages).forEach((p) => {
-        btns.push(p === '...' ? '<span class="page-ellipsis">...</span>' : `<button type="button" class="page-btn ${p === state.currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`);
-      });
-      btns.push(`<button type="button" class="page-btn" data-page="${state.currentPage + 1}" ${state.currentPage === totalPages ? 'disabled' : ''}>Next &rsaquo;</button>`);
-      paginationEl.innerHTML = btns.join('');
+      paginationEl.innerHTML = renderPaginationHtml(state.currentPage, totalPages);
     };
 
     listEl.addEventListener('click', (e) => {
@@ -895,14 +909,16 @@
   window.TUPrepShared = {
     PAGE_SIZE,
     ARROW_RIGHT_SVG,
+    ARROW_LEFT_SVG,
     CHEVRON_SVG,
+    CHEVRON_DOWN_SVG,
     escapeHtml,
     formatAccentHeadingHtml,
     getLeadingPatternNum,
     resolveProblemSubtopic,
     resolveProblemFamily,
     buildPatternTree,
-    buildPageRange,
+    renderPaginationHtml,
     getSolvedSet,
     saveSolvedSet,
     bumpStreak,

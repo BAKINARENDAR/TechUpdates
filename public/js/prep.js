@@ -25,7 +25,7 @@
     prepSplitWrap.parentNode.insertBefore(directSheetWrap, prepSplitWrap.nextSibling);
   }
 
-  const SITE_ORIGIN = '[https://techupdates.me](https://techupdates.me)';
+  const SITE_ORIGIN = 'https://techupdates.me';
   let sidebarGroups = [];
   let categories = [];
   let allItems = [];
@@ -219,7 +219,7 @@
       : '';
 
     const filterAndListHtml = hasProblems
-      ? `<div class="filter-panel-card"><div class="filter-row-top"><input type="text" id="${prefix}SearchInput" class="prep-search-input" placeholder="Search questions, e.g. Two Sum" autocomplete="off" /><div class="topics-dropdown-wrap"><button type="button" id="${prefix}TopicsBtn" class="btn-pill-outline"><span id="${prefix}TopicsLabel">Topics</span><span>&#9662;</span></button><div id="${prefix}TopicsMenu" class="topics-menu"><button type="button" class="topic-menu-item active" data-topic="All"><span>All Topics</span><span>${problems.length}</span></button>${
+      ? `<div class="filter-panel-card"><div class="filter-row-top"><input type="text" id="${prefix}SearchInput" class="prep-search-input" placeholder="Search questions, e.g. Two Sum" autocomplete="off" /><div class="topics-dropdown-wrap"><button type="button" id="${prefix}TopicsBtn" class="btn-pill-outline"><span id="${prefix}TopicsLabel">Topics</span>${S.CHEVRON_DOWN_SVG}</button><div id="${prefix}TopicsMenu" class="topics-menu"><button type="button" class="topic-menu-item active" data-topic="All"><span>All Topics</span><span>${problems.length}</span></button>${
           isPatternWise
             ? S.buildPatternTree(problems).map((fam) => `<div class="topic-menu-group-label">${S.escapeHtml(fam.family)}</div>${fam.subs.map((sub) => `<button type="button" class="topic-menu-item" data-topic="${S.escapeHtml(sub.subtopic)}"><span>${S.escapeHtml(sub.subtopic)}</span><span>${sub.items.length}</span></button>`).join('')}`).join('')
             : sortedTopics.map(([topic, count]) => `<button type="button" class="topic-menu-item" data-topic="${S.escapeHtml(topic)}"><span>${S.escapeHtml(topic)}</span><span>${count}</span></button>`).join('')
@@ -335,13 +335,7 @@
       }
 
       listWrap.innerHTML = S.renderGroupedRows(pageItems, solvedSet);
-      if (totalPages <= 1) { paginationBar.innerHTML = ''; return; }
-      const btns = [`<button type="button" class="page-btn" data-page="${currentPage - 1}" ${currentPage === 1 ? 'disabled' : ''}>&lsaquo; Previous</button>`];
-      S.buildPageRange(currentPage, totalPages).forEach((p) => {
-        btns.push(p === '...' ? '<span class="page-ellipsis">...</span>' : `<button type="button" class="page-btn ${p === currentPage ? 'active' : ''}" data-page="${p}">${p}</button>`);
-      });
-      btns.push(`<button type="button" class="page-btn" data-page="${currentPage + 1}" ${currentPage === totalPages ? 'disabled' : ''}>Next &rsaquo;</button>`);
-      paginationBar.innerHTML = btns.join('');
+      paginationBar.innerHTML = S.renderPaginationHtml(currentPage, totalPages);
     };
 
     listWrap.addEventListener('click', (e) => {
@@ -523,14 +517,14 @@
     const visibleCats = activeGroup === 'All' ? categories : (groups.find((g) => g.name === activeGroup)?.items || categories);
     const groupTabsHtml = [
       ...groups.map((g) => `<button type="button" class="prep-group-tab ${activeGroup === g.name ? 'active' : ''}" data-group="${S.escapeHtml(g.name)}">${S.escapeHtml(g.name)}</button>`),
-      `<button type="button" class="prep-group-tab ${activeGroup === 'All' ? 'active' : ''}" data-group="All">All (${categories.length})</button>`
+      `<button type="button" class="prep-group-tab ${activeGroup === 'All' ? 'active' : ''}" data-group="All">All</button>`
     ].join('');
     const catPillsHtml = [
-      ...visibleCats.map((c) => `<button type="button" class="prep-cat-pill ${activeCategory === c.slug ? 'active' : ''}" data-cat="${S.escapeHtml(c.slug)}"><span>${S.escapeHtml(c.name)}</span>${c.slug === 'company-aptitude' ? '<span class="prep-cat-pill-badge">New</span>' : ''}</button>`),
+      ...visibleCats.map((c) => `<button type="button" class="prep-cat-pill ${activeCategory === c.slug ? 'active' : ''}" data-cat="${S.escapeHtml(c.slug)}"><span>${S.escapeHtml(c.name)}</span></button>`),
       activeGroup === 'All' ? `<button type="button" class="prep-cat-pill ${activeCategory === 'all' ? 'active' : ''}" data-cat="all"><span>All Prep Sheets</span></button>` : ''
     ].join('');
 
-    prepCatBar.innerHTML = `<div class="prep-cat-group-row"><div class="prep-cat-groups">${groupTabsHtml}</div><a href="/" class="prep-cat-live-link">Live Tech Jobs &rarr;</a></div><div class="prep-cat-pills">${catPillsHtml}</div>`;
+    prepCatBar.innerHTML = `<div class="prep-cat-group-row"><div class="prep-cat-groups">${groupTabsHtml}</div></div><div class="prep-cat-pills">${catPillsHtml}</div>`;
 
     prepCatBar.querySelectorAll('[data-group]').forEach((btn) => {
       btn.addEventListener('click', () => {
