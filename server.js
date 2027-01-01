@@ -17,6 +17,8 @@ const PrepItem = require('./models/PrepItem');
 const PrepCategory = require('./models/PrepCategory');
 const authRoutes = require('./routes/authRoutes');
 const adminAgentRoutes = require('./routes/adminAgentRoutes');
+const socialMeta = require('./utils/socialMeta');
+
 
 const OAQuestion = require('./models/OAQuestion');
 const InterviewExperience = require('./models/InterviewExperience');
@@ -27,16 +29,26 @@ const { renderArticleMarkdown } = require('./utils/codeHighlight');
 const { cleanBatch, normalizeSourceLabel } = require('./utils/experienceAnalyzer');
 const BLOG_POSTS = require('./data/blogPosts');
 const BlogPost = require('./models/BlogPost');
+const memCache = require('./utils/memCache');
 
-const getAllBlogPosts = async () => {
-  try {
-    const docs = await BlogPost.find().sort({ order: 1, createdAt: -1 }).lean();
-    if (docs.length) {
-      return docs.map((d) => ({ ...d, updatedAt: d.updatedAtDate || d.publishedAt }));
-    }
-  } catch {}
-  return BLOG_POSTS;
+const templateCache = new Map();
+const readTemplate = async (fileName) => {
+  if (templateCache.has(fileName)) return templateCache.get(fileName);
+  const content = await fs.promises.readFile(path.join(__dirname, 'public', fileName), 'utf8');
+  templateCache.set(fileName, content);
+  return content;
 };
+
+const getAllBlogPosts = async () =>
+  memCache.getOrSet('page:blog:posts', 120 * 1000, async () => {
+    try {
+      const docs = await BlogPost.find().sort({ order: 1, createdAt: -1 }).lean();
+      if (docs.length) {
+        return docs.map((d) => ({ ...d, updatedAt: d.updatedAtDate || d.publishedAt }));
+      }
+    } catch {}
+    return BLOG_POSTS;
+  });
 
 const app = express();
 const BASE_URL = 'https://techupdates.me';
@@ -63,7 +75,7 @@ const trackRealPageView = (req) => {
     const ua = String(req.headers['user-agent'] || '');
     if (!ua || BOT_UA_RX.test(ua)) return;
     const purpose = String(req.headers['sec-purpose'] || req.headers['purpose'] || '').toLowerCase();
-    if (purpose.includes('prefetch')) return;
+    if (purpose.includes('prefetch') || purpose.includes('prerender')) return;
     const todayKey = getISTDateKey(0);
     DailyStat.findOneAndUpdate(
       { date: todayKey },
@@ -80,8 +92,9 @@ app.use(compression());
 app.use('/api/auth', authRoutes);
 app.use('/api/admin-agent', adminAgentRoutes);
 app.use(express.json({ limit: '15mb' }));
+app.use(socialMeta);
 
-// Enforce HSTS and redirect www.techupdates.me -> techupdates.me
+
 app.use((req, res, next) => {
   res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains; preload');
   if (req.hostname === 'www.techupdates.me') {
@@ -147,7 +160,10 @@ const toSimpleSlug = (str) =>
 
 const isRichPrepItem = (item) => {
   if (!item) return false;
-  const contentLen = String(item.content || '').trim().length;
+  const contentLen =
+    typeof item.contentLen === 'number'
+      ? item.contentLen
+      : String(item.content || '').trim().length;
   const probCount = Array.isArray(item.problems) ? item.problems.length : Number(item.problemCount || 0);
   const aptCount = Array.isArray(item.aptitudeQuestions)
     ? item.aptitudeQuestions.length
@@ -205,24 +221,109 @@ const DEFAULT_PREP_CATEGORIES = [
   { name: 'DSA Pattern Wise', slug: 'dsa-pattern-wise', group: 'Sheets', order: 2 }
 ];
 
-const getPrepCategories = async () => {
-  let categories = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
-  if (!categories.length) {
-    await PrepCategory.insertMany(DEFAULT_PREP_CATEGORIES, { ordered: false }).catch(() => {});
-    categories = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
-  }
-  const source = categories.length ? categories : DEFAULT_PREP_CATEGORIES;
-  return source.map((cat) => ({
-    ...cat,
-    name: cleanPageTitle(cat.name),
-    h1: cleanPageTitle(cat.h1),
-    intro: stripCycleYears(cat.intro),
-    seoTitle: cleanPageTitle(cat.seoTitle),
-    seoDescription: stripCycleYears(cat.seoDescription),
-    ogTitle: cleanPageTitle(cat.ogTitle),
-    ogDescription: stripCycleYears(cat.ogDescription)
-  }));
-};
+const getPrepCategories = async () =>
+  memCache.getOrSet('prep:categories', 180 * 1000, async () => {
+    let categories = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
+    if (!categories.length) {
+      await PrepCategory.insertMany(DEFAULT_PREP_CATEGORIES, { ordered: false }).catch(() => {});
+      categories = await PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean();
+    }
+    const source = categories.length ? categories : DEFAULT_PREP_CATEGORIES;
+    return source.map((cat) => ({
+      ...cat,
+      name: cleanPageTitle(cat.name),
+      h1: cleanPageTitle(cat.h1),
+      intro: stripCycleYears(cat.intro),
+      seoTitle: cleanPageTitle(cat.seoTitle),
+      seoDescription: stripCycleYears(cat.seoDescription),
+      ogTitle: cleanPageTitle(cat.ogTitle),
+      ogDescription: stripCycleYears(cat.ogDescription)
+    }));
+  });
+
+const getPrepHubBaseData = async () =>
+  memCache.getOrSet('prep:hub-base', 180 * 1000, async () => {
+    const [categories, items, activeJobCompanies] = await Promise.all([
+      getPrepCategories(),
+      PrepItem.aggregate([
+        { $sort: { order: 1, createdAt: -1 } },
+        { $limit: 350 },
+        {
+          $project: {
+            title: 1,
+            slug: 1,
+            category: 1,
+            itemType: 1,
+            companyName: 1,
+            logoUrl: 1,
+            summary: 1,
+            examSubtitle: 1,
+            order: 1,
+            views: 1,
+            updatedAt: 1,
+            createdAt: 1,
+            aptitudeCount: { $size: { $ifNull: ['$aptitudeQuestions', []] } },
+            dsaCount: { $size: { $ifNull: ['$problems', []] } }
+          }
+        }
+      ]),
+      Job.distinct('company')
+    ]);
+
+    const normalizedActive = activeJobCompanies
+      .map((c) => String(c || '').trim().toLowerCase())
+      .filter(Boolean);
+
+    const formattedItems = items.map((item) => {
+      const comp = String(item.companyName || '').trim().toLowerCase();
+      const isHiring =
+        Boolean(comp) &&
+        normalizedActive.some((jc) => jc === comp || jc.includes(comp) || comp.includes(jc));
+      const aptCount = Number(item.aptitudeCount) || 0;
+      const dsaCount = Number(item.dsaCount) || 0;
+      const isAptitude = item.itemType === 'aptitude' || aptCount > 0;
+      const problemCount = isAptitude ? aptCount : dsaCount;
+
+      return {
+        _id: item._id,
+        title: cleanPageTitle(item.title),
+        slug: item.slug,
+        category: item.category,
+        itemType: isAptitude ? 'aptitude' : item.itemType,
+        companyName: item.companyName,
+        logoUrl: item.logoUrl || (item.companyName ? `/api/prep/${item._id}/logo` : ''),
+        summary: stripCycleYears(item.summary || '').replace(/curated(?=\d)/gi, 'curated '),
+        examSubtitle: item.examSubtitle || '',
+        order: item.order,
+        views: item.views || 0,
+        problemCount,
+        aptitudeCount: aptCount,
+        isHiring,
+        updatedAt: item.updatedAt,
+        createdAt: item.createdAt
+      };
+    });
+
+    return { categories, formattedItems };
+  });
+
+const getRichPrepLinks = async () =>
+  memCache.getOrSet('prep:rich-links', 300 * 1000, async () => {
+    const docs = await PrepItem.aggregate([
+      { $sort: { order: 1, createdAt: -1 } },
+      { $limit: 180 },
+      {
+        $project: {
+          title: 1,
+          slug: 1,
+          contentLen: { $strLenCP: { $ifNull: ['$content', ''] } },
+          problemCount: { $size: { $ifNull: ['$problems', []] } },
+          aptitudeCount: { $size: { $ifNull: ['$aptitudeQuestions', []] } }
+        }
+      }
+    ]);
+    return docs.filter(isRichPrepItem);
+  });
 
 const safeInlineJson = (obj) =>
   JSON.stringify(obj)
@@ -389,9 +490,7 @@ app.get('/ads.txt', (req, res) => {
   const adsPath = path.join(__dirname, 'public', 'ads.txt');
   res.set('Content-Type', 'text/plain; charset=utf-8');
   res.set('Cache-Control', 'public, max-age=3600');
-  if (fs.existsSync(adsPath)) {
-    return res.sendFile(adsPath);
-  }
+  if (fs.existsSync(adsPath)) return res.sendFile(adsPath);
   return res.send('google.com, pub-2043240701877097, DIRECT, f08c47fec0942fa0\n');
 });
 
@@ -402,9 +501,15 @@ app.get('/sw.js', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'sw.js'));
 });
 
-app.get(['/', '/index.html'], (req, res) => {
-  res.set('Cache-Control', 'no-cache');
-  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+app.get(['/', '/index.html'], async (req, res) => {
+  try {
+    const html = await readTemplate('index.html');
+    res.set('Content-Type', 'text/html; charset=utf-8');
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+    res.send(html);
+  } catch {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+  }
 });
 
 app.get(['/jobs', '/jobs.html'], (req, res) => {
@@ -418,16 +523,17 @@ app.get('/calendar.html', (req, res) => {
 app.get(['/blog', '/blog.html'], async (req, res) => {
   trackRealPageView(req);
   try {
-    const templatePath = path.join(__dirname, 'public', 'blog.html');
-    const [rawHtml, allBlogs] = await Promise.all([
-      fs.promises.readFile(templatePath, 'utf8'),
-      getAllBlogPosts()
-    ]);
-    const html = rawHtml.replace(
-      /<!-- SSR_BLOG_LIST_START -->[\s\S]*?<!-- SSR_BLOG_LIST_END -->/,
-      () => `<!-- SSR_BLOG_LIST_START -->${renderBlogCardsHtml(allBlogs)}<!-- SSR_BLOG_LIST_END -->`
-    );
-    res.set('Cache-Control', 'no-cache');
+    const html = await memCache.getOrSet('page:blog:html', 120 * 1000, async () => {
+      const [rawHtml, allBlogs] = await Promise.all([
+        readTemplate('blog.html'),
+        getAllBlogPosts()
+      ]);
+      return rawHtml.replace(
+        /<!-- SSR_BLOG_LIST_START -->[\s\S]*?<!-- SSR_BLOG_LIST_END -->/,
+        () => `<!-- SSR_BLOG_LIST_START -->${renderBlogCardsHtml(allBlogs)}<!-- SSR_BLOG_LIST_END -->`
+      );
+    });
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     res.send(html);
   } catch (err) {
     console.error('GET /blog error:', err);
@@ -441,8 +547,7 @@ app.get('/blog/:slug', async (req, res) => {
     const slug = String(req.params.slug || '').trim().toLowerCase();
     const allBlogs = await getAllBlogPosts();
     const post = allBlogs.find((p) => p.slug === slug);
-    const templatePath = path.join(__dirname, 'public', 'blog-post.html');
-    let html = await fs.promises.readFile(templatePath, 'utf8');
+    let html = await readTemplate('blog-post.html');
 
     if (!post) {
       html = setRobotsMeta(html, 'noindex');
@@ -534,7 +639,7 @@ app.get('/blog/:slug', async (req, res) => {
         () => `<!-- SSR_BLOG_POST_START -->${articleMarkup}<!-- SSR_BLOG_POST_END -->`
       );
 
-    res.set('Cache-Control', 'no-cache');
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     res.send(html);
   } catch (err) {
     console.error('GET /blog/:slug error:', err);
@@ -544,7 +649,7 @@ app.get('/blog/:slug', async (req, res) => {
 });
 
 app.get(['/terms', '/terms.html'], (req, res) => {
-  res.set('Cache-Control', 'no-cache');
+  res.set('Cache-Control', 'public, max-age=300');
   res.sendFile(path.join(__dirname, 'public', 'terms.html'));
 });
 
@@ -558,8 +663,10 @@ app.use(express.static(path.join(__dirname, 'public'), {
   maxAge: '1d',
   etag: true,
   setHeaders: (res, filePath) => {
-    if (/\.(html|js|css)$/i.test(filePath)) {
+    if (/\.html$/i.test(filePath)) {
       res.setHeader('Cache-Control', 'no-cache');
+    } else if (/\.(js|css)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=300, stale-while-revalidate=86400');
     }
     const baseName = path.basename(filePath).toLowerCase();
     if (
@@ -626,23 +733,17 @@ const cleanJobContent = (rawContent, applyLink = '') => {
       skipNextStandaloneUrl = false;
       continue;
     }
-    if (skipNextStandaloneUrl) {
-      skipNextStandaloneUrl = false;
-    }
+    if (skipNextStandaloneUrl) skipNextStandaloneUrl = false;
 
     const lowerTrimmed = trimmed.replace(/\/+$/, '').toLowerCase();
-    if (normalizedApply && lowerTrimmed.includes(normalizedApply)) {
-      continue;
-    }
+    if (normalizedApply && lowerTrimmed.includes(normalizedApply)) continue;
 
     if (
       /^(?:apply(?:\s*now|\s*here|\s*link)?|direct\s*apply(?:\s*link)?|official\s*apply(?:\s*link)?|application\s*link|registration\s*link)\s*[:\-–—]?\s*(?:https?:\/\/\S+)?$/i.test(
         cleaned
       )
     ) {
-      if (!/https?:\/\//i.test(cleaned)) {
-        skipNextStandaloneUrl = true;
-      }
+      if (!/https?:\/\//i.test(cleaned)) skipNextStandaloneUrl = true;
       continue;
     }
 
@@ -667,19 +768,14 @@ const cleanJobContent = (rawContent, applyLink = '') => {
     result.push(rawLine);
   }
 
-  return result
-    .join('\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return result.join('\n').replace(/\n{3,}/g, '\n\n').trim();
 };
 
 const getJobLogoAbsoluteUrl = (job) => {
   if (job.logoUrl) {
     return /^https?:\/\//i.test(job.logoUrl) ? job.logoUrl : `${BASE_URL}${job.logoUrl}`;
   }
-  if (job.companyImage) {
-    return `${BASE_URL}/api/jobs/${job._id}/image`;
-  }
+  if (job.companyImage) return `${BASE_URL}/api/jobs/${job._id}/image`;
   return '';
 };
 
@@ -740,18 +836,14 @@ const buildJobPostingSchema = (job, canonicalUrl, cleanContent) => {
 
   if (isRemote || !primaryCity) {
     schema.jobLocationType = 'TELECOMMUTE';
-    schema.applicantLocationRequirements = {
-      '@type': 'Country',
-      name: 'India'
-    };
+    schema.applicantLocationRequirements = { '@type': 'Country', name: 'India' };
   }
 
   return schema;
 };
 
 const renderJobPage = async (req, res, job) => {
-  const templatePath = path.join(__dirname, 'public', 'job.html');
-  let html = await fs.promises.readFile(templatePath, 'utf8');
+  let html = await readTemplate('job.html');
 
   if (!job) {
     html = setRobotsMeta(html, 'noindex');
@@ -796,11 +888,9 @@ const renderJobPage = async (req, res, job) => {
     year: 'numeric'
   });
 
-  const allRecentJobs = await Job.find({})
-    .select('_id title company location')
-    .sort({ _id: -1 })
-    .limit(120)
-    .lean();
+  const allRecentJobs = await memCache.getOrSet('jobs:recent-links', 120 * 1000, () =>
+    Job.find({}).select('_id title company location').sort({ _id: -1 }).limit(120).lean()
+  );
 
   const curIdx = allRecentJobs.findIndex((j) => String(j._id) === String(job._id));
   const neighborJobs = [];
@@ -970,27 +1060,12 @@ const renderJobPage = async (req, res, job) => {
     res.set('X-Robots-Tag', 'noindex, follow');
   }
 
-  res.set('Cache-Control', 'no-cache');
+  res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=180');
   res.send(html);
 };
 
-const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [], allPrepLinks = []) => {
-  const templatePath = path.join(__dirname, 'public', 'prep-detail.html');
-  let html = await fs.promises.readFile(templatePath, 'utf8');
-
-  if (!item) {
-    const initialScript = `<script>window.__PREP_INITIAL_DATA__ = ${safeInlineJson({
-      categories,
-      item: null,
-      notFound: true
-    })};</script>`;
-    html = setRobotsMeta(html, 'noindex');
-    html = html.replace('<!-- PREP_INITIAL_DATA -->', () => initialScript);
-    res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(html);
-    return;
-  }
-
-  trackRealPageView(req);
+const buildPrepDetailHtml = async (item, categories, matchingJobs = [], richPrepLinks = []) => {
+  let html = await readTemplate('prep-detail.html');
 
   const cleanTitle = cleanPageTitle(item.title);
   const cleanSummary = stripCycleYears(item.summary || '').replace(/curated(?=\d)/gi, 'curated ');
@@ -1033,6 +1108,7 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
 
   const ssrProblems = Array.isArray(item.problems) && item.problems.length
     ? `<ul>${item.problems
+        .slice(0, 60)
         .map(
           (p) =>
             `<li><strong>${escapeHtml(p.title)}</strong> (${escapeHtml(p.difficulty)} - ${escapeHtml(p.topic)})</li>`
@@ -1054,12 +1130,12 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
     ? `<div class="prep-guide-ssr">${escapeHtml(item.content).replace(/\n/g, '<br>')}</div>`
     : '';
 
-  const richLinks = allPrepLinks.filter((p) => p.slug !== item.slug && isRichPrepItem(p));
-  const relatedPrepNav = richLinks.length
+  const otherRichLinks = richPrepLinks.filter((p) => p.slug !== item.slug);
+  const relatedPrepNav = otherRichLinks.length
     ? `<nav aria-label="More Prep Sheets & Study Guides" style="margin-top:24px;">
         <h2>More Prep Sheets &amp; Study Guides</h2>
         <ul>
-          ${richLinks
+          ${otherRichLinks
             .slice(0, 20)
             .map((p) => `<li><a href="/prep/${escapeHtml(p.slug)}">${escapeHtml(cleanPageTitle(p.title))}</a></li>`)
             .join('')}
@@ -1100,9 +1176,8 @@ const renderPrepDetailPage = async (req, res, item, categories, matchingJobs = [
 
   const robotsValue = isRichPrepItem(item) ? 'index, follow' : 'noindex, follow';
   html = setRobotsMeta(html, robotsValue);
-  res.set('X-Robots-Tag', robotsValue);
-  res.set('Cache-Control', 'no-cache');
-  res.send(html);
+
+  return { html, robotsValue, itemId: item._id };
 };
 
 app.get('/favicon.ico', (req, res) => {
@@ -1111,67 +1186,65 @@ app.get('/favicon.ico', (req, res) => {
 
 app.get('/llms.txt', async (req, res) => {
   try {
-    const [cats, items, oaItems, expItems] = await Promise.all([
-      getPrepCategories(),
-      PrepItem.find({}, 'title slug category content problems.pid aptitudeQuestions.qid')
-        .sort({ order: 1, createdAt: -1 })
-        .limit(250)
-        .lean(),
-      OAQuestion.find({}, 'title slug company').sort({ company: 1 }).limit(100).lean(),
-      InterviewExperience.find(
-        {},
-        'title slug company links.title links.articleSlug links.status links.content'
-      )
-        .sort({ company: 1 })
-        .limit(100)
-        .lean()
-    ]);
+    const body = await memCache.getOrSet('page:llms', 300 * 1000, async () => {
+      const [cats, items, oaItems, expItems] = await Promise.all([
+        getPrepCategories(),
+        getRichPrepLinks(),
+        OAQuestion.find({}, 'title slug company').sort({ company: 1 }).limit(100).lean(),
+        InterviewExperience.find(
+          {},
+          'title slug company links.title links.articleSlug links.status links.content'
+        )
+          .sort({ company: 1 })
+          .limit(100)
+          .lean()
+      ]);
 
-    const richItems = items.filter(isRichPrepItem);
-    const catLines = cats.map(
-      (c) => `- [${c.name}](${BASE_URL}${c.slug === 'company-dsa' ? '/prep' : `/prep?category=${c.slug}`})`
-    );
-    const itemLines = richItems.map((i) => `- [${cleanPageTitle(i.title)}](${BASE_URL}/prep/${i.slug})`);
-    const oaLines = oaItems.map((o) => `- [${cleanPageTitle(o.title)}](${BASE_URL}/oa/${o.slug})`);
+      const catLines = cats.map(
+        (c) => `- [${c.name}](${BASE_URL}${c.slug === 'company-dsa' ? '/prep' : `/prep?category=${c.slug}`})`
+      );
+      const itemLines = items.map((i) => `- [${cleanPageTitle(i.title)}](${BASE_URL}/prep/${i.slug})`);
+      const oaLines = oaItems.map((o) => `- [${cleanPageTitle(o.title)}](${BASE_URL}/oa/${o.slug})`);
 
-    const expLines = [];
-    for (const e of expItems) {
-      const arts = getPublishedExpArticles(e);
-      if (!arts.length) continue;
-      expLines.push(`- [${cleanPageTitle(e.title)}](${BASE_URL}/experiences/${e.slug})`);
-      for (const a of arts) {
-        expLines.push(`  - [${a.title}](${BASE_URL}/experiences/${e.slug}/${a.articleSlug})`);
+      const expLines = [];
+      for (const e of expItems) {
+        const arts = getPublishedExpArticles(e);
+        if (!arts.length) continue;
+        expLines.push(`- [${cleanPageTitle(e.title)}](${BASE_URL}/experiences/${e.slug})`);
+        for (const a of arts) {
+          expLines.push(`  - [${a.title}](${BASE_URL}/experiences/${e.slug}/${a.articleSlug})`);
+        }
       }
-    }
 
-    const body = [
-      '# TechUpdates',
-      '> Verified software engineering jobs, internships, placement calendar, company-wise DSA sheets, company-wise aptitude PYQs, Online Assessment questions, and original Interview Experiences.',
-      '',
-      '## Main Sections',
-      `- [Live Tech Jobs](${BASE_URL}/)`,
-      `- [Internship & Placement Calendar 2027-2028](${BASE_URL}/calendar)`,
-      `- [Blog & Placement Guide](${BASE_URL}/blog)`,
-      `- [Prep & DSA Hub](${BASE_URL}/prep)`,
-      `- [Company-Wise Aptitude Questions](${BASE_URL}/prep?category=company-aptitude)`,
-      `- [Company-Wise Online Assessment Questions](${BASE_URL}/oa)`,
-      `- [Company-Wise Interview Experiences](${BASE_URL}/experiences)`,
-      '',
-      '## Prep Categories',
-      ...catLines,
-      '',
-      '## Study Guides & Sheets',
-      ...itemLines,
-      '',
-      '## Online Assessment Questions',
-      ...oaLines,
-      '',
-      '## Interview Experiences',
-      ...expLines
-    ].join('\n');
+      return [
+        '# TechUpdates',
+        '> Verified software engineering jobs, internships, placement calendar, company-wise DSA sheets, company-wise aptitude PYQs, Online Assessment questions, and original Interview Experiences.',
+        '',
+        '## Main Sections',
+        `- [Live Tech Jobs](${BASE_URL}/)`,
+        `- [Internship & Placement Calendar 2027-2028](${BASE_URL}/calendar)`,
+        `- [Blog & Placement Guide](${BASE_URL}/blog)`,
+        `- [Prep & DSA Hub](${BASE_URL}/prep)`,
+        `- [Company-Wise Aptitude Questions](${BASE_URL}/prep?category=company-aptitude)`,
+        `- [Company-Wise Online Assessment Questions](${BASE_URL}/oa)`,
+        `- [Company-Wise Interview Experiences](${BASE_URL}/experiences)`,
+        '',
+        '## Prep Categories',
+        ...catLines,
+        '',
+        '## Study Guides & Sheets',
+        ...itemLines,
+        '',
+        '## Online Assessment Questions',
+        ...oaLines,
+        '',
+        '## Interview Experiences',
+        ...expLines
+      ].join('\n');
+    });
 
     res.set('Content-Type', 'text/plain; charset=utf-8');
-    res.set('Cache-Control', 'no-cache');
+    res.set('Cache-Control', 'public, max-age=300');
     res.send(body);
   } catch (err) {
     console.error('GET /llms.txt error:', err);
@@ -1195,19 +1268,28 @@ app.get('/sitemap.xml', async (req, res) => {
       staticPages.push('/terms.html');
     }
 
-    if (INDEX_OA_HUB) {
-      staticPages.push('/oa');
-    }
+    if (INDEX_OA_HUB) staticPages.push('/oa');
 
     const [allBlogs, jobs, prepItems, prepCategories, oaItems, expItems] = await Promise.all([
       getAllBlogPosts(),
       INDEX_JOB_PAGES
         ? Job.find({}, '_id title company updatedAt createdAt').sort({ _id: -1 }).limit(35000).lean()
         : Promise.resolve([]),
-      PrepItem.find({}, 'slug category content problems.pid aptitudeQuestions.qid updatedAt createdAt')
-        .sort({ order: 1, _id: -1 })
-        .limit(9000)
-        .lean(),
+      PrepItem.aggregate([
+        { $sort: { order: 1, _id: -1 } },
+        { $limit: 9000 },
+        {
+          $project: {
+            slug: 1,
+            category: 1,
+            updatedAt: 1,
+            createdAt: 1,
+            contentLen: { $strLenCP: { $ifNull: ['$content', ''] } },
+            problemCount: { $size: { $ifNull: ['$problems', []] } },
+            aptitudeCount: { $size: { $ifNull: ['$aptitudeQuestions', []] } }
+          }
+        }
+      ]),
       PrepCategory.find({}, 'slug updatedAt').sort({ order: 1, createdAt: 1 }).lean(),
       INDEX_OA_HUB
         ? OAQuestion.find({}, 'slug updatedAt createdAt').sort({ company: 1 }).limit(3000).lean()
@@ -1224,9 +1306,7 @@ app.get('/sitemap.xml', async (req, res) => {
     ]);
 
     const publishedExpHubs = expItems.filter((exp) => hasPublishedExpArticle(exp));
-    if (INDEX_EXPERIENCES && publishedExpHubs.length > 0) {
-      staticPages.push('/experiences');
-    }
+    if (INDEX_EXPERIENCES && publishedExpHubs.length > 0) staticPages.push('/experiences');
 
     const richPrepItems = prepItems.filter(isRichPrepItem);
     const richCatSlugs = new Set(richPrepItems.map((i) => String(i.category || '').toLowerCase()));
@@ -1241,21 +1321,17 @@ app.get('/sitemap.xml', async (req, res) => {
     };
 
     const staticUrls = staticPages.map((page) => formatUrlEntry(`${BASE_URL}${page}`, null));
-
     const blogUrls = allBlogs.map((post) =>
       formatUrlEntry(`${BASE_URL}/blog/${post.slug}`, post.updatedAt || post.publishedAt)
     );
-
     const categoryUrls = prepCategories
       .filter((cat) => cat.slug && cat.slug !== 'company-dsa' && richCatSlugs.has(cat.slug.toLowerCase()))
       .map((cat) =>
         formatUrlEntry(`${BASE_URL}/prep?category=${encodeURIComponent(cat.slug)}`, cat.updatedAt)
       );
-
     const prepUrls = richPrepItems.map((item) =>
       formatUrlEntry(`${BASE_URL}/prep/${item.slug}`, item.updatedAt || item.createdAt)
     );
-
     const oaUrls = oaItems.map((oa) =>
       formatUrlEntry(`${BASE_URL}/oa/${oa.slug}`, oa.updatedAt || oa.createdAt)
     );
@@ -1312,124 +1388,125 @@ app.get(['/admin', '/admin.html'], (req, res) => {
 app.get('/calendar', async (req, res) => {
   trackRealPageView(req);
   try {
-    await calendarRoutes.ensureSeeded();
-    const templatePath = path.join(__dirname, 'public', 'calendar.html');
-    const [rawHtml, events] = await Promise.all([
-      fs.promises.readFile(templatePath, 'utf8'),
-      CalendarEvent.find({})
-        .sort({ monthOrder: 1, order: 1, serial: 1, company: 1 })
-        .limit(600)
-        .lean()
-    ]);
+    const html = await memCache.getOrSet('page:calendar:html', 120 * 1000, async () => {
+      await calendarRoutes.ensureSeeded();
+      const [rawHtml, events] = await Promise.all([
+        readTemplate('calendar.html'),
+        CalendarEvent.find({})
+          .sort({ monthOrder: 1, order: 1, serial: 1, company: 1 })
+          .limit(600)
+          .lean()
+      ]);
 
-    const orderedKeys = Object.keys(MONTH_META).sort(
-      (a, b) => (MONTH_META[a].order || 99) - (MONTH_META[b].order || 99)
-    );
+      const orderedKeys = Object.keys(MONTH_META).sort(
+        (a, b) => (MONTH_META[a].order || 99) - (MONTH_META[b].order || 99)
+      );
 
-    const ssrSections = orderedKeys
-      .map((key) => {
-        const items = events.filter((e) => e.monthKey === key);
-        if (!items.length) return '';
-        const m = MONTH_META[key];
-        return `<section class="cal-month-section" id="month-${escapeHtml(key)}">
-          <h2>${escapeHtml(m.label)} (${items.length})</h2>
-          <ul>
-            ${items
-              .map(
-                (ev) =>
-                  `<li><strong>${escapeHtml(ev.company)} &mdash; ${escapeHtml(ev.program)}</strong> (${escapeHtml(ev.typeLabel || ev.track)} | Batch: ${escapeHtml(ev.batchLabel)} | Platform: ${escapeHtml(ev.platform)} | Stipend/CTC: ${escapeHtml(ev.stipend)} | ${escapeHtml(ev.dateLabel)})</li>`
-              )
-              .join('')}
-          </ul>
-        </section>`;
-      })
-      .filter(Boolean)
-      .join('');
+      const ssrSections = orderedKeys
+        .map((key) => {
+          const items = events.filter((e) => e.monthKey === key);
+          if (!items.length) return '';
+          const m = MONTH_META[key];
+          return `<section class="cal-month-section" id="month-${escapeHtml(key)}">
+            <h2>${escapeHtml(m.label)} (${items.length})</h2>
+            <ul>
+              ${items
+                .map(
+                  (ev) =>
+                    `<li><strong>${escapeHtml(ev.company)} &mdash; ${escapeHtml(ev.program)}</strong> (${escapeHtml(ev.typeLabel || ev.track)} | Batch: ${escapeHtml(ev.batchLabel)} | Platform: ${escapeHtml(ev.platform)} | Stipend/CTC: ${escapeHtml(ev.stipend)} | ${escapeHtml(ev.dateLabel)})</li>`
+                )
+                .join('')}
+            </ul>
+          </section>`;
+        })
+        .filter(Boolean)
+        .join('');
 
-    const schemas = [
-      {
-        '@context': 'https://schema.org',
-        '@type': 'CollectionPage',
-        name: 'Internship and Placement Calendar 2027 - 2028',
-        description:
-          'Complete month-by-month tech internship and off-campus placement calendar for 2027, 2028, and 2029 engineering batches across India.',
-        url: `${BASE_URL}/calendar`,
-        publisher: {
-          '@type': 'Organization',
-          name: 'TechUpdates',
-          logo: { '@type': 'ImageObject', url: `${BASE_URL}/images/logo2.png` }
-        }
-      },
-      {
-        '@context': 'https://schema.org',
-        '@type': 'ItemList',
-        name: 'Top Tech Internships & Placement Drives 2027 - 2028',
-        numberOfItems: events.length,
-        itemListElement: events.slice(0, 40).map((ev, idx) => ({
-          '@type': 'ListItem',
-          position: idx + 1,
-          name: `${ev.company} — ${ev.program} (${ev.dateLabel})`
-        }))
-      },
-      {
-        '@context': 'https://schema.org',
-        '@type': 'BreadcrumbList',
-        itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_URL}/` },
-          { '@type': 'ListItem', position: 2, name: 'Placement & Internship Calendar 2027-2028', item: `${BASE_URL}/calendar` }
-        ]
-      },
-      {
-        '@context': 'https://schema.org',
-        '@type': 'FAQPage',
-        mainEntity: [
-          {
-            '@type': 'Question',
-            name: 'Which batch should follow the 2027-2028 Placement and Internship Calendar?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'The 2028 batch uses this calendar for Summer 2027 internships (Jan–Mar) and full-time / 6-month placement drives starting July 2027. The 2029 batch tracks 2nd-year diversity/STEP programs in Dec–Mar and Summer 2028 internships from June 2027 onward.'
-            }
-          },
-          {
-            '@type': 'Question',
-            name: 'When do Flipkart GRiD 9.0, Walmart Sparkathon, and Walmart Sparkplug open?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Flipkart GRiD 9.0 and Walmart Sparkathon typically open in June on MyCareernet and Unstop. Walmart Sparkplug opens in October–November on Unstop for pre-final year students.'
-            }
-          },
-          {
-            '@type': 'Question',
-            name: 'When do Agoda, Visa (Referral), and Sigmoid 6-month internships open?',
-            acceptedAnswer: {
-              '@type': 'Answer',
-              text: 'Agoda posts SWE internships twice a year (Jan–Mar and Aug–Oct). Visa opens internal referrals in late July – mid-August ahead of its August Workday window. Sigmoid runs its 6-month Jan–June SDE + DE internship drive (75k/mo stipend, 25+ LPA CTC) in October–November.'
-            }
+      const schemas = [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'CollectionPage',
+          name: 'Internship and Placement Calendar 2027 - 2028',
+          description:
+            'Complete month-by-month tech internship and off-campus placement calendar for 2027, 2028, and 2029 engineering batches across India.',
+          url: `${BASE_URL}/calendar`,
+          publisher: {
+            '@type': 'Organization',
+            name: 'TechUpdates',
+            logo: { '@type': 'ImageObject', url: `${BASE_URL}/images/logo2.png` }
           }
-        ]
-      }
-    ];
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'ItemList',
+          name: 'Top Tech Internships & Placement Drives 2027 - 2028',
+          numberOfItems: events.length,
+          itemListElement: events.slice(0, 40).map((ev, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: `${ev.company} — ${ev.program} (${ev.dateLabel})`
+          }))
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: `${BASE_URL}/` },
+            { '@type': 'ListItem', position: 2, name: 'Placement & Internship Calendar 2027-2028', item: `${BASE_URL}/calendar` }
+          ]
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: [
+            {
+              '@type': 'Question',
+              name: 'Which batch should follow the 2027-2028 Placement and Internship Calendar?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'The 2028 batch uses this calendar for Summer 2027 internships (Jan–Mar) and full-time / 6-month placement drives starting July 2027. The 2029 batch tracks 2nd-year diversity/STEP programs in Dec–Mar and Summer 2028 internships from June 2027 onward.'
+              }
+            },
+            {
+              '@type': 'Question',
+              name: 'When do Flipkart GRiD 9.0, Walmart Sparkathon, and Walmart Sparkplug open?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Flipkart GRiD 9.0 and Walmart Sparkathon typically open in June on MyCareernet and Unstop. Walmart Sparkplug opens in October–November on Unstop for pre-final year students.'
+              }
+            },
+            {
+              '@type': 'Question',
+              name: 'When do Agoda, Visa (Referral), and Sigmoid 6-month internships open?',
+              acceptedAnswer: {
+                '@type': 'Answer',
+                text: 'Agoda posts SWE internships twice a year (Jan–Mar and Aug–Oct). Visa opens internal referrals in late July – mid-August ahead of its August Workday window. Sigmoid runs its 6-month Jan–June SDE + DE internship drive (75k/mo stipend, 25+ LPA CTC) in October–November.'
+              }
+            }
+          ]
+        }
+      ];
 
-    const schemaTags = schemas
-      .map((s) => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`)
-      .join('\n  ');
+      const schemaTags = schemas
+        .map((s) => `<script type="application/ld+json">${JSON.stringify(s).replace(/</g, '\\u003c')}</script>`)
+        .join('\n  ');
 
-    const initialScript = `<script>window.__CALENDAR_INITIAL_DATA__ = ${safeInlineJson({
-      months: MONTH_META,
-      events
-    })};</script>`;
+      const initialScript = `<script>window.__CALENDAR_INITIAL_DATA__ = ${safeInlineJson({
+        months: MONTH_META,
+        events
+      })};</script>`;
 
-    const html = rawHtml
-      .replace(/<title>([\s\S]*?)<\/title>/i, (_, t) => `<title>${cleanPageTitle(t, { preserveYears: true })}</title>`)
-      .replace('<!-- CALENDAR_SCHEMA_LD -->', () => schemaTags)
-      .replace(
-        /<!-- SSR_CALENDAR_START -->[\s\S]*?<!-- SSR_CALENDAR_END -->/,
-        () => `<!-- SSR_CALENDAR_START --><div class="cal-timeline">${ssrSections}</div><!-- SSR_CALENDAR_END -->`
-      )
-      .replace('<!-- CALENDAR_INITIAL_DATA -->', () => initialScript);
+      return rawHtml
+        .replace(/<title>([\s\S]*?)<\/title>/i, (_, t) => `<title>${cleanPageTitle(t, { preserveYears: true })}</title>`)
+        .replace('<!-- CALENDAR_SCHEMA_LD -->', () => schemaTags)
+        .replace(
+          /<!-- SSR_CALENDAR_START -->[\s\S]*?<!-- SSR_CALENDAR_END -->/,
+          () => `<!-- SSR_CALENDAR_START --><div class="cal-timeline">${ssrSections}</div><!-- SSR_CALENDAR_END -->`
+        )
+        .replace('<!-- CALENDAR_INITIAL_DATA -->', () => initialScript);
+    });
 
-    res.set('Cache-Control', 'no-cache');
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
     res.send(html);
   } catch (err) {
     console.error('GET /calendar error:', err);
@@ -1441,135 +1518,97 @@ app.get('/calendar', async (req, res) => {
 app.get('/prep', async (req, res) => {
   trackRealPageView(req);
   try {
-    const templatePath = path.join(__dirname, 'public', 'prep.html');
-    const [rawHtml, categories, items, activeJobCompanies] = await Promise.all([
-      fs.promises.readFile(templatePath, 'utf8'),
-      getPrepCategories(),
-      PrepItem.find(
-        {},
-        'title slug category itemType companyName logoUrl summary examSubtitle content problems.pid aptitudeQuestions.qid order views updatedAt createdAt'
-      )
-        .sort({ order: 1, createdAt: -1 })
-        .limit(350)
-        .lean(),
-      Job.distinct('company')
-    ]);
-
     const requestedCat = String(req.query.category || 'company-dsa').trim().toLowerCase();
-    const activeCatObj =
-      requestedCat === 'all'
-        ? null
-        : categories.find((c) => c.slug === requestedCat) || categories[0] || null;
+    const bypass = req.query.nocache === '1';
 
-    const ssrH1 = cleanPageTitle(activeCatObj ? activeCatObj.h1 || activeCatObj.name : 'All Prep Sheets');
-    const ssrIntro = activeCatObj ? activeCatObj.intro || '' : '';
-    const ssrTitle = cleanPageTitle(
-      activeCatObj ? activeCatObj.seoTitle || activeCatObj.name : 'Prep Hub'
-    );
-    const ssrDesc = stripCycleYears(
-      activeCatObj ? activeCatObj.seoDescription || `${activeCatObj.name} study sheets and interview preparation.` : 'Company-wise DSA sheets and interview preparation hub.'
-    );
-    const ssrCanonical = activeCatObj
-      ? activeCatObj.seoCanonical ||
-        (activeCatObj.slug === 'company-dsa'
-          ? `${BASE_URL}/prep`
-          : `${BASE_URL}/prep?category=${encodeURIComponent(activeCatObj.slug)}`)
-      : `${BASE_URL}/prep?category=all`;
-    const ssrOgTitle = cleanPageTitle((activeCatObj && activeCatObj.ogTitle) || ssrTitle);
-    const ssrOgDesc = stripCycleYears((activeCatObj && activeCatObj.ogDescription) || ssrDesc);
-    const ssrOgImage = (activeCatObj && activeCatObj.ogImage) || `${BASE_URL}/images/logo2.png`;
+    const buildPrepHtml = async () => {
+      const [rawHtml, base] = await Promise.all([
+        readTemplate('prep.html'),
+        getPrepHubBaseData()
+      ]);
+      const { categories, formattedItems } = base;
 
-    const normalizedActive = activeJobCompanies
-      .map((c) => String(c || '').trim().toLowerCase())
-      .filter(Boolean);
+      const activeCatObj =
+        requestedCat === 'all'
+          ? null
+          : categories.find((c) => c.slug === requestedCat) || categories[0] || null;
 
-    const formattedItems = items.map((item) => {
-      const comp = String(item.companyName || '').trim().toLowerCase();
-      const isHiring =
-        Boolean(comp) &&
-        normalizedActive.some((jc) => jc === comp || jc.includes(comp) || comp.includes(jc));
-      const problems = Array.isArray(item.problems) ? item.problems : [];
-      const aptitudeQs = Array.isArray(item.aptitudeQuestions) ? item.aptitudeQuestions : [];
-      const isAptitude = item.itemType === 'aptitude' || aptitudeQs.length > 0;
-      const problemIds = isAptitude
-        ? aptitudeQs.map((q) => q.qid).filter(Boolean)
-        : problems.map((p) => p.pid);
+      const ssrH1 = cleanPageTitle(activeCatObj ? activeCatObj.h1 || activeCatObj.name : 'All Prep Sheets');
+      const ssrIntro = activeCatObj ? activeCatObj.intro || '' : '';
+      const ssrTitle = cleanPageTitle(
+        activeCatObj ? activeCatObj.seoTitle || activeCatObj.name : 'Prep Hub'
+      );
+      const ssrDesc = stripCycleYears(
+        activeCatObj
+          ? activeCatObj.seoDescription || `${activeCatObj.name} study sheets and interview preparation.`
+          : 'Company-wise DSA sheets and interview preparation hub.'
+      );
+      const ssrCanonical = activeCatObj
+        ? activeCatObj.seoCanonical ||
+          (activeCatObj.slug === 'company-dsa'
+            ? `${BASE_URL}/prep`
+            : `${BASE_URL}/prep?category=${encodeURIComponent(activeCatObj.slug)}`)
+        : `${BASE_URL}/prep?category=all`;
+      const ssrOgTitle = cleanPageTitle((activeCatObj && activeCatObj.ogTitle) || ssrTitle);
+      const ssrOgDesc = stripCycleYears((activeCatObj && activeCatObj.ogDescription) || ssrDesc);
+      const ssrOgImage = (activeCatObj && activeCatObj.ogImage) || `${BASE_URL}/images/logo2.png`;
 
-      return {
-        _id: item._id,
-        title: cleanPageTitle(item.title),
-        slug: item.slug,
-        category: item.category,
-        itemType: isAptitude ? 'aptitude' : item.itemType,
-        companyName: item.companyName,
-        logoUrl: item.logoUrl || (item.companyName ? `/api/prep/${item._id}/logo` : ''),
-        summary: stripCycleYears(item.summary || '').replace(/curated(?=\d)/gi, 'curated '),
-        examSubtitle: item.examSubtitle || '',
-        order: item.order,
-        views: item.views || 0,
-        problemCount: problemIds.length,
-        aptitudeCount: aptitudeQs.length,
-        problemIds,
-        isHiring,
-        updatedAt: item.updatedAt,
-        createdAt: item.createdAt
-      };
-    });
+      const visibleItems =
+        requestedCat === 'all' || !activeCatObj
+          ? formattedItems
+          : formattedItems.filter((item) => item.category === activeCatObj.slug);
 
-    const visibleItems =
-      requestedCat === 'all' || !activeCatObj
-        ? formattedItems
-        : formattedItems.filter((item) => item.category === activeCatObj.slug);
-
-    let singleItem = null;
-    if (requestedCat !== 'all' && activeCatObj && visibleItems.length === 1) {
-      const foundSingle = await PrepItem.findOne({ slug: visibleItems[0].slug }).lean();
-      if (foundSingle) {
-        singleItem = {
-          ...foundSingle,
-          title: cleanPageTitle(foundSingle.title),
-          summary: stripCycleYears(foundSingle.summary || '').replace(/curated(?=\d)/gi, 'curated ')
-        };
+      let singleItem = null;
+      if (requestedCat !== 'all' && activeCatObj && visibleItems.length === 1) {
+        const foundSingle = await PrepItem.findOne({ slug: visibleItems[0].slug }).lean();
+        if (foundSingle) {
+          singleItem = {
+            ...foundSingle,
+            title: cleanPageTitle(foundSingle.title),
+            summary: stripCycleYears(foundSingle.summary || '').replace(/curated(?=\d)/gi, 'curated ')
+          };
+        }
       }
-    }
 
-    const categoryNavLinks = categories
-      .map((c) => {
-        const href = c.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(c.slug)}`;
-        return `<a href="${href}">${escapeHtml(c.name)}</a>`;
-      })
-      .join(' | ');
+      const categoryNavLinks = categories
+        .map((c) => {
+          const href = c.slug === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(c.slug)}`;
+          return `<a href="${href}">${escapeHtml(c.name)}</a>`;
+        })
+        .join(' | ');
 
-    let ssrLinks = `<nav aria-label="Prep Categories" style="margin-bottom:14px;">${categoryNavLinks}</nav>` +
-      formattedItems
-        .map(
-          (item) =>
-            `<a href="/prep/${escapeHtml(item.slug)}" class="prep-card"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary || '')}</p></a>`
-        )
-        .join('');
-
-    if (singleItem) {
-      if (Array.isArray(singleItem.problems) && singleItem.problems.length) {
-        const ssrList = singleItem.problems
+      let ssrLinks =
+        `<nav aria-label="Prep Categories" style="margin-bottom:14px;">${categoryNavLinks}</nav>` +
+        visibleItems
           .map(
-            (p) =>
-              `<li><strong>${escapeHtml(p.title)}</strong> (${escapeHtml(p.difficulty)} - ${escapeHtml(p.topic)})</li>`
+            (item) =>
+              `<a href="/prep/${escapeHtml(item.slug)}" class="prep-card"><h3>${escapeHtml(item.title)}</h3><p>${escapeHtml(item.summary || '')}</p></a>`
           )
           .join('');
-        ssrLinks += `<div><ul>${ssrList}</ul></div>`;
-      }
-      if (singleItem.content) {
-        ssrLinks += `<div>${escapeHtml(singleItem.content).replace(/\n/g, '<br>')}</div>`;
-      }
-    }
 
-    const initialScript = `<script>window.__PREP_INITIAL_DATA__ = ${safeInlineJson({
-      categories,
-      items: formattedItems,
-      singleItem
-    })};</script>`;
+      if (singleItem) {
+        if (Array.isArray(singleItem.problems) && singleItem.problems.length) {
+          const ssrList = singleItem.problems
+            .slice(0, 60)
+            .map(
+              (p) =>
+                `<li><strong>${escapeHtml(p.title)}</strong> (${escapeHtml(p.difficulty)} - ${escapeHtml(p.topic)})</li>`
+            )
+            .join('');
+          ssrLinks += `<div><ul>${ssrList}</ul></div>`;
+        }
+        if (singleItem.content) {
+          ssrLinks += `<div>${escapeHtml(singleItem.content.slice(0, 4000)).replace(/\n/g, '<br>')}</div>`;
+        }
+      }
 
-    const seoHeadTags = `
+      const initialScript = `<script>window.__PREP_INITIAL_DATA__ = ${safeInlineJson({
+        categories,
+        items: formattedItems,
+        singleItem
+      })};</script>`;
+
+      const seoHeadTags = `
   <meta name="description" content="${escapeHtml(ssrDesc)}" />
   <link rel="canonical" href="${escapeHtml(ssrCanonical)}" />
   <meta property="og:type" content="website" />
@@ -1583,29 +1622,34 @@ app.get('/prep', async (req, res) => {
   <meta name="twitter:description" content="${escapeHtml(ssrOgDesc)}" />
 </head>`;
 
-    let html = rawHtml
-      .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(ssrTitle)}</title>`)
-      .replace(/<meta\s+name=["']description["'][^>]*>\s*/gi, '')
-      .replace(/<link\s+rel=["']canonical["'][^>]*>\s*/gi, '')
-      .replace(/<meta\s+property=["']og:(?:type|site_name|title|description|url|image)["'][^>]*>\s*/gi, '')
-      .replace(/<meta\s+name=["']twitter:(?:card|title|description)["'][^>]*>\s*/gi, '')
-      .replace('</head>', () => seoHeadTags)
-      .replace(
-        /<h1\b[^>]*\bid=["']prepHeading["'][^>]*>[\s\S]*?<\/h1>/i,
-        () => `<h1 class="prep-page-title" id="prepHeading">${formatAccentHeadingHtml(ssrH1)}</h1>`
-      )
-      .replace(
-        /<p\b[^>]*\bid=["']prepSubtitle["'][^>]*>[\s\S]*?<\/p>/i,
-        () =>
-          `<p class="prep-page-subtitle" id="prepSubtitle"${ssrIntro ? '' : ' style="display:none;"'}>${escapeHtml(ssrIntro)}</p>`
-      )
-      .replace(
-        /<!-- SSR_HUB_START -->[\s\S]*?<!-- SSR_HUB_END -->/,
-        () => `<!-- SSR_HUB_START -->${ssrLinks}<!-- SSR_HUB_END -->`
-      )
-      .replace('<!-- PREP_INITIAL_DATA -->', () => initialScript);
+      return rawHtml
+        .replace(/<title>[\s\S]*?<\/title>/i, () => `<title>${escapeHtml(ssrTitle)}</title>`)
+        .replace(/<meta\s+name=["']description["'][^>]*>\s*/gi, '')
+        .replace(/<link\s+rel=["']canonical["'][^>]*>\s*/gi, '')
+        .replace(/<meta\s+property=["']og:(?:type|site_name|title|description|url|image)["'][^>]*>\s*/gi, '')
+        .replace(/<meta\s+name=["']twitter:(?:card|title|description)["'][^>]*>\s*/gi, '')
+        .replace('</head>', () => seoHeadTags)
+        .replace(
+          /<h1\b[^>]*\bid=["']prepHeading["'][^>]*>[\s\S]*?<\/h1>/i,
+          () => `<h1 class="prep-page-title" id="prepHeading">${formatAccentHeadingHtml(ssrH1)}</h1>`
+        )
+        .replace(
+          /<p\b[^>]*\bid=["']prepSubtitle["'][^>]*>[\s\S]*?<\/p>/i,
+          () =>
+            `<p class="prep-page-subtitle" id="prepSubtitle"${ssrIntro ? '' : ' style="display:none;"'}>${escapeHtml(ssrIntro)}</p>`
+        )
+        .replace(
+          /<!-- SSR_HUB_START -->[\s\S]*?<!-- SSR_HUB_END -->/,
+          () => `<!-- SSR_HUB_START -->${ssrLinks}<!-- SSR_HUB_END -->`
+        )
+        .replace('<!-- PREP_INITIAL_DATA -->', () => initialScript);
+    };
 
-    res.set('Cache-Control', 'no-cache');
+    const html = bypass
+      ? await buildPrepHtml()
+      : await memCache.getOrSet(`prep:html:${requestedCat}`, 180 * 1000, buildPrepHtml);
+
+    res.set('Cache-Control', bypass ? 'no-cache' : 'public, max-age=30, stale-while-revalidate=180');
     res.send(html);
   } catch (err) {
     console.error('GET /prep error:', err);
@@ -1617,33 +1661,59 @@ app.get('/prep', async (req, res) => {
 app.get('/prep/:slug', async (req, res) => {
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
-    const [categories, item, allPrepLinks] = await Promise.all([
-      getPrepCategories(),
-      PrepItem.findOneAndUpdate({ slug }, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean(),
-      PrepItem.find({}, 'title slug content problems.pid aptitudeQuestions.qid')
-        .sort({ order: 1, createdAt: -1 })
-        .limit(180)
-        .lean()
-    ]);
+    const bypass = req.query.nocache === '1';
 
-    let matchingJobs = [];
-    if (item && item.companyName) {
-      const rx = new RegExp(escapeRegex(item.companyName), 'i');
-      const jobs = await Job.find({ company: rx })
-        .select('_id title company location createdAt')
-        .sort({ createdAt: -1 })
-        .limit(3)
-        .lean();
-      matchingJobs = jobs.map((j) => ({
-        _id: j._id,
-        title: j.title,
-        company: j.company,
-        location: j.location,
-        url: `/job/${createJobSlug(j)}`
-      }));
+    const loader = async () => {
+      const [categories, item, richPrepLinks] = await Promise.all([
+        getPrepCategories(),
+        PrepItem.findOne({ slug }).lean(),
+        getRichPrepLinks()
+      ]);
+
+      if (!item) return { notFound: true, categories };
+
+      let matchingJobs = [];
+      if (item.companyName) {
+        const rx = new RegExp(escapeRegex(item.companyName), 'i');
+        const jobs = await Job.find({ company: rx })
+          .select('_id title company location createdAt')
+          .sort({ createdAt: -1 })
+          .limit(3)
+          .lean();
+        matchingJobs = jobs.map((j) => ({
+          _id: j._id,
+          title: j.title,
+          company: j.company,
+          location: j.location,
+          url: `/job/${createJobSlug(j)}`
+        }));
+      }
+
+      return buildPrepDetailHtml(item, categories, matchingJobs, richPrepLinks);
+    };
+
+    const rendered = bypass
+      ? await loader()
+      : await memCache.getOrSet(`prep:detail-html:${slug}`, 180 * 1000, loader);
+
+    if (!rendered || rendered.notFound) {
+      let html = await readTemplate('prep-detail.html');
+      const initialScript = `<script>window.__PREP_INITIAL_DATA__ = ${safeInlineJson({
+        categories: rendered?.categories || [],
+        item: null,
+        notFound: true
+      })};</script>`;
+      html = setRobotsMeta(html, 'noindex');
+      html = html.replace('<!-- PREP_INITIAL_DATA -->', () => initialScript);
+      return res.status(404).set('X-Robots-Tag', 'noindex').set('Cache-Control', 'no-cache').send(html);
     }
 
-    await renderPrepDetailPage(req, res, item, categories, matchingJobs, allPrepLinks);
+    trackRealPageView(req);
+    PrepItem.updateOne({ _id: rendered.itemId }, { $inc: { views: 1 } }).catch(() => {});
+
+    res.set('X-Robots-Tag', rendered.robotsValue);
+    res.set('Cache-Control', bypass ? 'no-cache' : 'public, max-age=30, stale-while-revalidate=180');
+    res.send(rendered.html);
   } catch (err) {
     console.error('GET /prep/:slug error:', err);
     res.set('Cache-Control', 'no-cache');
@@ -1653,43 +1723,41 @@ app.get('/prep/:slug', async (req, res) => {
 
 app.get('/oa', async (req, res) => {
   trackRealPageView(req);
-  if (!INDEX_OA_HUB) {
-    res.set('X-Robots-Tag', 'noindex, follow');
-  }
+  if (!INDEX_OA_HUB) res.set('X-Robots-Tag', 'noindex, follow');
   try {
-    const templatePath = path.join(__dirname, 'public', 'oa.html');
-    const [rawHtml, items] = await Promise.all([
-      fs.promises.readFile(templatePath, 'utf8'),
-      OAQuestion.find({}, 'company slug title summary logoUrl links views updatedAt')
-        .sort({ company: 1 })
-        .limit(500)
-        .lean()
-    ]);
+    const html = await memCache.getOrSet('page:oa:html', 120 * 1000, async () => {
+      const [rawHtml, items] = await Promise.all([
+        readTemplate('oa.html'),
+        OAQuestion.find({}, 'company slug title summary logoUrl links views updatedAt')
+          .sort({ company: 1 })
+          .limit(500)
+          .lean()
+      ]);
 
-    const formatted = items.map((o) => ({
-      ...o,
-      title: cleanPageTitle(o.title),
-      summary: stripCycleYears(o.summary),
-      questionCount: Array.isArray(o.links) ? o.links.length : 0
-    }));
+      const formatted = items.map((o) => ({
+        ...o,
+        title: cleanPageTitle(o.title),
+        summary: stripCycleYears(o.summary),
+        questionCount: Array.isArray(o.links) ? o.links.length : 0
+      }));
 
-    const ssrLinks = formatted
-      .map(
-        (o) =>
-          `<a href="/oa/${escapeHtml(o.slug)}" class="comp-card"><h3>${escapeHtml(o.company)} OA Questions (${o.questionCount})</h3><p>${escapeHtml(o.summary || '')}</p></a>`
-      )
-      .join('');
+      const ssrLinks = formatted
+        .map(
+          (o) =>
+            `<a href="/oa/${escapeHtml(o.slug)}" class="comp-card"><h3>${escapeHtml(o.company)} OA Questions (${o.questionCount})</h3><p>${escapeHtml(o.summary || '')}</p></a>`
+        )
+        .join('');
 
-    const initialScript = `<script>window.__OA_INITIAL_DATA__ = ${safeInlineJson({ items: formatted })};</script>`;
-    let html = rawHtml
-      .replace(/<!-- SSR_OA_START -->[\s\S]*?<!-- SSR_OA_END -->/, () => `<!-- SSR_OA_START -->${ssrLinks}<!-- SSR_OA_END -->`)
-      .replace('<!-- OA_INITIAL_DATA -->', () => initialScript);
+      const initialScript = `<script>window.__OA_INITIAL_DATA__ = ${safeInlineJson({ items: formatted })};</script>`;
+      let out = rawHtml
+        .replace(/<!-- SSR_OA_START -->[\s\S]*?<!-- SSR_OA_END -->/, () => `<!-- SSR_OA_START -->${ssrLinks}<!-- SSR_OA_END -->`)
+        .replace('<!-- OA_INITIAL_DATA -->', () => initialScript);
 
-    if (!INDEX_OA_HUB) {
-      html = setRobotsMeta(html, 'noindex, follow');
-    }
+      if (!INDEX_OA_HUB) out = setRobotsMeta(out, 'noindex, follow');
+      return out;
+    });
 
-    res.set('Cache-Control', 'no-cache');
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=180');
     res.send(html);
   } catch (err) {
     console.error('GET /oa error:', err);
@@ -1699,14 +1767,11 @@ app.get('/oa', async (req, res) => {
 });
 
 app.get('/oa/:slug', async (req, res) => {
-  if (!INDEX_OA_HUB) {
-    res.set('X-Robots-Tag', 'noindex, follow');
-  }
+  if (!INDEX_OA_HUB) res.set('X-Robots-Tag', 'noindex, follow');
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
-    const templatePath = path.join(__dirname, 'public', 'oa-detail.html');
     const [rawHtml, item] = await Promise.all([
-      fs.promises.readFile(templatePath, 'utf8'),
+      readTemplate('oa-detail.html'),
       OAQuestion.findOneAndUpdate({ slug }, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean()
     ]);
 
@@ -1751,11 +1816,9 @@ app.get('/oa/:slug', async (req, res) => {
       .replace(/<!-- SSR_OA_DETAIL_START -->[\s\S]*?<!-- SSR_OA_DETAIL_END -->/, () => `<!-- SSR_OA_DETAIL_START -->${ssrArticle}<!-- SSR_OA_DETAIL_END -->`)
       .replace('<!-- OA_DETAIL_DATA -->', () => `<script>window.__OA_DETAIL__ = ${safeInlineJson(hydrated)};</script>`);
 
-    if (!INDEX_OA_HUB) {
-      html = setRobotsMeta(html, 'noindex, follow');
-    }
+    if (!INDEX_OA_HUB) html = setRobotsMeta(html, 'noindex, follow');
 
-    res.set('Cache-Control', 'no-cache');
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=180');
     res.send(html);
   } catch (err) {
     console.error('GET /oa/:slug error:', err);
@@ -1764,61 +1827,63 @@ app.get('/oa/:slug', async (req, res) => {
   }
 });
 
-// Company-Wise Interview Experiences Hub (zero outbound source links; indexes once written articles exist)
 app.get('/experiences', async (req, res) => {
   trackRealPageView(req);
   try {
-    const templatePath = path.join(__dirname, 'public', 'experiences.html');
-    const [rawHtml, items] = await Promise.all([
-      fs.promises.readFile(templatePath, 'utf8'),
-      InterviewExperience.find(
-        {},
-        'company slug title h1 summary logoUrl links views updatedAt'
-      )
-        .sort({ company: 1 })
-        .limit(500)
-        .lean()
-    ]);
+    const rendered = await memCache.getOrSet('page:experiences:html', 120 * 1000, async () => {
+      const [rawHtml, items] = await Promise.all([
+        readTemplate('experiences.html'),
+        InterviewExperience.find(
+          {},
+          'company slug title h1 summary logoUrl links views updatedAt'
+        )
+          .sort({ company: 1 })
+          .limit(500)
+          .lean()
+      ]);
 
-    const formatted = items
-      .map((e) => {
-        const pubEntries = getPublicExpEntries(e).map(({ content, faqs, ...rest }) => rest);
-        const articleCount = pubEntries.filter((x) => x.hasArticle).length;
-        return {
-          _id: e._id,
-          company: e.company,
-          slug: e.slug,
-          title: cleanPageTitle(e.title),
-          h1: cleanPageTitle(e.h1 || e.title),
-          summary: stripCycleYears(e.summary),
-          logoUrl: e.logoUrl,
-          views: e.views || 0,
-          experienceCount: pubEntries.length,
-          articleCount,
-          links: pubEntries
-        };
-      })
-      .filter((e) => e.experienceCount > 0);
+      const formatted = items
+        .map((e) => {
+          const pubEntries = getPublicExpEntries(e).map(({ content, faqs, ...rest }) => rest);
+          const articleCount = pubEntries.filter((x) => x.hasArticle).length;
+          return {
+            _id: e._id,
+            company: e.company,
+            slug: e.slug,
+            title: cleanPageTitle(e.title),
+            h1: cleanPageTitle(e.h1 || e.title),
+            summary: stripCycleYears(e.summary),
+            logoUrl: e.logoUrl,
+            views: e.views || 0,
+            experienceCount: pubEntries.length,
+            articleCount,
+            links: pubEntries
+          };
+        })
+        .filter((e) => e.experienceCount > 0);
 
-    const anyWrittenArticles = formatted.some((e) => e.articleCount > 0);
+      const anyWrittenArticles = formatted.some((e) => e.articleCount > 0);
 
-    const ssrLinks = formatted
-      .map(
-        (e) =>
-          `<a href="/experiences/${escapeHtml(e.slug)}" class="job-card-compact"><h3>${escapeHtml(e.company)} Interview Experiences (${e.experienceCount})</h3><p>${escapeHtml(e.summary || '')}</p></a>`
-      )
-      .join('');
+      const ssrLinks = formatted
+        .map(
+          (e) =>
+            `<a href="/experiences/${escapeHtml(e.slug)}" class="job-card-compact"><h3>${escapeHtml(e.company)} Interview Experiences (${e.experienceCount})</h3><p>${escapeHtml(e.summary || '')}</p></a>`
+        )
+        .join('');
 
-    const initialScript = `<script>window.__EXP_INITIAL_DATA__ = ${safeInlineJson({ items: formatted })};</script>`;
-    let html = rawHtml
-      .replace(/<!-- SSR_EXP_START -->[\s\S]*?<!-- SSR_EXP_END -->/, () => `<!-- SSR_EXP_START -->${ssrLinks}<!-- SSR_EXP_END -->`)
-      .replace('<!-- EXP_INITIAL_DATA -->', () => initialScript);
+      const initialScript = `<script>window.__EXP_INITIAL_DATA__ = ${safeInlineJson({ items: formatted })};</script>`;
+      let html = rawHtml
+        .replace(/<!-- SSR_EXP_START -->[\s\S]*?<!-- SSR_EXP_END -->/, () => `<!-- SSR_EXP_START -->${ssrLinks}<!-- SSR_EXP_END -->`)
+        .replace('<!-- EXP_INITIAL_DATA -->', () => initialScript);
 
-    const robotsValue = INDEX_EXPERIENCES && anyWrittenArticles ? 'index, follow' : 'noindex, follow';
-    html = setRobotsMeta(html, robotsValue);
-    res.set('X-Robots-Tag', robotsValue);
-    res.set('Cache-Control', 'no-cache');
-    res.send(html);
+      const robotsValue = INDEX_EXPERIENCES && anyWrittenArticles ? 'index, follow' : 'noindex, follow';
+      html = setRobotsMeta(html, robotsValue);
+      return { html, robotsValue };
+    });
+
+    res.set('X-Robots-Tag', rendered.robotsValue);
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=180');
+    res.send(rendered.html);
   } catch (err) {
     console.error('GET /experiences error:', err);
     res.set('Cache-Control', 'no-cache');
@@ -1826,13 +1891,11 @@ app.get('/experiences', async (req, res) => {
   }
 });
 
-// Dedicated SEO Article Page: /experiences/:companySlug/:articleSlug
 app.get('/experiences/:companySlug/:articleSlug', async (req, res) => {
   try {
     const companySlug = String(req.params.companySlug || '').trim().toLowerCase();
     const articleSlug = String(req.params.articleSlug || '').trim().toLowerCase();
-    const templatePath = path.join(__dirname, 'public', 'experience-article.html');
-    let rawHtml = await fs.promises.readFile(templatePath, 'utf8');
+    let rawHtml = await readTemplate('experience-article.html');
 
     const item = await InterviewExperience.findOneAndUpdate(
       { slug: companySlug },
@@ -2082,7 +2145,7 @@ app.get('/experiences/:companySlug/:articleSlug', async (req, res) => {
     const robotsValue = INDEX_EXPERIENCES ? 'index, follow' : 'noindex, follow';
     html = setRobotsMeta(html, robotsValue);
     res.set('X-Robots-Tag', robotsValue);
-    res.set('Cache-Control', 'no-cache');
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=180');
     res.send(html);
   } catch (err) {
     console.error('GET /experiences/:companySlug/:articleSlug error:', err);
@@ -2090,13 +2153,11 @@ app.get('/experiences/:companySlug/:articleSlug', async (req, res) => {
   }
 });
 
-// Company-Wise Interview Experiences Detail Page (zero outbound links; indexes when articles exist)
 app.get('/experiences/:slug', async (req, res) => {
   try {
     const slug = String(req.params.slug || '').trim().toLowerCase();
-    const templatePath = path.join(__dirname, 'public', 'experiences-detail.html');
     const [rawHtml, item] = await Promise.all([
-      fs.promises.readFile(templatePath, 'utf8'),
+      readTemplate('experiences-detail.html'),
       InterviewExperience.findOneAndUpdate({ slug }, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean()
     ]);
 
@@ -2189,7 +2250,7 @@ app.get('/experiences/:slug', async (req, res) => {
     const robotsValue = INDEX_EXPERIENCES && publishedArticleCount > 0 ? 'index, follow' : 'noindex, follow';
     html = setRobotsMeta(html, robotsValue);
     res.set('X-Robots-Tag', robotsValue);
-    res.set('Cache-Control', 'no-cache');
+    res.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=180');
     res.send(html);
   } catch (err) {
     console.error('GET /experiences/:slug error:', err);
@@ -2199,16 +2260,12 @@ app.get('/experiences/:slug', async (req, res) => {
 });
 
 app.get('/job', async (req, res) => {
-  if (!INDEX_JOB_PAGES) {
-    res.set('X-Robots-Tag', 'noindex, follow');
-  }
+  if (!INDEX_JOB_PAGES) res.set('X-Robots-Tag', 'noindex, follow');
   try {
     const id = String(req.query.id || '').trim();
     if (mongoose.Types.ObjectId.isValid(id)) {
       const job = await Job.findById(id).select('_id title company').lean();
-      if (job) {
-        return res.redirect(301, `/job/${createJobSlug(job)}`);
-      }
+      if (job) return res.redirect(301, `/job/${createJobSlug(job)}`);
     }
     res.set('Cache-Control', 'no-cache');
     res.sendFile(path.join(__dirname, 'public', 'job.html'));
@@ -2230,9 +2287,7 @@ app.get('/job/:slug', async (req, res) => {
       .select('title company location content applyLink logoUrl companyImage applyClicks createdAt updatedAt')
       .lean();
 
-    if (!job) {
-      return renderJobPage(req, res, null);
-    }
+    if (!job) return renderJobPage(req, res, null);
 
     const canonicalSlug = createJobSlug(job);
     if (req.params.slug !== canonicalSlug) {
@@ -2250,4 +2305,8 @@ app.get('/job/:slug', async (req, res) => {
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`TechUpdates Job Portal running on http://localhost:${PORT}`);
+  // Warm up Prep Hub RAM cache right after startup so the very first click is instant
+  setTimeout(() => {
+    getPrepHubBaseData().catch(() => {});
+  }, 3500);
 });

@@ -46,6 +46,46 @@
     existing.innerHTML = html;
   };
 
+  const injectSpeculationRules = () => {
+    if (document.getElementById('tuSpeculationRules')) return;
+    if (typeof HTMLScriptElement === 'undefined' || !HTMLScriptElement.supports || !HTMLScriptElement.supports('speculationrules')) {
+      return;
+    }
+    const rules = {
+      prerender: [
+        {
+          where: {
+            and: [
+              { href_matches: '/*' },
+              { not: { href_matches: '/admin*' } },
+              { not: { href_matches: '/signin*' } },
+              { not: { href_matches: '/api/*' } },
+              { not: { href_matches: '/job/*' } },
+              { not: { selector_matches: '[target="_blank"]' } }
+            ]
+          },
+          eagerness: 'moderate'
+        }
+      ],
+      prefetch: [
+        {
+          where: {
+            and: [
+              { href_matches: '/job/*' },
+              { not: { selector_matches: '[target="_blank"]' } }
+            ]
+          },
+          eagerness: 'moderate'
+        }
+      ]
+    };
+    const s = document.createElement('script');
+    s.id = 'tuSpeculationRules';
+    s.type = 'speculationrules';
+    s.textContent = JSON.stringify(rules);
+    document.head.appendChild(s);
+  };
+
   const loadScriptOnce = (id, src) => {
     if (document.getElementById(id)) return;
     const s = document.createElement('script');
@@ -57,6 +97,7 @@
 
   const loadGlobalWidgets = () => {
     if (/^\/(?:admin|signin)/i.test(window.location.pathname)) return;
+    injectSpeculationRules();
     loadScriptOnce('tuAlertsModalScript', '/js/alerts-modal.js?v=6');
   };
 

@@ -30,6 +30,9 @@
   let categories = [];
   let allItems = [];
   const fullSheetCache = new Map();
+  const inFlightSheets = new Map();
+  let progressMapLoaded = false;
+  let progressMapPromise = null;
   let renderSeq = 0;
   let paneSeq = 0;
   let selectedSlug = null;
@@ -97,19 +100,115 @@
     setMetaTag('name', 'twitter:description', ogDescription);
   };
 
+  const attachIdsFromFullDoc = (doc) => {
+    if (!doc || !doc.slug) return;
+    const item = allItems.find((i) => i.slug === doc.slug);
+    if (!item || Array.isArray(item.problemIds)) return;
+    const aptQs = Array.isArray(doc.aptitudeQuestions) ? doc.aptitudeQuestions : [];
+    const probs = Array.isArray(doc.problems) ? doc.problems : [];
+    item.problemIds = aptQs.length > 0
+      ? aptQs.map((q) => q.qid).filter(Boolean)
+      : probs.map((p) => p.pid).filter(Boolean);
+  };
+
+  const fetchSheetCached = (slug) => {
+    if (!slug) return Promise.resolve(null);
+    if (fullSheetCache.has(slug)) return Promise.resolve(fullSheetCache.get(slug));
+    if (inFlightSheets.has(slug)) return inFlightSheets.get(slug);
+
+    const p = fetch(`/api/prep/${encodeURIComponent(slug)}?noTrack=1`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((doc) => {
+        if (doc) {
+          fullSheetCache.set(slug, doc);
+          attachIdsFromFullDoc(doc);
+        }
+        inFlightSheets.delete(slug);
+        return doc;
+      })
+      .catch(() => {
+        inFlightSheets.delete(slug);
+        return null;
+      });
+
+    inFlightSheets.set(slug, p);
+    return p;
+  };
+
+  const refreshCardProgressBadges = () => {
+    const solvedSet = S.getSolvedSet();
+    prepGrid.querySelectorAll('.job-card-compact[data-prep-slug]').forEach((card) => {
+      const slug = card.getAttribute('data-prep-slug');
+      const item = allItems.find((i) => i.slug === slug);
+      if (!item || !Array.isArray(item.problemIds) || !item.problemCount) return;
+      let done = 0;
+      item.problemIds.forEach((pid) => { if (solvedSet.has(pid)) done += 1; });
+      const actionsEl = card.querySelector('.jcard-actions');
+      if (!actionsEl) return;
+      let badge = actionsEl.querySelector('.prep-card-mini-prog');
+      if (done > 0) {
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'prep-card-mini-prog';
+          actionsEl.appendChild(badge);
+        }
+        badge.textContent = `${done}/${item.problemCount} Done`;
+      } else if (badge) {
+        badge.remove();
+      }
+    });
+  };
+
+  const ensureProgressMap = () => {
+    if (progressMapLoaded || progressMapPromise) return;
+    if (S.getSolvedSet().size === 0) return;
+
+    progressMapPromise = fetch('/api/prep/progress-map')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((map) => {
+        progressMapLoaded = true;
+        if (map && typeof map === 'object') {
+          allItems.forEach((item) => {
+            if (!Array.isArray(item.problemIds) && Array.isArray(map[item.slug])) {
+              item.problemIds = map[item.slug];
+            }
+          });
+          updateOverallProgress();
+          refreshCardProgressBadges();
+        }
+      })
+      .catch(() => { progressMapPromise = null; });
+  };
+
   const updateOverallProgress = () => {
     const solvedSet = S.getSolvedSet();
     const scopeItems = activeCategory && activeCategory !== 'all' ? allItems.filter((i) => i.category === activeCategory) : allItems;
     const pool = scopeItems.length ? scopeItems : allItems;
-    const allPids = new Set();
-    pool.forEach((item) => (item.problemIds || []).forEach((pid) => allPids.add(pid)));
+
+    let total = 0;
     let solved = 0;
-    allPids.forEach((pid) => { if (solvedSet.has(pid)) solved += 1; });
-    const pct = allPids.size > 0 ? Math.round((solved / allPids.size) * 100) : 0;
-    overallProgressText.textContent = `${solved} / ${allPids.size} Solved (${pct}%)`;
+    const seen = new Set();
+
+    pool.forEach((item) => {
+      if (Array.isArray(item.problemIds) && item.problemIds.length) {
+        item.problemIds.forEach((pid) => {
+          if (seen.has(pid)) return;
+          seen.add(pid);
+          total += 1;
+          if (solvedSet.has(pid)) solved += 1;
+        });
+      } else {
+        total += Number(item.problemCount) || 0;
+      }
+    });
+
+    const pct = total > 0 ? Math.round((solved / total) * 100) : 0;
+    overallProgressText.textContent = `${solved} / ${total} Solved (${pct}%)`;
     overallProgressFill.style.width = `${pct}%`;
     const streak = S.getStreakCount();
     streakBadge.textContent = streak > 0 ? `${streak} Day Streak` : 'Start Streak';
+
+    if (solvedSet.size > 0 && !progressMapLoaded) ensureProgressMap();
   };
 
   const wrapInSplitPane = (container, item, prefix, innerContent, { backLabel = 'All sheets', badgeText = '' } = {}) => {
@@ -167,6 +266,8 @@
   };
 
   const mountInteractiveSheet = (container, item, { prefix, inSplitPane = false } = {}) => {
+    attachIdsFromFullDoc(item);
+
     const hiringBanner =
       Array.isArray(item.matchingJobs) && item.matchingJobs.length
         ? `<div class="hiring-cross-banner"><div><strong style="font-size:0.88rem; color:var(--dark);">${S.escapeHtml(item.companyName)} is actively hiring on TechUpdates!</strong><div style="font-size:0.8rem; color:var(--muted);">Apply directly while you practice.</div></div><div class="hiring-cross-links">${item.matchingJobs.map((j) => `<a href="${S.escapeHtml(j.url)}" class="btn-orange" style="padding:7px 13px; font-size:0.8rem;"><span>${S.escapeHtml(j.title)}</span>${S.ARROW_RIGHT_SVG}</a>`).join('')}</div></div>`
@@ -178,7 +279,7 @@
       else container.innerHTML = inner;
       S.bindAptitudeInteractive(container, item, prefix, {
         scrollBody: document.getElementById(`${prefix}ScrollBody`),
-        onProgressChange: updateOverallProgress
+        onProgressChange: () => { updateOverallProgress(); refreshCardProgressBadges(); }
       });
       return;
     }
@@ -269,6 +370,7 @@
       const streak = S.getStreakCount();
       detailStreakBadge.textContent = streak > 0 ? `${streak} Day Streak` : 'Start Streak';
       updateOverallProgress();
+      refreshCardProgressBadges();
     };
 
     const getFilteredProblems = () => {
@@ -447,16 +549,12 @@
       return;
     }
     prepDetailPane.innerHTML = '<div class="job-detail-placeholder"><strong>Loading sheet...</strong><span>Fetching questions and solutions.</span></div>';
-    try {
-      const res = await fetch(`/api/prep/${encodeURIComponent(summaryItem.slug)}?noTrack=1`);
-      if (seq !== paneSeq) return;
-      if (res.ok) {
-        const fullDoc = await res.json();
-        fullSheetCache.set(summaryItem.slug, fullDoc);
-        mountInteractiveSheet(prepDetailPane, fullDoc, { prefix: 'pane', inSplitPane: true });
-      }
-    } catch {
-      if (seq === paneSeq) prepDetailPane.innerHTML = '<div class="job-detail-placeholder"><strong>Failed to load sheet</strong><span>Please try again or open the full page.</span></div>';
+    const fullDoc = await fetchSheetCached(summaryItem.slug);
+    if (seq !== paneSeq) return;
+    if (fullDoc) {
+      mountInteractiveSheet(prepDetailPane, fullDoc, { prefix: 'pane', inSplitPane: true });
+    } else {
+      prepDetailPane.innerHTML = '<div class="job-detail-placeholder"><strong>Failed to load sheet</strong><span>Please try again or open the full page.</span></div>';
     }
   };
 
@@ -585,16 +683,12 @@
         return;
       }
       directSheetWrap.innerHTML = '<div class="questions-card" style="padding:28px; text-align:center; color:var(--muted);">Loading content...</div>';
-      try {
-        const res = await fetch(`/api/prep/${encodeURIComponent(onlyItem.slug)}?noTrack=1`);
-        if (seq !== renderSeq) return;
-        if (res.ok) {
-          const fullDoc = await res.json();
-          fullSheetCache.set(onlyItem.slug, fullDoc);
-          mountInteractiveSheet(directSheetWrap, fullDoc, { prefix: 'direct', inSplitPane: false });
-          return;
-        }
-      } catch {}
+      const fullDoc = await fetchSheetCached(onlyItem.slug);
+      if (seq !== renderSeq) return;
+      if (fullDoc) {
+        mountInteractiveSheet(directSheetWrap, fullDoc, { prefix: 'direct', inSplitPane: false });
+        return;
+      }
     }
 
     if (hubStatsCard) hubStatsCard.style.display = isCoreCs ? 'none' : '';
@@ -615,13 +709,27 @@
 
     if (!selectedSlug || !filtered.some((i) => i.slug === selectedSlug)) selectedSlug = filtered[0].slug;
     prepGrid.innerHTML = filtered.map((item, idx) => buildCardHtml(item, solvedSet, idx)).join('');
-    if (!isMobileSplit() || mobileSheetOpen) loadSheetIntoPane(filtered.find((i) => i.slug === selectedSlug) || filtered[0]);
+    if (!isMobileSplit() || mobileSheetOpen) {
+      loadSheetIntoPane(filtered.find((i) => i.slug === selectedSlug) || filtered[0]);
+      // Quietly prefetch the next card so switching sheets is instant
+      if (filtered[1]) setTimeout(() => fetchSheetCached(filtered[1].slug), 500);
+    }
   };
 
   prepGrid.addEventListener('click', (e) => {
     const card = e.target.closest('.job-card-compact[data-prep-slug]');
     if (card) selectSheetCard(card.getAttribute('data-prep-slug'), { openSheetOnMobile: true, pushHash: true });
   });
+
+  // Prefetch sheet JSON on hover or touchstart so clicking opens in 0ms
+  const handleCardWarmup = (e) => {
+    const card = e.target.closest('.job-card-compact[data-prep-slug]');
+    if (!card) return;
+    const slug = card.getAttribute('data-prep-slug');
+    if (slug && !fullSheetCache.has(slug)) fetchSheetCached(slug);
+  };
+  prepGrid.addEventListener('pointerenter', handleCardWarmup, true);
+  prepGrid.addEventListener('touchstart', handleCardWarmup, { passive: true });
 
   window.addEventListener('hashchange', () => {
     const match = window.location.hash.match(/^#prep-(.+)$/i);
@@ -639,7 +747,10 @@
     sidebarGroups = Array.isArray(groups) ? groups : [];
     categories = Array.isArray(cats) ? cats : [];
     allItems = Array.isArray(items) ? items : [];
-    if (singleItem && singleItem.slug) fullSheetCache.set(singleItem.slug, singleItem);
+    if (singleItem && singleItem.slug) {
+      fullSheetCache.set(singleItem.slug, singleItem);
+      attachIdsFromFullDoc(singleItem);
+    }
 
     if (activeCategory !== 'all' && !categories.some((c) => c.slug === activeCategory) && categories.length) {
       activeCategory = categories[0].slug;

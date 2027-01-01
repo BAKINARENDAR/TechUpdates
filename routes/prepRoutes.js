@@ -5,24 +5,30 @@ const PrepCategory = require('../models/PrepCategory');
 const Job = require('../models/Job');
 const { resolveCompanyFavicon, resolveLogoInput } = require('../utils/companyLogo');
 const { verifyAdminToken } = require('./adminAgentRoutes');
+const memCache = require('../utils/memCache');
 
 const router = express.Router();
+const PREP_CACHE_TTL = 180 * 1000;
 
 const DEFAULT_CATEGORIES = [
   { name: 'Company Wise DSA', slug: 'company-dsa', group: 'Sheets', order: 1 },
   { name: 'DSA Pattern Wise', slug: 'dsa-pattern-wise', group: 'Sheets', order: 2 }
 ];
 
-const checkAdmin = (req, res, next) => {
+const isAdminRequest = (req) => {
   const token = req.headers['x-admin-token'];
-  if (token && verifyAdminToken(token)) {
-    return next();
-  }
+  if (token && verifyAdminToken(token)) return true;
   const pw = req.headers['x-admin-password'];
-  if (process.env.ADMIN_PASSWORD && pw === process.env.ADMIN_PASSWORD) {
-    return next();
-  }
+  return Boolean(process.env.ADMIN_PASSWORD && pw === process.env.ADMIN_PASSWORD);
+};
+
+const checkAdmin = (req, res, next) => {
+  if (isAdminRequest(req)) return next();
   return res.status(401).json({ message: 'Unauthorized. Please unlock admin again.' });
+};
+
+const invalidatePrepCache = () => {
+  memCache.invalidatePrefix('prep:');
 };
 
 const toSlug = (str) =>
@@ -215,9 +221,7 @@ const resolveMarkdownImageUrl = (rawImgSrc, rawBaseUrl = '') => {
     return `https://raw.githubusercontent.com/${blobImg[1]}/${blobImg[2]}/${blobImg[3]}/${blobImg[4]}`;
   }
 
-  if (/^(https?:\/\/|\/)/i.test(src)) {
-    return src;
-  }
+  if (/^(https?:\/\/|\/)/i.test(src)) return src;
 
   if (rawBaseUrl) {
     const cleanRel = src.replace(/^\.\/+/, '').replace(/^\/+/, '');
@@ -269,11 +273,7 @@ const cleanGithubMarkdown = (rawMd, fallbackName = 'Study Guide', rawBaseUrl = '
   const baseName = fallbackName.replace(/\.(md|markdown|txt)$/i, '');
   const title = extractedTitle || slugToReadableTitle(toSlug(baseName) || 'Study Guide');
 
-  return {
-    title,
-    slug: toSlug(title),
-    content
-  };
+  return { title, slug: toSlug(title), content };
 };
 
 const fetchRawText = async (url) => {
@@ -287,9 +287,7 @@ const fetchRawText = async (url) => {
         Accept: 'text/plain, text/markdown, */*'
       }
     });
-    if (!resp.ok) {
-      throw new Error(`GitHub returned HTTP ${resp.status} for ${url}`);
-    }
+    if (!resp.ok) throw new Error(`GitHub returned HTTP ${resp.status} for ${url}`);
     return await resp.text();
   } finally {
     clearTimeout(timer);
@@ -354,9 +352,7 @@ const resolveGithubUrl = async (rawInputUrl) => {
         !/^(license|contributing|code_of_conduct|security)\.md$/i.test(f.name)
     );
 
-    if (!mdFiles.length) {
-      throw new Error('No .md or .txt files found at that GitHub link.');
-    }
+    if (!mdFiles.length) throw new Error('No .md or .txt files found at that GitHub link.');
 
     mdFiles.sort((a, b) => {
       if (/^readme\.md$/i.test(a.name)) return -1;
@@ -394,19 +390,25 @@ router.use('/groups', require('./prepGroupRoutes'));
 
 router.get('/categories', async (req, res) => {
   try {
-    await ensureDefaultCategories();
-    const [categories, counts] = await Promise.all([
-      PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean(),
-      PrepItem.aggregate([{ $group: { _id: '$category', count: { $sum: 1 } } }])
-    ]);
+    const bypass = isAdminRequest(req) || req.query.nocache === '1';
+    const loader = async () => {
+      await ensureDefaultCategories();
+      const [categories, counts] = await Promise.all([
+        PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean(),
+        PrepItem.aggregate([{ $group: { _id: '$category', count: { $sum: 1 } } }])
+      ]);
+      const countMap = new Map(counts.map((c) => [String(c._id || '').toLowerCase(), c.count]));
+      return categories.map((c) => ({
+        ...c,
+        itemCount: countMap.get(String(c.slug || '').toLowerCase()) || 0
+      }));
+    };
 
-    const countMap = new Map(counts.map((c) => [String(c._id || '').toLowerCase(), c.count]));
-    const formatted = categories.map((c) => ({
-      ...c,
-      itemCount: countMap.get(String(c.slug || '').toLowerCase()) || 0
-    }));
+    const formatted = bypass
+      ? await loader()
+      : await memCache.getOrSet('prep:api:categories', PREP_CACHE_TTL, loader);
 
-    res.set('Cache-Control', 'no-store');
+    res.set('Cache-Control', bypass ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300');
     res.json(formatted);
   } catch (err) {
     console.error('GET /api/prep/categories error:', err);
@@ -420,14 +422,10 @@ router.post('/categories', checkAdmin, async (req, res) => {
     const name = String(req.body.name || '').trim();
     const group = String(req.body.group || '').trim().slice(0, 60) || 'Sheets';
 
-    if (!name) {
-      return res.status(400).json({ message: 'Category name is required.' });
-    }
+    if (!name) return res.status(400).json({ message: 'Category name is required.' });
 
     const slug = toSlug(req.body.slug || name);
-    if (!slug) {
-      return res.status(400).json({ message: 'Invalid category name or slug.' });
-    }
+    if (!slug) return res.status(400).json({ message: 'Invalid category name or slug.' });
 
     const existing = await PrepCategory.findOne({ slug }).lean();
     if (existing) {
@@ -443,6 +441,7 @@ router.post('/categories', checkAdmin, async (req, res) => {
       ...extractCategorySeoFields(req.body)
     });
 
+    invalidatePrepCache();
     res.status(201).json({ ...created.toObject(), itemCount: 0 });
   } catch (err) {
     console.error('POST /api/prep/categories error:', err);
@@ -457,25 +456,17 @@ router.put('/categories/:id', checkAdmin, async (req, res) => {
     }
 
     const existing = await PrepCategory.findById(req.params.id).lean();
-    if (!existing) {
-      return res.status(404).json({ message: 'Category not found.' });
-    }
+    if (!existing) return res.status(404).json({ message: 'Category not found.' });
 
     const name = String(req.body.name || existing.name).trim();
     const group = String(req.body.group || '').trim().slice(0, 60) || existing.group || 'Sheets';
-
-    if (!name) {
-      return res.status(400).json({ message: 'Category name is required.' });
-    }
+    if (!name) return res.status(400).json({ message: 'Category name is required.' });
 
     const nextSlug =
       req.body.slug !== undefined && String(req.body.slug).trim()
         ? toSlug(req.body.slug)
         : existing.slug;
-
-    if (!nextSlug) {
-      return res.status(400).json({ message: 'Invalid category slug.' });
-    }
+    if (!nextSlug) return res.status(400).json({ message: 'Invalid category slug.' });
 
     if (nextSlug !== existing.slug) {
       const dup = await PrepCategory.findOne({
@@ -503,6 +494,7 @@ router.put('/categories/:id', checkAdmin, async (req, res) => {
     }
 
     const itemCount = await PrepItem.countDocuments({ category: nextSlug });
+    invalidatePrepCache();
     res.json({ ...updated, itemCount, syncedItems });
   } catch (err) {
     console.error('PUT /api/prep/categories/:id error:', err);
@@ -514,15 +506,15 @@ router.post('/categories/reorder', checkAdmin, async (req, res) => {
   try {
     const orderedIds = Array.isArray(req.body.orderedIds) ? req.body.orderedIds : [];
     const validIds = orderedIds.filter((id) => mongoose.Types.ObjectId.isValid(id));
-    if (!validIds.length) {
-      return res.status(400).json({ message: 'Invalid category order list.' });
-    }
+    if (!validIds.length) return res.status(400).json({ message: 'Invalid category order list.' });
 
     await Promise.all(
       validIds.map((id, idx) =>
         PrepCategory.updateOne({ _id: id }, { $set: { order: idx + 1 } })
       )
     );
+
+    invalidatePrepCache();
 
     const [categories, counts] = await Promise.all([
       PrepCategory.find().sort({ order: 1, createdAt: 1 }).lean(),
@@ -544,9 +536,8 @@ router.post('/categories/reorder', checkAdmin, async (req, res) => {
 router.delete('/categories/:id', checkAdmin, async (req, res) => {
   try {
     const deleted = await PrepCategory.findByIdAndDelete(req.params.id).lean();
-    if (!deleted) {
-      return res.status(404).json({ message: 'Category not found.' });
-    }
+    if (!deleted) return res.status(404).json({ message: 'Category not found.' });
+    invalidatePrepCache();
     res.json({ deleted: true, slug: deleted.slug });
   } catch (err) {
     console.error('DELETE /api/prep/categories/:id error:', err);
@@ -554,7 +545,7 @@ router.delete('/categories/:id', checkAdmin, async (req, res) => {
   }
 });
 
-// ---------------- GITHUB AUTO-FETCH ----------------
+// ---------------- GITHUB & LEETCODE AUTO-FETCH ----------------
 
 router.post('/fetch-github', checkAdmin, async (req, res) => {
   try {
@@ -567,9 +558,7 @@ router.post('/fetch-github', checkAdmin, async (req, res) => {
       })
       .filter(Boolean);
 
-    if (!urls.length) {
-      return res.status(400).json({ message: 'Paste a valid GitHub file or folder URL.' });
-    }
+    if (!urls.length) return res.status(400).json({ message: 'Paste a valid GitHub file or folder URL.' });
 
     const allFiles = [];
     for (const u of urls) {
@@ -583,8 +572,6 @@ router.post('/fetch-github', checkAdmin, async (req, res) => {
     res.status(400).json({ message: err.message || 'Failed to fetch from GitHub' });
   }
 });
-
-// ---------------- LEETCODE AUTO-FETCH ----------------
 
 router.post('/fetch-leetcode', checkAdmin, async (req, res) => {
   try {
@@ -605,9 +592,7 @@ router.post('/fetch-leetcode', checkAdmin, async (req, res) => {
       }
     }
 
-    if (!uniqueUrls.length) {
-      return res.status(400).json({ message: 'Paste at least one valid problem link.' });
-    }
+    if (!uniqueUrls.length) return res.status(400).json({ message: 'Paste at least one valid problem link.' });
 
     const results = [];
     const BATCH_SIZE = 4;
@@ -627,65 +612,94 @@ router.post('/fetch-leetcode', checkAdmin, async (req, res) => {
   }
 });
 
-// ---------------- PREP ITEMS ----------------
+// ---------------- LAZY PROGRESS MAP (ONLY LOADED IF USER HAS SOLVED ITEMS) ----------------
+
+router.get('/progress-map', async (req, res) => {
+  try {
+    const map = await memCache.getOrSet('prep:api:progress-map', 300 * 1000, async () => {
+      const docs = await PrepItem.find({}, 'slug itemType problems.pid aptitudeQuestions.qid').lean();
+      const out = {};
+      for (const doc of docs) {
+        const aptQs = Array.isArray(doc.aptitudeQuestions) ? doc.aptitudeQuestions : [];
+        const probs = Array.isArray(doc.problems) ? doc.problems : [];
+        const ids = aptQs.length > 0
+          ? aptQs.map((q) => q.qid).filter(Boolean)
+          : probs.map((p) => p.pid).filter(Boolean);
+        if (ids.length) out[doc.slug] = ids;
+      }
+      return out;
+    });
+
+    res.set('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
+    res.json(map);
+  } catch (err) {
+    console.error('GET /api/prep/progress-map error:', err);
+    res.status(500).json({});
+  }
+});
+
+// ---------------- PREP ITEMS (LIGHTWEIGHT AGGREGATION + RAM CACHE) ----------------
 
 router.get('/', async (req, res) => {
   try {
     const category = String(req.query.category || '').trim().toLowerCase();
     const search = String(req.query.search || '').trim();
+    const bypass = isAdminRequest(req) || req.query.nocache === '1' || Boolean(search);
 
-    const filter = {};
-    if (category && category !== 'all') {
-      filter.category = category;
-    }
-    if (search) {
-      filter.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { companyName: { $regex: search, $options: 'i' } },
-        { summary: { $regex: search, $options: 'i' } },
-        { content: { $regex: search, $options: 'i' } },
-        { 'problems.title': { $regex: search, $options: 'i' } },
-        { 'problems.topic': { $regex: search, $options: 'i' } },
-        { 'aptitudeQuestions.question': { $regex: search, $options: 'i' } },
-        { 'aptitudeQuestions.topic': { $regex: search, $options: 'i' } }
-      ];
-    }
+    const buildList = async () => {
+      const filter = {};
+      if (category && category !== 'all') filter.category = category;
+      if (search) {
+        filter.$or = [
+          { title: { $regex: search, $options: 'i' } },
+          { companyName: { $regex: search, $options: 'i' } },
+          { summary: { $regex: search, $options: 'i' } },
+          { 'problems.title': { $regex: search, $options: 'i' } },
+          { 'problems.topic': { $regex: search, $options: 'i' } },
+          { 'aptitudeQuestions.topic': { $regex: search, $options: 'i' } }
+        ];
+      }
 
-    const [items, activeJobCompanies] = await Promise.all([
-      PrepItem.find(filter)
-        .select(
-          'title slug category itemType companyName logoUrl summary examSubtitle problems.pid problems.difficulty aptitudeQuestions.qid order views updatedAt createdAt'
-        )
-        .sort({ order: 1, createdAt: -1 })
-        .lean(),
-      Job.distinct('company')
-    ]);
-
-    const normalizedActive = activeJobCompanies
-      .map((c) => String(c || '').trim().toLowerCase())
-      .filter(Boolean);
-
-    const formatted = await Promise.all(
-      items.map(async (item) => {
-        let logoUrl = item.logoUrl || '';
-        if (!logoUrl && item.companyName) {
-          const resolved = await resolveCompanyFavicon(item.companyName);
-          if (resolved.logoUrl) {
-            logoUrl = resolved.logoUrl;
-            PrepItem.updateOne({ _id: item._id }, { $set: { logoUrl } }).catch(() => {});
+      const [items, activeJobCompanies] = await Promise.all([
+        PrepItem.aggregate([
+          { $match: filter },
+          { $sort: { order: 1, createdAt: -1 } },
+          { $limit: 350 },
+          {
+            $project: {
+              title: 1,
+              slug: 1,
+              category: 1,
+              itemType: 1,
+              companyName: 1,
+              logoUrl: 1,
+              summary: 1,
+              examSubtitle: 1,
+              order: 1,
+              views: 1,
+              updatedAt: 1,
+              createdAt: 1,
+              aptitudeCount: { $size: { $ifNull: ['$aptitudeQuestions', []] } },
+              dsaCount: { $size: { $ifNull: ['$problems', []] } }
+            }
           }
-        }
+        ]),
+        Job.distinct('company')
+      ]);
 
+      const normalizedActive = activeJobCompanies
+        .map((c) => String(c || '').trim().toLowerCase())
+        .filter(Boolean);
+
+      return items.map((item) => {
         const comp = String(item.companyName || '').trim().toLowerCase();
         const isHiring =
           Boolean(comp) &&
           normalizedActive.some((jc) => jc === comp || jc.includes(comp) || comp.includes(jc));
-        const problems = Array.isArray(item.problems) ? item.problems : [];
-        const aptitudeQs = Array.isArray(item.aptitudeQuestions) ? item.aptitudeQuestions : [];
-        const isAptitude = item.itemType === 'aptitude' || aptitudeQs.length > 0;
-        const problemIds = isAptitude
-          ? aptitudeQs.map((q) => q.qid).filter(Boolean)
-          : problems.map((p) => p.pid);
+        const aptCount = Number(item.aptitudeCount) || 0;
+        const dsaCount = Number(item.dsaCount) || 0;
+        const isAptitude = item.itemType === 'aptitude' || aptCount > 0;
+        const problemCount = isAptitude ? aptCount : dsaCount;
 
         return {
           _id: item._id,
@@ -694,22 +708,26 @@ router.get('/', async (req, res) => {
           category: item.category,
           itemType: isAptitude ? 'aptitude' : item.itemType,
           companyName: item.companyName,
-          logoUrl,
+          logoUrl: item.logoUrl || '',
           summary: item.summary,
           examSubtitle: item.examSubtitle || '',
           order: item.order,
           views: item.views || 0,
-          problemCount: problemIds.length,
-          aptitudeCount: aptitudeQs.length,
-          problemIds,
+          problemCount,
+          aptitudeCount: aptCount,
           isHiring,
           updatedAt: item.updatedAt,
           createdAt: item.createdAt
         };
-      })
-    );
+      });
+    };
 
-    res.set('Cache-Control', 'no-store');
+    const cacheKey = `prep:api:list:${category || 'all'}`;
+    const formatted = bypass
+      ? await buildList()
+      : await memCache.getOrSet(cacheKey, PREP_CACHE_TTL, buildList);
+
+    res.set('Cache-Control', bypass ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300');
     res.json(formatted);
   } catch (err) {
     console.error('GET /api/prep error:', err);
@@ -721,55 +739,62 @@ router.get('/:slugOrId', async (req, res) => {
   try {
     const key = String(req.params.slugOrId || '').trim();
     const noTrack = req.query.noTrack === '1';
+    const byId = req.query.byId === '1' && mongoose.Types.ObjectId.isValid(key);
+    const bypass = byId || isAdminRequest(req) || req.query.nocache === '1';
 
-    let query = { slug: key.toLowerCase() };
-    if (req.query.byId === '1' && mongoose.Types.ObjectId.isValid(key)) {
-      query = { _id: key };
-    }
+    const loadItem = async () => {
+      const query = byId ? { _id: key } : { slug: key.toLowerCase() };
+      const item = await PrepItem.findOne(query).lean();
+      if (!item) return null;
 
-    const item = noTrack
-      ? await PrepItem.findOne(query).lean()
-      : await PrepItem.findOneAndUpdate(query, { $inc: { views: 1 } }, { returnDocument: 'after' }).lean();
-
-    if (!item) {
-      return res.status(404).json({ message: 'Prep resource not found' });
-    }
-
-    let logoUrl = item.logoUrl || '';
-    if (!logoUrl && item.companyName) {
-      const resolved = await resolveCompanyFavicon(item.companyName);
-      if (resolved.logoUrl) {
-        logoUrl = resolved.logoUrl;
-        PrepItem.updateOne({ _id: item._id }, { $set: { logoUrl } }).catch(() => {});
+      let logoUrl = item.logoUrl || '';
+      if (!logoUrl && item.companyName) {
+        const resolved = await resolveCompanyFavicon(item.companyName);
+        if (resolved.logoUrl) {
+          logoUrl = resolved.logoUrl;
+          PrepItem.updateOne({ _id: item._id }, { $set: { logoUrl } }).catch(() => {});
+        }
       }
+
+      let matchingJobs = [];
+      if (item.companyName) {
+        const rx = new RegExp(escapeRegex(item.companyName), 'i');
+        const jobs = await Job.find({ company: rx })
+          .select('_id title company location createdAt')
+          .sort({ createdAt: -1 })
+          .limit(3)
+          .lean();
+        matchingJobs = jobs.map((j) => {
+          const raw = `${j.company || ''} ${j.title || ''}`
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/^-+|-+$/g, '')
+            .slice(0, 80);
+          return {
+            _id: j._id,
+            title: j.title,
+            company: j.company,
+            location: j.location,
+            url: `/job/${raw ? `${raw}-${j._id}` : j._id}`
+          };
+        });
+      }
+
+      return { ...item, logoUrl, matchingJobs };
+    };
+
+    const result = bypass
+      ? await loadItem()
+      : await memCache.getOrSet(`prep:api:item:${key.toLowerCase()}`, PREP_CACHE_TTL, loadItem);
+
+    if (!result) return res.status(404).json({ message: 'Prep resource not found' });
+
+    if (!noTrack && !byId) {
+      PrepItem.updateOne({ _id: result._id }, { $inc: { views: 1 } }).catch(() => {});
     }
 
-    let matchingJobs = [];
-    if (item.companyName) {
-      const rx = new RegExp(escapeRegex(item.companyName), 'i');
-      const jobs = await Job.find({ company: rx })
-        .select('_id title company location createdAt')
-        .sort({ createdAt: -1 })
-        .limit(3)
-        .lean();
-      matchingJobs = jobs.map((j) => {
-        const raw = `${j.company || ''} ${j.title || ''}`
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-+|-+$/g, '')
-          .slice(0, 80);
-        return {
-          _id: j._id,
-          title: j.title,
-          company: j.company,
-          location: j.location,
-          url: `/job/${raw ? `${raw}-${j._id}` : j._id}`
-        };
-      });
-    }
-
-    res.set('Cache-Control', 'no-store');
-    res.json({ ...item, logoUrl, matchingJobs });
+    res.set('Cache-Control', bypass ? 'no-store' : 'public, max-age=60, stale-while-revalidate=300');
+    res.json(result);
   } catch (err) {
     console.error('GET /api/prep/:slugOrId error:', err);
     res.status(500).json({ message: 'Failed to load prep item' });
@@ -780,14 +805,10 @@ router.post('/', checkAdmin, async (req, res) => {
   try {
     const title = String(req.body.title || '').trim();
     const category = String(req.body.category || '').trim().toLowerCase();
-    if (!title || !category) {
-      return res.status(400).json({ message: 'Title and category are required.' });
-    }
+    if (!title || !category) return res.status(400).json({ message: 'Title and category are required.' });
 
     const slug = toSlug(req.body.slug || title);
-    if (!slug) {
-      return res.status(400).json({ message: 'Invalid title or slug.' });
-    }
+    if (!slug) return res.status(400).json({ message: 'Invalid title or slug.' });
 
     const existing = await PrepItem.findOne({ slug }).lean();
     if (existing) {
@@ -835,6 +856,7 @@ router.post('/', checkAdmin, async (req, res) => {
     });
 
     const saved = await doc.save();
+    invalidatePrepCache();
     res.status(201).json(saved);
   } catch (err) {
     console.error('POST /api/prep error:', err);
@@ -849,9 +871,7 @@ router.put('/:id', checkAdmin, async (req, res) => {
     }
 
     const existingDoc = await PrepItem.findById(req.params.id).lean();
-    if (!existingDoc) {
-      return res.status(404).json({ message: 'Prep item not found.' });
-    }
+    if (!existingDoc) return res.status(404).json({ message: 'Prep item not found.' });
 
     const title = String(req.body.title || '').trim();
     const category = String(req.body.category || '').trim().toLowerCase();
@@ -909,18 +929,10 @@ router.put('/:id', checkAdmin, async (req, res) => {
       problems: normalizedProblems
     };
 
-    if (typeof req.body.content === 'string') {
-      updates.content = req.body.content;
-    }
-    if (typeof req.body.examSubtitle === 'string') {
-      updates.examSubtitle = req.body.examSubtitle.trim();
-    }
-    if (req.body.testPattern && typeof req.body.testPattern === 'object') {
-      updates.testPattern = req.body.testPattern;
-    }
-    if (incomingAptQs !== null) {
-      updates.aptitudeQuestions = incomingAptQs;
-    }
+    if (typeof req.body.content === 'string') updates.content = req.body.content;
+    if (typeof req.body.examSubtitle === 'string') updates.examSubtitle = req.body.examSubtitle.trim();
+    if (req.body.testPattern && typeof req.body.testPattern === 'object') updates.testPattern = req.body.testPattern;
+    if (incomingAptQs !== null) updates.aptitudeQuestions = incomingAptQs;
 
     const updated = await PrepItem.findByIdAndUpdate(
       req.params.id,
@@ -928,6 +940,7 @@ router.put('/:id', checkAdmin, async (req, res) => {
       { returnDocument: 'after' }
     ).lean();
 
+    invalidatePrepCache();
     res.json(updated);
   } catch (err) {
     console.error('PUT /api/prep/:id error:', err);
@@ -938,9 +951,8 @@ router.put('/:id', checkAdmin, async (req, res) => {
 router.delete('/:id', checkAdmin, async (req, res) => {
   try {
     const deleted = await PrepItem.findByIdAndDelete(req.params.id).lean();
-    if (!deleted) {
-      return res.status(404).json({ message: 'Prep item not found.' });
-    }
+    if (!deleted) return res.status(404).json({ message: 'Prep item not found.' });
+    invalidatePrepCache();
     res.json({ deleted: true });
   } catch (err) {
     console.error('DELETE /api/prep/:id error:', err);
