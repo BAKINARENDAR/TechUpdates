@@ -1,6 +1,7 @@
 (() => {
   if (typeof window === 'undefined') return;
-  if (/^\/(?:admin|signin)/i.test(window.location.pathname)) return;
+  const currentPath = window.location.pathname.replace(/\/+$/, '') || '/';
+  if (currentPath !== '/' && currentPath !== '/index.html') return;
 
   const WHATSAPP_URL = 'https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N';
   const LINKEDIN_URL = 'https://www.linkedin.com/in/bakinarendar';
@@ -215,7 +216,7 @@
         flex-shrink: 0;
         color: #ffffff;
       }
-      .tu-am-s-icon.is-wa { background: #22c55e; }
+      .tu-am-s-icon.is-wa { background: #25d366; }
       .tu-am-s-icon.is-li { background: #0a66c2; }
 
       .tu-am-s-body { flex: 1; min-width: 0; }
@@ -337,7 +338,7 @@
           background: var(--surface, #ffffff);
         }
         .tu-am-s-icon { width: 28px; height: 28px; border-radius: 8px; }
-        .tu-am-s-icon svg { width: 16px; height: 16px; }
+        .tu-am-s-icon svg { width: 17px; height: 17px; }
         .tu-am-s-body { flex: 0 1 auto; }
         .tu-am-s-title-full { display: none; }
         .tu-am-s-title-short { display: block; font-size: 0.88rem; }
@@ -392,7 +393,12 @@
           <div class="tu-am-socials">
             <a href="${WHATSAPP_URL}" target="_blank" rel="noopener noreferrer" class="tu-am-social-card">
               <span class="tu-am-s-icon is-wa" aria-hidden="true">
-                <svg width='22' height='22' viewBox='0 0 24 24' fill='currentColor'><path d='M12.031 2C6.51 2 2.02 6.49 2.02 12.01c0 1.76.46 3.48 1.34 5L2 22l5.12-1.34a9.97 9.97 0 0 0 4.91 1.29h.01c5.52 0 10.01-4.49 10.01-10.01A9.95 9.95 0 0 0 19.12 4.9 9.94 9.94 0 0 0 12.03 2Zm0 18.25h-.01a8.29 8.29 0 0 1-4.22-1.15l-.3-.18-3.04.8.81-2.96-.2-.31a8.25 8.25 0 0 1-1.27-4.44c0-4.56 3.71-8.27 8.28-8.27 2.21 0 4.29.86 5.85 2.43a8.22 8.22 0 0 1 2.42 5.85c0 4.56-3.71 8.23-8.32 8.23Zm4.54-6.19c-.25-.12-1.47-.73-1.7-.81-.23-.08-.39-.12-.56.13-.17.25-.64.81-.79.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.15-.25-.02-.38.11-.51.11-.11.25-.29.37-.43.13-.15.17-.25.25-.42.08-.16.04-.31-.02-.43-.06-.13-.56-1.35-.77-1.85-.2-.49-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.56.13.17 1.75 2.67 4.24 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.68-1.18.21-.58.21-1.08.15-1.18-.07-.1-.23-.16-.48-.29Z'/></svg>
+                <svg width="22" height="22" viewBox="0 0 24 24">
+                  <path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 2.5C6.75 2.5 2.5 6.75 2.5 12c0 1.78.5 3.45 1.36 4.88L2.5 21.5l4.76-1.32A9.44 9.44 0 0 0 12 21.5c5.25 0 9.5-4.25 9.5-9.5S17.25 2.5 12 2.5z"/>
+                  <g transform="translate(6.7, 6.7) scale(0.44)">
+                    <path fill="currentColor" d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                  </g>
+                </svg>
               </span>
               <span class="tu-am-s-body">
                 <span class="tu-am-s-title tu-am-s-title-full">WhatsApp Channel</span>

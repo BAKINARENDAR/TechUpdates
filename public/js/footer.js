@@ -96,9 +96,12 @@
   };
 
   const loadGlobalWidgets = () => {
-    if (/^\/(?:admin|signin)/i.test(window.location.pathname)) return;
+    const path = window.location.pathname.replace(/\/+$/, '') || '/';
+    if (/^\/(?:admin|signin)/i.test(path)) return;
     injectSpeculationRules();
-    loadScriptOnce('tuAlertsModalScript', '/js/alerts-modal.js?v=8');
+    if (path === '/' || path === '/index.html') {
+      loadScriptOnce('tuAlertsModalScript', '/js/alerts-modal.js?v=9');
+    }
   };
 
   const boot = () => {
