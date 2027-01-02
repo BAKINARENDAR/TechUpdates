@@ -2,6 +2,8 @@
   const S = window.TUPrepShared;
   if (!S) return;
 
+  const prepCatalogView = document.getElementById('prepCatalogView');
+  const prepCategoryView = document.getElementById('prepCategoryView');
   const prepCatBar = document.getElementById('prepCatBar');
   const prepSplitWrap = document.getElementById('prepSplitWrap');
   const prepGrid = document.getElementById('prepGrid');
@@ -25,10 +27,26 @@
     prepSplitWrap.parentNode.insertBefore(directSheetWrap, prepSplitWrap.nextSibling);
   }
 
+  const params = new URLSearchParams(window.location.search);
+  const requestedCategory = (params.get('category') || '').trim().toLowerCase();
+  const boot = window.__PREP_INITIAL_DATA__ || null;
+
+  // Catalog mode: /prep (no ?category=...) -> keep SSR visual card grid visible immediately
+  if (!requestedCategory) {
+    if (prepCatalogView) prepCatalogView.style.display = 'block';
+    if (prepCategoryView) prepCategoryView.style.display = 'none';
+    document.documentElement.classList.remove('js-boot');
+    return;
+  }
+
+  // Category mode: /prep?category=<slug>
+  if (prepCatalogView) prepCatalogView.style.display = 'none';
+  if (prepCategoryView) prepCategoryView.style.display = 'block';
+
   const SITE_ORIGIN = 'https://techupdates.me';
-  let sidebarGroups = [];
   let categories = [];
   let allItems = [];
+  let activeCategory = requestedCategory;
   const fullSheetCache = new Map();
   const inFlightSheets = new Map();
   let progressMapLoaded = false;
@@ -37,10 +55,6 @@
   let paneSeq = 0;
   let selectedSlug = null;
   let mobileSheetOpen = false;
-  let activeGroup = 'Sheets';
-
-  const params = new URLSearchParams(window.location.search);
-  let activeCategory = params.get('category') || 'company-dsa';
 
   const isMobileSplit = () => window.innerWidth <= 960;
 
@@ -59,28 +73,36 @@
 
   const setMetaTag = (attrName, attrValue, content) => {
     let el = document.querySelector(`meta[${attrName}="${attrValue}"]`);
-    if (!el) { el = document.createElement('meta'); el.setAttribute(attrName, attrValue); document.head.appendChild(el); }
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute(attrName, attrValue);
+      document.head.appendChild(el);
+    }
     el.setAttribute('content', content);
   };
 
   const setCanonicalUrl = (href) => {
     let link = document.querySelector('link[rel="canonical"]');
-    if (!link) { link = document.createElement('link'); link.setAttribute('rel', 'canonical'); document.head.appendChild(link); }
+    if (!link) {
+      link = document.createElement('link');
+      link.setAttribute('rel', 'canonical');
+      document.head.appendChild(link);
+    }
     link.setAttribute('href', href);
   };
 
   const applyCategorySeo = (catObj) => {
     const isAll = activeCategory === 'all' || !catObj;
+    const rawCanonical = !isAll && catObj.seoCanonical ? String(catObj.seoCanonical).trim() : '';
     const canonical = isAll
       ? `${SITE_ORIGIN}/prep?category=all`
-      : catObj.seoCanonical || (catObj.slug === 'company-dsa' ? `${SITE_ORIGIN}/prep` : `${SITE_ORIGIN}/prep?category=${encodeURIComponent(catObj.slug)}`);
+      : rawCanonical && rawCanonical !== `${SITE_ORIGIN}/prep`
+        ? rawCanonical
+        : `${SITE_ORIGIN}/prep?category=${encodeURIComponent(catObj.slug)}`;
     const h1 = isAll ? 'All Prep Sheets' : catObj.h1 || catObj.name;
     const intro = isAll ? '' : catObj.intro || '';
     const seoTitle = isAll ? 'Prep Hub' : catObj.seoTitle || catObj.name;
     const seoDescription = isAll ? 'TechUpdates Prep Hub' : catObj.seoDescription || catObj.name;
-    const ogTitle = isAll ? seoTitle : catObj.ogTitle || seoTitle;
-    const ogDescription = isAll ? seoDescription : catObj.ogDescription || seoDescription;
-    const ogImage = (!isAll && catObj.ogImage) || `${SITE_ORIGIN}/images/logo2.png`;
 
     prepHeading.innerHTML = S.formatAccentHeadingHtml(h1);
     prepSubtitle.textContent = intro;
@@ -89,15 +111,20 @@
 
     setMetaTag('name', 'description', seoDescription);
     setCanonicalUrl(canonical);
-    setMetaTag('property', 'og:type', 'website');
-    setMetaTag('property', 'og:site_name', 'TechUpdates');
-    setMetaTag('property', 'og:title', ogTitle);
-    setMetaTag('property', 'og:description', ogDescription);
-    setMetaTag('property', 'og:url', canonical);
-    setMetaTag('property', 'og:image', ogImage);
-    setMetaTag('name', 'twitter:card', 'summary');
-    setMetaTag('name', 'twitter:title', ogTitle);
-    setMetaTag('name', 'twitter:description', ogDescription);
+  };
+
+  const renderBackBar = (catObj) => {
+    if (!prepCatBar) return;
+    const trail = catObj
+      ? `${catObj.group || 'Prep'} / ${catObj.name}`
+      : 'All Prep Sheets';
+    prepCatBar.innerHTML = `
+      <a href="/prep" class="prep-back-all">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+        <span>All Prep</span>
+      </a>
+      <span class="prep-crumb-trail">${S.escapeHtml(trail)}</span>
+    `;
   };
 
   const attachIdsFromFullDoc = (doc) => {
@@ -182,8 +209,7 @@
 
   const updateOverallProgress = () => {
     const solvedSet = S.getSolvedSet();
-    const scopeItems = activeCategory && activeCategory !== 'all' ? allItems.filter((i) => i.category === activeCategory) : allItems;
-    const pool = scopeItems.length ? scopeItems : allItems;
+    const pool = allItems;
 
     let total = 0;
     let solved = 0;
@@ -573,73 +599,6 @@
     if (isMobileSplit() && openSheetOnMobile) setMobileSheetState(true);
   };
 
-  const getOrderedGroups = () => {
-    const grouped = new Map();
-    categories.forEach((cat) => {
-      const g = cat.group || 'Sheets';
-      if (!grouped.has(g)) grouped.set(g, []);
-      grouped.get(g).push(cat);
-    });
-    const preferred = sidebarGroups.length ? sidebarGroups.map((g) => g.name) : ['Sheets', 'Core CS & AI', 'System Design', 'Other'];
-    const ordered = [];
-    preferred.forEach((name) => {
-      if (grouped.has(name) && grouped.get(name).length) { ordered.push({ name, items: grouped.get(name) }); grouped.delete(name); }
-    });
-    grouped.forEach((items, name) => { if (items.length) ordered.push({ name, items }); });
-    return ordered;
-  };
-
-  const switchCategory = (nextCatSlug) => {
-    activeCategory = nextCatSlug;
-    searchInput.value = '';
-    selectedSlug = null;
-    closeMobileSheet(false);
-    const catObj = categories.find((c) => c.slug === activeCategory);
-    if (catObj) activeGroup = catObj.group || 'Sheets';
-    else if (activeCategory === 'all') activeGroup = 'All';
-    const nextUrl = activeCategory === 'company-dsa' ? '/prep' : `/prep?category=${encodeURIComponent(activeCategory)}`;
-    window.history.replaceState({}, '', nextUrl);
-    renderCategoryExplorer();
-    updateOverallProgress();
-    renderView();
-  };
-
-  const renderCategoryExplorer = () => {
-    if (!prepCatBar) return;
-    const groups = getOrderedGroups();
-    if (!groups.length) { prepCatBar.innerHTML = ''; return; }
-    if (activeGroup !== 'All' && !groups.some((g) => g.name === activeGroup)) {
-      const currentCat = categories.find((c) => c.slug === activeCategory);
-      activeGroup = currentCat ? currentCat.group || groups[0].name : groups[0].name;
-    }
-    const visibleCats = activeGroup === 'All' ? categories : (groups.find((g) => g.name === activeGroup)?.items || categories);
-    const groupTabsHtml = [
-      ...groups.map((g) => `<button type="button" class="prep-group-tab ${activeGroup === g.name ? 'active' : ''}" data-group="${S.escapeHtml(g.name)}">${S.escapeHtml(g.name)}</button>`),
-      `<button type="button" class="prep-group-tab ${activeGroup === 'All' ? 'active' : ''}" data-group="All">All</button>`
-    ].join('');
-    const catPillsHtml = [
-      ...visibleCats.map((c) => `<button type="button" class="prep-cat-pill ${activeCategory === c.slug ? 'active' : ''}" data-cat="${S.escapeHtml(c.slug)}"><span>${S.escapeHtml(c.name)}</span></button>`),
-      activeGroup === 'All' ? `<button type="button" class="prep-cat-pill ${activeCategory === 'all' ? 'active' : ''}" data-cat="all"><span>All Prep Sheets</span></button>` : ''
-    ].join('');
-
-    prepCatBar.innerHTML = `<div class="prep-cat-group-row"><div class="prep-cat-groups">${groupTabsHtml}</div></div><div class="prep-cat-pills">${catPillsHtml}</div>`;
-
-    prepCatBar.querySelectorAll('[data-group]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const nextGroup = btn.getAttribute('data-group');
-        activeGroup = nextGroup;
-        if (nextGroup === 'All') { renderCategoryExplorer(); return; }
-        const grp = groups.find((g) => g.name === nextGroup);
-        if (grp && grp.items.length && !grp.items.some((c) => c.slug === activeCategory)) { switchCategory(grp.items[0].slug); return; }
-        renderCategoryExplorer();
-      });
-    });
-
-    prepCatBar.querySelectorAll('[data-cat]').forEach((btn) => {
-      btn.addEventListener('click', () => switchCategory(btn.getAttribute('data-cat')));
-    });
-  };
-
   const buildCardHtml = (item, solvedSet, idx) => {
     const isSelected = item.slug === selectedSlug;
     const isAptitude = item.itemType === 'aptitude' || (Number(item.aptitudeCount) || 0) > 0;
@@ -661,12 +620,13 @@
     const seq = ++renderSeq;
     const catObj = categories.find((c) => c.slug === activeCategory) || null;
     const isCoreCs = Boolean(catObj && catObj.group === 'Core CS & AI');
+    renderBackBar(catObj);
     applyCategorySeo(catObj);
 
     const solvedSet = S.getSolvedSet();
     const q = isCoreCs ? '' : (searchInput.value || '').trim().toLowerCase();
     const filtered = allItems.filter((item) => {
-      const catMatch = q ? true : activeCategory === 'all' || item.category === activeCategory;
+      const catMatch = activeCategory === 'all' || item.category === activeCategory;
       const searchMatch = !q || `${item.title || ''} ${item.companyName || ''} ${item.summary || ''}`.toLowerCase().includes(q);
       return catMatch && searchMatch;
     });
@@ -702,7 +662,7 @@
     }
 
     if (!filtered.length) {
-      prepGrid.innerHTML = `<div class="empty-feed-box"><p>${isCoreCs ? 'No Q&amp;A guides published in this category yet.' : 'No sheets published in this category yet.'}</p></div>`;
+      prepGrid.innerHTML = `<div class="empty-feed-box"><p>No resources published in this category yet.</p></div>`;
       loadSheetIntoPane(null);
       return;
     }
@@ -711,7 +671,6 @@
     prepGrid.innerHTML = filtered.map((item, idx) => buildCardHtml(item, solvedSet, idx)).join('');
     if (!isMobileSplit() || mobileSheetOpen) {
       loadSheetIntoPane(filtered.find((i) => i.slug === selectedSlug) || filtered[0]);
-      // Quietly prefetch the next card so switching sheets is instant
       if (filtered[1]) setTimeout(() => fetchSheetCached(filtered[1].slug), 500);
     }
   };
@@ -721,7 +680,6 @@
     if (card) selectSheetCard(card.getAttribute('data-prep-slug'), { openSheetOnMobile: true, pushHash: true });
   });
 
-  // Prefetch sheet JSON on hover or touchstart so clicking opens in 0ms
   const handleCardWarmup = (e) => {
     const card = e.target.closest('.job-card-compact[data-prep-slug]');
     if (!card) return;
@@ -743,8 +701,7 @@
     if (activeItem && !isMobileSplit() && prepSplitWrap && prepSplitWrap.style.display !== 'none') loadSheetIntoPane(activeItem);
   });
 
-  const hydrateAndRender = (cats, items, singleItem = null, groups = []) => {
-    sidebarGroups = Array.isArray(groups) ? groups : [];
+  const hydrateAndRender = (cats, items, singleItem = null) => {
     categories = Array.isArray(cats) ? cats : [];
     allItems = Array.isArray(items) ? items : [];
     if (singleItem && singleItem.slug) {
@@ -752,19 +709,12 @@
       attachIdsFromFullDoc(singleItem);
     }
 
-    if (activeCategory !== 'all' && !categories.some((c) => c.slug === activeCategory) && categories.length) {
-      activeCategory = categories[0].slug;
-    }
-    const activeCatObj = categories.find((c) => c.slug === activeCategory);
-    activeGroup = activeCategory === 'all' ? 'All' : (activeCatObj?.group || 'Sheets');
-
     const hashMatch = window.location.hash.match(/^#prep-(.+)$/i);
     if (hashMatch) {
       const hashSlug = decodeURIComponent(hashMatch[1]);
       if (allItems.some((i) => i.slug === hashSlug)) selectedSlug = hashSlug;
     }
 
-    renderCategoryExplorer();
     updateOverallProgress();
     renderView();
 
@@ -778,21 +728,18 @@
   searchInput.addEventListener('input', renderView);
   window.addEventListener('pageshow', () => { if (allItems.length) { updateOverallProgress(); renderView(); } });
 
-  const boot = window.__PREP_INITIAL_DATA__;
   if (boot && Array.isArray(boot.categories) && Array.isArray(boot.items)) {
-    hydrateAndRender(boot.categories, boot.items, boot.singleItem || null, boot.groups || []);
-    if (!Array.isArray(boot.groups) || !boot.groups.length) {
-      fetch('/api/prep/groups').then((r) => (r.ok ? r.json() : [])).then((grps) => {
-        if (Array.isArray(grps) && grps.length) { sidebarGroups = grps; renderCategoryExplorer(); }
-      }).catch(() => {});
-    }
+    hydrateAndRender(boot.categories, boot.items, boot.singleItem || null);
   } else {
-    Promise.all([fetch('/api/prep/categories'), fetch('/api/prep'), fetch('/api/prep/groups').catch(() => null)])
-      .then(async ([catRes, itemsRes, grpRes]) => {
-        hydrateAndRender(await catRes.json(), await itemsRes.json(), null, grpRes && grpRes.ok ? await grpRes.json() : []);
+    Promise.all([
+      fetch('/api/prep/categories'),
+      fetch(`/api/prep?category=${encodeURIComponent(activeCategory)}`)
+    ])
+      .then(async ([catRes, itemsRes]) => {
+        hydrateAndRender(await catRes.json(), await itemsRes.json(), null);
       })
       .catch(() => {
-        prepGrid.innerHTML = '<div class="empty-feed-box"><p style="color:#dc2626;">Failed to load prep hub. Please refresh.</p></div>';
+        prepGrid.innerHTML = '<div class="empty-feed-box"><p style="color:#dc2626;">Failed to load prep category. Please refresh.</p></div>';
         document.documentElement.classList.remove('js-boot');
       });
   }

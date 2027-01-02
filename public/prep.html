@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Company-Wise DSA Questions</title>
+  <title>Prep Hub — DSA Sheets, Aptitude PYQs &amp; Core CS | TechUpdates</title>
   <meta name="description" content="Practice company-wise DSA interview questions, aptitude PYQs, and Core CS notes for placements on TechUpdates." />
   <link rel="canonical" href="https://techupdates.me/prep" />
   <link rel="icon" type="image/png" href="/images/logo2.png" />
@@ -12,6 +12,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/css/style.css?v=13" />
   <link rel="stylesheet" href="/css/prep.css?v=8" />
+  <link rel="stylesheet" href="/css/prep-catalog.css?v=1" />
   <script src="/js/theme.js?v=2"></script>
   <script>document.documentElement.classList.add('js-boot');</script>
   <style>.js-boot .prep-ssr-only { display: none !important; }</style>
@@ -27,7 +28,7 @@
           </a>
           <nav class="nav-links" aria-label="Primary Navigation">
             <a href="/">Jobs</a>
-            <a href="/prep" class="active">Prep Hub</a>
+            <a href="/prep" class="active">Prep</a>
             <a href="/oa">OA Questions</a>
             <a href="/experiences">Experiences</a>
             <a href="/calendar">Calendar</a>
@@ -70,49 +71,55 @@
     </header>
 
     <main class="prep-main prep-main-wide">
-      <section class="prep-cat-explorer" id="prepCatBar" aria-label="Prep Hub Categories"></section>
+      <div id="prepCatalogView" class="prep-catalog-view" style="display:none;">
+        <!-- SSR_CATALOG_START --><!-- SSR_CATALOG_END -->
+      </div>
 
-      <h1 class="prep-page-title" id="prepHeading">Company-Wise DSA Questions for Top Companies</h1>
-      <p class="prep-page-subtitle" id="prepSubtitle">Practice coding interview questions and DSA problems organized by company for placement preparation.</p>
+      <div id="prepCategoryView">
+        <div id="prepCatBar" class="prep-back-bar" aria-label="Prep Navigation"></div>
 
-      <div class="stats-banner-card">
-        <div style="font-size:0.94rem; font-weight:700; color:var(--dark);" id="hubSheetCount">&nbsp;</div>
-        <div class="progress-inline-box">
-          <div class="progress-top">
-            <strong id="overallProgressText">0 / 0 Solved</strong>
-            <span class="streak-badge" id="streakBadge">Start Streak</span>
-          </div>
-          <div class="progress-track">
-            <div class="progress-fill" id="overallProgressFill"></div>
+        <h1 class="prep-page-title" id="prepHeading">Company-Wise DSA Questions for Top Companies</h1>
+        <p class="prep-page-subtitle" id="prepSubtitle">Practice coding interview questions and DSA problems organized by company for placement preparation.</p>
+
+        <div class="stats-banner-card">
+          <div style="font-size:0.94rem; font-weight:700; color:var(--dark);" id="hubSheetCount">&nbsp;</div>
+          <div class="progress-inline-box">
+            <div class="progress-top">
+              <strong id="overallProgressText">0 / 0 Solved</strong>
+              <span class="streak-badge" id="streakBadge">Start Streak</span>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="overallProgressFill"></div>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div class="filter-panel-card" style="padding:10px 14px;">
-        <input
-          type="text"
-          id="prepSearchInput"
-          class="prep-search-input"
-          style="width:100%;"
-          placeholder="Search companies, patterns, aptitude, or CS topics (e.g., TCS, Amazon, SQL)..."
-          autocomplete="off"
-        />
-      </div>
-
-      <div id="prepSplitWrap" class="prep-split-layout">
-        <div id="prepGrid" class="jobs-feed-list">
-          <!-- SSR_HUB_START --><!-- SSR_HUB_END -->
+        <div class="filter-panel-card" style="padding:10px 14px;">
+          <input
+            type="text"
+            id="prepSearchInput"
+            class="prep-search-input"
+            style="width:100%;"
+            placeholder="Search companies, patterns, aptitude, or CS topics (e.g., TCS, Amazon, SQL)..."
+            autocomplete="off"
+          />
         </div>
 
-        <aside id="prepDetailPane" class="job-detail-pane prep-detail-pane" aria-live="polite">
-          <div class="job-detail-placeholder">
-            <strong>Select a sheet on the left</strong>
-            <span>Click any company or study guide to practice questions right here.</span>
+        <div id="prepSplitWrap" class="prep-split-layout">
+          <div id="prepGrid" class="jobs-feed-list">
+            <!-- SSR_HUB_START --><!-- SSR_HUB_END -->
           </div>
-        </aside>
-      </div>
 
-      <div id="directSheetWrap" style="display:none;"></div>
+          <aside id="prepDetailPane" class="job-detail-pane prep-detail-pane" aria-live="polite">
+            <div class="job-detail-placeholder">
+              <strong>Select a sheet on the left</strong>
+              <span>Click any company or study guide to practice questions right here.</span>
+            </div>
+          </aside>
+        </div>
+
+        <div id="directSheetWrap" style="display:none;"></div>
+      </div>
     </main>
 
     <footer id="tuCompactFooter" class="tu-footer">
@@ -124,7 +131,7 @@
         <div class="tu-footer-col">
           <h4>Platform</h4>
           <a href="/">Jobs</a>
-          <a href="/prep">Prep Hub</a>
+          <a href="/prep">Prep</a>
           <a href="/oa">OA Questions</a>
           <a href="/experiences">Experiences</a>
           <a href="/calendar">Calendar</a>
@@ -160,7 +167,7 @@
 
   <!-- PREP_INITIAL_DATA -->
   <script src="/js/prep-shared.js?v=1"></script>
-  <script src="/js/prep.js?v=6"></script>
-  <script src="/js/footer.js?v=6"></script>
+  <script src="/js/prep.js?v=7"></script>
+  <script src="/js/footer.js?v=7"></script>
 </body>
 </html>
