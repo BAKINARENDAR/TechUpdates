@@ -98,7 +98,7 @@
   const loadGlobalWidgets = () => {
     if (/^\/(?:admin|signin)/i.test(window.location.pathname)) return;
     injectSpeculationRules();
-    loadScriptOnce('tuAlertsModalScript', '/js/alerts-modal.js?v=6');
+    loadScriptOnce('tuAlertsModalScript', '/js/alerts-modal.js?v=7');
   };
 
   const boot = () => {

@@ -4,24 +4,8 @@
 
   const WHATSAPP_URL = 'https://whatsapp.com/channel/0029VbEJ93iIN9if0LgnBk3N';
   const LINKEDIN_URL = 'https://www.linkedin.com/in/bakinarendar';
-
-  const SAMPLE_ALERTS = [
-    {
-      role: 'SDE Intern — Off-Campus Drive',
-      meta: 'Official career portal · Just now',
-      tag: 'Live'
-    },
-    {
-      role: 'Software Engineer (Fresher / 2027)',
-      meta: 'Direct company apply link · 2m ago',
-      tag: 'New'
-    },
-    {
-      role: 'Company-Wise DSA & Aptitude PYQs',
-      meta: 'TCS, Infosys, Amazon & more · Updated',
-      tag: 'Prep'
-    }
-  ];
+  const DESKTOP_GIF = '/images/cheetah_desktop.gif';
+  const MOBILE_GIF = '/images/cheetah_mobile.gif';
 
   const injectStyles = () => {
     if (document.getElementById('tuAlertsModalStyles')) return;
@@ -46,7 +30,7 @@
       .tu-am-dialog {
         position: relative;
         width: 100%;
-        max-width: 520px;
+        max-width: 530px;
         max-height: 92vh;
         overflow-y: auto;
         background: var(--surface, #ffffff);
@@ -62,37 +46,113 @@
       .tu-am-overlay.is-open .tu-am-dialog { transform: translateY(0) scale(1); }
 
       .tu-am-banner {
+        position: relative;
         border: 1px solid var(--border, #e2e8f0);
         border-radius: 15px;
-        background: linear-gradient(135deg, rgba(29, 91, 167, 0.07) 0%, rgba(245, 146, 29, 0.06) 100%), var(--bg-soft, #f8fafc);
-        padding: 12px 14px 14px;
+        overflow: hidden;
+        background: #e8eff6;
         margin-bottom: 16px;
       }
-      [data-theme="dark"] .tu-am-banner {
-        background: linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(245, 146, 29, 0.08) 100%), var(--bg-soft, #0f172a);
+
+      .tu-am-stage {
+        position: relative;
+        width: 100%;
+        height: 144px;
+        background: #e8eff6;
+        overflow: hidden;
       }
 
-      .tu-am-banner-top {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        margin-bottom: 11px;
+      .tu-am-gif-pic {
+        display: block;
+        width: 100%;
+        height: 100%;
       }
 
-      .tu-am-live-badge {
+      .tu-am-gif {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: left center;
+        display: block;
+      }
+      [data-theme="dark"] .tu-am-gif {
+        filter: brightness(0.94);
+      }
+
+      .tu-am-close {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 1px solid rgba(15, 23, 42, 0.12);
+        background: rgba(255, 255, 255, 0.94);
+        color: #475569;
         display: inline-flex;
         align-items: center;
-        gap: 7px;
-        padding: 4px 10px;
+        justify-content: center;
+        cursor: pointer;
+        z-index: 4;
+        box-shadow: 0 2px 8px rgba(15, 23, 42, 0.12);
+        transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+      }
+      .tu-am-close:hover {
+        color: #0f172a;
+        border-color: #0f172a;
+        background: #ffffff;
+      }
+
+      .tu-am-target-pill {
+        position: absolute;
+        right: 16px;
+        bottom: 24px;
+        z-index: 3;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 14px;
         border-radius: 999px;
-        background: var(--surface, #ffffff);
-        border: 1px solid var(--border, #e2e8f0);
-        color: var(--dark, #0f172a);
-        font-size: 0.7rem;
+        background: var(--orange, #f5921d);
+        color: #ffffff;
+        font-size: 0.74rem;
         font-weight: 800;
         letter-spacing: 0.04em;
         text-transform: uppercase;
+        white-space: nowrap;
+        box-shadow: 0 6px 16px rgba(245, 146, 29, 0.32);
+      }
+
+      .tu-am-cap {
+        padding: 8px 14px;
+        font-size: 0.76rem;
+        color: #475569;
+        background: #dde7f2;
+        border-top: 1px solid rgba(15, 23, 42, 0.06);
+        font-weight: 500;
+      }
+      [data-theme="dark"] .tu-am-cap {
+        color: #cbd5e1;
+        background: #162032;
+        border-top-color: var(--border, #263042);
+      }
+
+      .tu-am-body { display: block; }
+
+      .tu-am-kicker {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 11px;
+        border-radius: 999px;
+        border: 1px solid var(--border, #e2e8f0);
+        background: var(--bg-soft, #f8fafc);
+        color: var(--dark, #0f172a);
+        font-size: 0.69rem;
+        font-weight: 800;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        margin-bottom: 9px;
       }
 
       .tu-am-pulse {
@@ -100,128 +160,8 @@
         height: 7px;
         border-radius: 50%;
         background: #16a34a;
-        box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.55);
-        animation: tuAmPulse 1.8s infinite;
         flex-shrink: 0;
       }
-      @keyframes tuAmPulse {
-        0% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0.5); }
-        70% { box-shadow: 0 0 0 6px rgba(22, 163, 74, 0); }
-        100% { box-shadow: 0 0 0 0 rgba(22, 163, 74, 0); }
-      }
-
-      .tu-am-close {
-        width: 32px;
-        height: 32px;
-        border-radius: 50%;
-        border: 1px solid var(--border, #e2e8f0);
-        background: var(--surface, #ffffff);
-        color: var(--muted, #64748b);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        cursor: pointer;
-        flex-shrink: 0;
-        transition: color 0.15s ease, border-color 0.15s ease;
-      }
-      .tu-am-close:hover {
-        color: var(--dark, #0f172a);
-        border-color: var(--dark, #0f172a);
-      }
-
-      .tu-am-preview-card {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 12px 13px;
-        border-radius: 12px;
-        background: var(--surface, #ffffff);
-        border: 1px solid var(--border, #e2e8f0);
-        box-shadow: 0 6px 18px rgba(15, 23, 42, 0.06);
-        transition: opacity 0.22s ease, transform 0.22s ease;
-      }
-      .tu-am-preview-card.is-switching {
-        opacity: 0;
-        transform: translateY(4px);
-      }
-
-      .tu-am-preview-logo {
-        width: 38px;
-        height: 38px;
-        border-radius: 10px;
-        border: 1px solid var(--border, #e2e8f0);
-        background: var(--bg-soft, #f8fafc);
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-        flex-shrink: 0;
-        padding: 5px;
-        box-sizing: border-box;
-        font-size: 0.78rem;
-        font-weight: 900;
-        color: var(--blue, #1d5ba7);
-      }
-      .tu-am-preview-logo img {
-        width: 100%;
-        height: 100%;
-        object-fit: contain;
-        display: block;
-      }
-
-      .tu-am-preview-text { flex: 1; min-width: 0; }
-      .tu-am-preview-role {
-        font-size: 0.88rem;
-        font-weight: 700;
-        color: var(--dark, #0f172a);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        line-height: 1.3;
-      }
-      .tu-am-preview-meta {
-        font-size: 0.75rem;
-        color: var(--muted, #64748b);
-        margin-top: 2px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-
-      .tu-am-preview-tag {
-        padding: 4px 10px;
-        border-radius: 999px;
-        background: rgba(29, 91, 167, 0.1);
-        color: var(--blue, #1d5ba7);
-        font-size: 0.72rem;
-        font-weight: 700;
-        flex-shrink: 0;
-      }
-      [data-theme="dark"] .tu-am-preview-tag {
-        background: rgba(96, 165, 250, 0.16);
-        color: #60a5fa;
-      }
-
-      .tu-am-dots {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        margin-top: 10px;
-      }
-      .tu-am-dots span {
-        width: 6px;
-        height: 6px;
-        border-radius: 999px;
-        background: var(--border, #cbd5e1);
-        transition: width 0.2s ease, background-color 0.2s ease;
-      }
-      .tu-am-dots span.active {
-        width: 18px;
-        background: var(--blue, #1d5ba7);
-      }
-
-      .tu-am-body { display: block; }
 
       .tu-am-title {
         margin: 0 0 6px;
@@ -331,21 +271,51 @@
           border: 0;
           border-bottom: 1px solid var(--border, #e2e8f0);
           border-radius: 22px 22px 0 0;
-          padding: 12px 14px;
         }
-        .tu-am-banner-top { margin-bottom: 9px; }
-        .tu-am-preview-card { padding: 10px 11px; gap: 10px; }
-        .tu-am-preview-logo { width: 34px; height: 34px; }
-        .tu-am-preview-role { font-size: 0.83rem; }
-        .tu-am-dots { margin-top: 8px; }
+
+        .tu-am-stage {
+          height: 112px;
+          display: flex;
+          align-items: stretch;
+        }
+
+        .tu-am-gif-pic {
+          position: relative;
+          width: 64%;
+          height: 100%;
+          flex-shrink: 0;
+        }
+        .tu-am-gif-pic::after {
+          content: "";
+          position: absolute;
+          top: 0;
+          right: 0;
+          bottom: 0;
+          width: 26px;
+          background: linear-gradient(90deg, rgba(232, 239, 246, 0), #e8eff6);
+          pointer-events: none;
+        }
+
+        .tu-am-target-pill {
+          right: 12px;
+          bottom: 14px;
+          padding: 6px 11px;
+          font-size: 0.68rem;
+        }
+
+        .tu-am-cap,
+        .tu-am-kicker,
+        .tu-am-sub-desktop,
+        .tu-am-s-sub,
+        .tu-am-s-ext {
+          display: none;
+        }
 
         .tu-am-body {
           padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
         }
+
         .tu-am-title { font-size: 1.22rem; margin-bottom: 4px; }
-        .tu-am-sub-desktop,
-        .tu-am-s-sub,
-        .tu-am-s-ext { display: none; }
         .tu-am-sub-mobile {
           display: block;
           margin: 0 0 13px;
@@ -358,6 +328,7 @@
           gap: 10px;
           margin-bottom: 10px;
         }
+
         .tu-am-social-card {
           justify-content: center;
           padding: 10px 12px;
@@ -380,7 +351,6 @@
     if (document.getElementById('tuAlertsModalOverlay')) return;
     injectStyles();
 
-    const first = SAMPLE_ALERTS[0];
     const overlay = document.createElement('div');
     overlay.id = 'tuAlertsModalOverlay';
     overlay.className = 'tu-am-overlay';
@@ -391,33 +361,30 @@
     overlay.innerHTML = `
       <div class="tu-am-dialog">
         <div class="tu-am-banner">
-          <div class="tu-am-banner-top">
-            <span class="tu-am-live-badge">
-              <span class="tu-am-pulse" aria-hidden="true"></span>
-              <span>Daily Job Alerts</span>
+          <button type="button" class="tu-am-close" id="tuAmCloseBtn" aria-label="Close alerts popup">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+
+          <div class="tu-am-stage" aria-hidden="true">
+            <picture class="tu-am-gif-pic">
+              <source media="(max-width: 640px)" srcset="${MOBILE_GIF}" />
+              <img src="${DESKTOP_GIF}" alt="" class="tu-am-gif" />
+            </picture>
+            <span class="tu-am-target-pill">
+              <span>First to Apply</span>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
             </span>
-            <button type="button" class="tu-am-close" id="tuAmCloseBtn" aria-label="Close alerts popup">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-            </button>
           </div>
 
-          <div class="tu-am-preview-card" id="tuAmPreviewCard" aria-hidden="true">
-            <span class="tu-am-preview-logo">
-              <img src="/images/logo2.png" alt="" onerror="this.parentElement.textContent='TU'" />
-            </span>
-            <div class="tu-am-preview-text">
-              <div class="tu-am-preview-role" id="tuAmPrevRole">${first.role}</div>
-              <div class="tu-am-preview-meta" id="tuAmPrevMeta">${first.meta}</div>
-            </div>
-            <span class="tu-am-preview-tag" id="tuAmPrevTag">${first.tag}</span>
-          </div>
-
-          <div class="tu-am-dots" id="tuAmDots" aria-hidden="true">
-            ${SAMPLE_ALERTS.map((_, i) => `<span class="${i === 0 ? 'active' : ''}"></span>`).join('')}
-          </div>
+          <div class="tu-am-cap">Live footage of you applying before the portal closes</div>
         </div>
 
         <div class="tu-am-body">
+          <div class="tu-am-kicker">
+            <span class="tu-am-pulse" aria-hidden="true"></span>
+            <span>Daily Job Alerts</span>
+          </div>
+
           <h2 class="tu-am-title" id="tuAmHeading">Beat the crowd to <span>good tech roles.</span></h2>
           <p class="tu-am-sub tu-am-sub-desktop">Verified software internships, off-campus drives, and company-wise DSA &amp; Aptitude updates — before portals close.</p>
           <p class="tu-am-sub tu-am-sub-mobile">Daily verified internships &amp; off-campus drives.</p>
@@ -460,30 +427,7 @@
     document.body.appendChild(overlay);
     requestAnimationFrame(() => overlay.classList.add('is-open'));
 
-    const cardEl = document.getElementById('tuAmPreviewCard');
-    const roleEl = document.getElementById('tuAmPrevRole');
-    const metaEl = document.getElementById('tuAmPrevMeta');
-    const tagEl = document.getElementById('tuAmPrevTag');
-    const dotEls = overlay.querySelectorAll('#tuAmDots span');
-    let idx = 0;
-
-    const cycleTimer = setInterval(() => {
-      idx = (idx + 1) % SAMPLE_ALERTS.length;
-      const next = SAMPLE_ALERTS[idx];
-      if (!cardEl) return;
-      cardEl.classList.add('is-switching');
-      setTimeout(() => {
-        if (!roleEl || !metaEl || !tagEl) return;
-        roleEl.textContent = next.role;
-        metaEl.textContent = next.meta;
-        tagEl.textContent = next.tag;
-        dotEls.forEach((d, i) => d.classList.toggle('active', i === idx));
-        cardEl.classList.remove('is-switching');
-      }, 200);
-    }, 2600);
-
     const closeModal = () => {
-      clearInterval(cycleTimer);
       overlay.classList.remove('is-open');
       setTimeout(() => overlay.remove(), 200);
       document.removeEventListener('keydown', onKeyDown);
